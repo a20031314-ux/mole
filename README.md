@@ -100,6 +100,8 @@
 - **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
 
 | 키 | 내용 | 수명 |
 |---|---|---|
@@ -120,6 +122,7 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
+| `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈), 로그인 없이 |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
 

@@ -1,4 +1,5 @@
 import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -95,6 +96,8 @@ async function handlePOST(request: NextRequest) {
   }
   const auth = requestAuth(request);
   if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "meet");
+  if (off) return off;
   const me = auth.accountId;
   const action = typeof body.action === "string" ? body.action : "";
 

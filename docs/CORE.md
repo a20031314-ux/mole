@@ -76,6 +76,8 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 - 가게를 타는 라우트는 앱 라우트 파일에서 `withTenant(...)`로 감쌉니다. 계정·본인인증 라우트는 전체 데이터라 감싸지 않습니다.
 - 계정 삭제는 `tenant:v1:member:<계정>`에 남은 가게마다 `onAccountDelete`·단체방 나가기를 돌립니다.
 
+**모듈**(`packages/core/src/modules.ts`): 앱이 `ModuleDef[]`(id·이름·필요한 모듈·요금 방식)를 만들고, `resolveModules(목록, 앱 기본값, 가게 설정)`이 최종 켬/끔을 정합니다. 필요한 모듈이 꺼지면 같이 꺼지고, 목록에 없는 id는 버립니다. 데이팅앱은 `src/lib/modules.ts`·`src/lib/server/tenantConfig.ts`·`moduleGuard.ts`.
+
 ## 브랜드 (화이트라벨)
 
 | 파일 | 바꾸는 것 |
