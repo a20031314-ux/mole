@@ -34,3 +34,26 @@ export async function liftBan(accountId: string): Promise<void> {
 export async function forgetBan(accountId: string): Promise<void> {
   await kvDelete([banKey(accountId)]);
 }
+
+// ── 가게 안 정지 ─────────────────────────────────────
+// 가게 관리자가 자기 가게에서만 막는다. 키 이름공간 `tban`은 가게마다 나뉜다(tenant.ts TENANT_SCOPED).
+//   tban:v1:<계정>   {at, until, note}
+
+const tenantBanKey = (id: string) => `tban:v1:${id}`;
+
+export async function readTenantBan(accountId: string, now: number = Date.now()): Promise<Ban | null> {
+  const ban = await kvGetJson<Ban>(tenantBanKey(accountId));
+  if (!ban) return null;
+  return ban.until !== null && ban.until <= now ? null : ban;
+}
+
+export async function setTenantBan(accountId: string, until: number | null, note: string, now: number = Date.now()): Promise<Ban> {
+  const ban: Ban = { at: now, until, note: note.slice(0, 300) };
+  const ttl = until === null ? BAN_FOREVER_SECONDS : Math.max(60, Math.ceil((until - now) / 1000));
+  await kvSetJson(tenantBanKey(accountId), ban, ttl);
+  return ban;
+}
+
+export async function liftTenantBan(accountId: string): Promise<void> {
+  await kvDelete([tenantBanKey(accountId)]);
+}

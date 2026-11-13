@@ -1,0 +1,80 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { findAccountId } from "@community/core/server/accountStore.ts";
+import { liftTenantBan, setTenantBan } from "@community/core/server/banStore.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { isTenantOwner, listTenantMembers, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
+import { MODULES } from "@/lib/modules";
+import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
+import { publicConfigOf } from "@/lib/server/tenantConfig";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 가게 관리자(사장님) — 로그인 + 그 가게 관리자 목록(owners)에 있어야 한다. 화면은 /admin?t=<가게>.
+ * 기본 가게(main)는 관리자가 없다(운영자 화면에서만).
+ *
+ *   me                          → { tenant, config, modules }     config = 화면에 입혀지는 값, modules = 모듈 이름표
+ *   brand { brand }             → { tenant }                      이름·설명·첫 화면 문구·상단 막대 색·색 토큰
+ *   members                     → { members }                     이 가게를 쓴 사람(최근 순), 정지 여부
+ *   reports                     → { reports }                     이 가게 신고(새것부터)
+ *   suspend { target, days | "forever", note } / unsuspend { target }   이 가게에서만 정지
+ *
+ * 모듈 켜기·끄기는 요금과 묶여 있어 운영자만 한다(/api/ops).
+ */
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const auth = requestAuth(request);
+  if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const id = currentTenant();
+  const tenant = await readTenant(id);
+  if (!tenant || !isTenantOwner(tenant, auth.accountId)) return bad(request, "NOT_OWNER", 403);
+  const action = typeof body.action === "string" ? body.action : "";
+
+  if (action === "me") {
+    return jsonWithCors(request, { tenant, config: publicConfigOf(id, tenant), modules: MODULES });
+  }
+
+  if (action === "brand") {
+    const next = await updateTenant(id, { brand: body.brand });
+    return next ? jsonWithCors(request, { tenant: next }) : bad(request, "NOT_FOUND", 404);
+  }
+
+  if (action === "members") {
+    const members = await listTenantMembers(id);
+    const people = await personRows(members.map((m) => m.id));
+    return jsonWithCors(request, { members: people.map((person, i) => ({ ...person, lastSeen: members[i].lastSeen })) });
+  }
+
+  if (action === "reports") return jsonWithCors(request, { reports: await reportViews() });
+
+  if (action === "suspend" || action === "unsuspend") {
+    const target = typeof body.target === "string" ? await findAccountId(body.target) : null;
+    if (!target) return bad(request, "NOT_FOUND", 404);
+    if (tenant.owners.includes(target)) return bad(request, "IS_OWNER", 409);
+    if (action === "unsuspend") {
+      await liftTenantBan(target);
+      return jsonWithCors(request, { ok: true });
+    }
+    const until = untilFrom(body.days);
+    if (until === undefined) return bad(request, "BAD_DAYS");
+    return jsonWithCors(request, { ban: await setTenantBan(target, until, typeof body.note === "string" ? body.note : "") });
+  }
+
+  return bad(request, "UNKNOWN_ACTION");
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

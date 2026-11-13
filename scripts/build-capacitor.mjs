@@ -33,6 +33,9 @@ const root = path.join(__dirname, "..");
 const MOVED_FOR_BUILD = [
   { dir: "api", backup: "_capacitor_build_backup_api" },
   { dir: "dev", backup: "_capacitor_build_backup_dev" },
+  // 운영자·가게 관리자 화면은 웹에서만 — 앱(APK)에 싣지 않는다.
+  { dir: "ops", backup: "_capacitor_build_backup_ops" },
+  { dir: "admin", backup: "_capacitor_build_backup_admin" },
 ].map(({ dir, backup }) => ({
   name: dir,
   from: path.join(root, "src", "app", dir),

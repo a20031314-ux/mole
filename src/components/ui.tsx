@@ -108,6 +108,19 @@ const MESSAGES: Record<string, string> = {
   BAD_SEATS: "인원은 나를 포함해 2~10명이에요.",
   NOT_MEMBER: "모임에 참가한 사람만 볼 수 있어요.",
   JOIN_FAILED: "참가 처리를 못 했어요. 다시 눌러 주세요.",
+  // 운영자·가게 관리자 화면
+  NOT_OWNER: "이 가게 관리자만 볼 수 있어요.",
+  NOT_OPS: "운영자 키가 맞지 않아요.",
+  OPS_DISABLED: "서버에 운영자 키(OPS_KEY)가 없어요.",
+  OWNER_NOT_FOUND: "관리자로 적은 계정을 찾지 못했어요.",
+  TAKEN: "이미 있는 가게 주소예요.",
+  RESERVED: "쓸 수 없는 가게 주소예요.",
+  BAD_ID: "가게 주소는 영문 소문자·숫자·하이픈 2~32자예요.",
+  IS_OWNER: "관리자는 정지할 수 없어요.",
+  NOT_FOUND: "찾지 못했어요.",
+  BAD_DAYS: "기간을 다시 골라 주세요.",
+  TENANT_NOT_FOUND: "없는 가게예요.",
+  MODULE_OFF: "이 가게에서 쓰지 않는 기능이에요.",
 };
 
 export function errorText(error: unknown): string {

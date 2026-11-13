@@ -120,3 +120,30 @@ test("계정 삭제는 그 계정이 쓴 모든 가게에서 앱 데이터를 �
   assert.deepEqual(cleaned.sort(), ["club", "main"]);
   assert.deepEqual(await accountTenants(account.id), ["main"]);
 });
+
+test("가게 회원 목록과 가게 안 정지는 그 가게에만", async () => {
+  const { listTenantMembers, forgetTenantMember } = await import("./tenantStore.ts");
+  const { readTenantBan, setTenantBan, readBan } = await import("./banStore.ts");
+  const C = "lb_" + "c".repeat(24);
+  await noteTenantMember(C, "shop", 5000);
+  assert.deepEqual(await listTenantMembers("shop"), [{ id: C, lastSeen: 5000 }]);
+  await runWithTenant("shop", () => setTenantBan(C, null, "도배"));
+  assert.ok(await runWithTenant("shop", () => readTenantBan(C)));
+  assert.equal(await readTenantBan(C), null);
+  assert.equal(await runWithTenant("other", () => readTenantBan(C)), null);
+  // 서비스 전체 정지와는 별개.
+  assert.equal(await runWithTenant("shop", () => readBan(C)), null);
+  await forgetTenantMember(C);
+  assert.deepEqual(await listTenantMembers("shop"), []);
+});
+
+test("계정 찾기: 계정 id·아이디·이메일", async () => {
+  const signup = await accounts.createPasswordAccount("finder", "long-enough-password", "rc:finder");
+  assert.ok("account" in signup);
+  const id = signup.account.id;
+  assert.equal(await accounts.findAccountId(id), id);
+  assert.equal(await accounts.findAccountId("finder"), id);
+  assert.equal(await accounts.findAccountId("nobody"), null);
+  const { account } = await accounts.findOrCreateAccount({ kind: "email", email: "find@example.com" }, "rc:find");
+  assert.equal(await accounts.findAccountId("Find@Example.com"), account.id);
+});

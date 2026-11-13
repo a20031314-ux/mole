@@ -108,6 +108,12 @@
 | `tenant:v1:<가게>` | 가게 설정(브랜드·켤 모듈·모듈 설정·관리자·멈춤) | 지울 때까지 |
 | `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
 | `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
+| `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
+| `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
+
+**운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
+**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 가게 꾸미기(이름·문구·색), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
+두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 ### API
 
@@ -122,6 +128,8 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
+| `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` (그 가게 관리자) |
+| `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` (헤더 `x-ops-key`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈), 로그인 없이 |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
@@ -164,6 +172,7 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
 | `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
 | `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
+| `OPS_KEY` | 운영자 화면 쓸 때 | 긴 임의 문자열. `/ops`에서 이 값을 넣어 들어감. 없으면 운영자 기능이 닫힘 |
 | `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC, `vercel.json` crons)가 이 값으로 확인. 없으면 정리가 돌지 않음 |
 
 ## 안드로이드 앱
@@ -195,7 +204,7 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 로드맵
 
 1. **모임 다듬기** — 모임 끝난 뒤 서로 좋아요(참가자끼리 매칭), 신청·수락 알림(푸시), 노쇼 기록
-2. **운영자 화면** — 신고 보기·정지·풀기(원본 `/ops` 이식)
+2. **운영자·관리자 화면 다듬기** — 사용량(가게별 회원·메시지·모임 수), 사장님 결제(포트원 정기결제), 신고 처리 완료 표시
 3. **사진을 Blob/CDN으로** — 지금은 KV에 data URL. 원본 `mediaStore`(Vercel Blob)로 옮기면 KV 용량이 줄고 빨라짐
 4. **추천 색인 나누기** — 지금은 최근 접속 400명을 훑음. 사람이 늘면 지역·성별별 정렬 집합으로
 5. **랜덤 대화** — 원본 `randomStore.joinOrPoll`(성인인증한 사람끼리 짝 맞추기)이 이미 들어 있음. 화면·API만 붙이면 됨

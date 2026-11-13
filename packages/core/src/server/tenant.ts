@@ -23,7 +23,7 @@ export function isTenantId(value: unknown): value is string {
 }
 
 /** 가게마다 나뉘는 저장 키의 이름공간(키의 첫 칸). 여기 없는 것은 서비스 전체에 하나. */
-const TENANT_SCOPED = new Set(["dating", "meet", "dm", "grp"]);
+const TENANT_SCOPED = new Set(["dating", "meet", "dm", "grp", "tban"]);
 /** 이름공간은 전체지만 이 키만 가게마다 — 신고함은 가게 관리자가 자기 가게 것만 본다. */
 const TENANT_SCOPED_KEYS = new Set(["social:v1:reports"]);
 

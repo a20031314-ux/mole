@@ -70,6 +70,8 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 | `server/kv.ts` | 모든 읽기·쓰기가 `scopeKey`를 거침 — 각 저장소 코드는 가게를 몰라도 됨. `kvScanKeys`만 접두어 없이 전체를 훑음(운영자 작업용) |
 | `server/tenantStore.ts` | 가게 목록·설정(브랜드·모듈·관리자·멈춤), 계정이 쓴 가게 |
 | `server/tenantRoute.ts` | `withTenant(handlers)` — 라우트를 그 가게 안에서 돌게 감쌈 |
+| `server/opsAuth.ts` | 운영자 확인(헤더 `x-ops-key` = 환경 변수 `OPS_KEY`) |
+| `server/banStore.ts` | 서비스 전체 정지(`ops:v1:ban`) + 가게 안 정지(`tban:v1`, 가게별) — `suspension.ts`가 둘 다 봄 |
 | `tenantClient.ts` | 앱 쪽: 주소 `?t=`·`NEXT_PUBLIC_TENANT` → 헤더 `x-tenant`·사진 주소 `t=` |
 
 - 가게마다 나눌 이름공간은 `tenant.ts`의 `TENANT_SCOPED`에서 정합니다. 새 업종 저장소를 만들면 이름공간을 여기에 더합니다.
@@ -105,7 +107,7 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 | 1 | 데이팅 레포 안에서 코어를 `packages/core`로 분리, 연결 지점·브랜드 설정 | 완료 (2026-11-13) |
 | 2 | 새 앱 만들기 스크립트 — 이름·색·앱 id·기능을 물어 위 1~4를 자동으로 | 다음 |
 | 3 | 코어를 별도 레포(`community-core`)로 옮기고 앱들이 버전을 정해 가져다 씀 | 앱이 둘 이상이 되면 |
-| 4 | 공통 운영자 화면 — 모든 앱의 신고·정지를 한곳에서 | 첫 판매 전 |
+| 4 | 공통 운영자 화면 — 모든 가게의 신고·정지를 한곳에서 | 완료 (2026-11-13, `/ops`·`/admin`) |
 | 5 | 영어앱(english-chat-mvp-android)을 같은 코어로 — 운영 중이라 마지막에, 묶음별로 나눠서 | 코어가 안정된 뒤 |
 
 ## 고객 요구를 받는 원칙

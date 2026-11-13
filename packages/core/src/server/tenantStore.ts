@@ -7,6 +7,7 @@ import { DEFAULT_TENANT, isTenantId } from "./tenant.ts";
  *   tenant:v1:<가게>            가게 설정(TenantRecord)
  *   tenant:v1:index             가게 목록(점수 = 만든 시각)
  *   tenant:v1:member:<계정>     이 계정이 쓴 가게들(점수 = 마지막 사용) — 계정 삭제 때 가게마다 정리하려고
+ *   tenant:v1:members:<가게>    이 가게를 쓴 계정들(점수 = 마지막 사용) — 가게 관리자 회원 목록
  *
  * 기본 가게(main)는 저장하지 않아도 있다 — 설정이 없으면 앱의 brand.config.ts 값을 쓴다.
  */
@@ -41,6 +42,7 @@ export const TENANT_COLOR_TOKENS = ["night", "surface", "line", "ink", "muted", 
 const recordKey = (id: string) => `tenant:v1:${id}`;
 const INDEX_KEY = "tenant:v1:index";
 const memberKey = (accountId: string) => `tenant:v1:member:${accountId}`;
+const membersKey = (tenant: string) => `tenant:v1:members:${tenant}`;
 
 const isColor = (value: unknown): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 const shortText = (value: unknown, max: number): string | undefined =>
@@ -183,6 +185,13 @@ export async function noteTenantMember(accountId: string, tenant: string, now = 
   if (last && now - last < MEMBER_REFRESH_MS) return;
   memberSeen.set(seenKey, now);
   await kvZAdd(memberKey(accountId), now, tenant);
+  await kvZAdd(membersKey(tenant), now, accountId);
+}
+
+/** 이 가게를 쓴 계정(최근 쓴 순), 마지막 사용 시각과 함께. */
+export async function listTenantMembers(tenant: string, limit = 200): Promise<{ id: string; lastSeen: number }[]> {
+  const rows = await kvZRevRange(membersKey(tenant), 0, limit - 1);
+  return rows.map((row) => ({ id: row.member, lastSeen: row.score }));
 }
 
 /** 이 계정이 쓴 가게들. 기본 가게는 늘 들어간다. */
@@ -193,6 +202,8 @@ export async function accountTenants(accountId: string): Promise<string[]> {
 
 export async function forgetTenantMember(accountId: string, tenant?: string): Promise<void> {
   for (const key of [...memberSeen.keys()]) if (key.startsWith(`${accountId}|`)) memberSeen.delete(key);
+  const tenants = tenant ? [tenant] : await accountTenants(accountId);
+  for (const id of tenants) await kvZRem(membersKey(id), accountId);
   if (tenant) await kvZRem(memberKey(accountId), tenant);
   else await kvDelete([memberKey(accountId)]);
 }

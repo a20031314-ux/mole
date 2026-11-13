@@ -1,0 +1,154 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { postAction } from "@community/core/api.ts";
+import { refreshAccount } from "@community/core/account/client.ts";
+import { readCachedAccount, subscribeSession } from "@community/core/account/session.ts";
+import { clientTenant } from "@community/core/tenantClient.ts";
+import type { ModuleDef } from "@community/core/modules.ts";
+import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
+import type { ReportView } from "@/lib/server/manage";
+import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
+import { ErrorLine } from "../ui";
+import { BrandForm, MemberList, ReportList, Section, Tabs, type MemberRow } from "./parts";
+
+/**
+ * 가게 관리자 화면(/admin?t=<가게>): 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
+ * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
+ */
+type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[] };
+
+const noSubscribe = () => () => {};
+
+const admin = <T,>(body: Record<string, unknown>) => postAction<T>("/api/admin", body);
+
+export function AdminScreen() {
+  const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
+  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
+  const [tab, setTab] = useState<"brand" | "people" | "reports">("brand");
+  const [members, setMembers] = useState<MemberRow[] | null>(null);
+  const [reports, setReports] = useState<ReportView[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  // 서버 미리 그리기에는 주소가 없어서, 브라우저에서만 읽는다(어긋남 방지).
+  const tenant = useSyncExternalStore(noSubscribe, clientTenant, () => null);
+
+  useEffect(() => {
+    void refreshAccount().finally(() => setReady(true));
+  }, []);
+
+  const [version, setVersion] = useState(0);
+  const load = useCallback(async () => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!account || !tenant) return;
+    let alive = true;
+    admin<Me>({ action: "me" }).then(
+      (next) => {
+        if (!alive) return;
+        setMe(next);
+        setError(null);
+      },
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [account, tenant, version]);
+
+  useEffect(() => {
+    if (!me) return;
+    if (tab === "people") void admin<{ members: MemberRow[] }>({ action: "members" }).then((r) => setMembers(r.members), setError);
+    if (tab === "reports") void admin<{ reports: ReportView[] }>({ action: "reports" }).then((r) => setReports(r.reports), setError);
+  }, [me, tab]);
+
+  async function run(work: () => Promise<unknown>, after?: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      await after?.();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const reloadMembers = async () => setMembers((await admin<{ members: MemberRow[] }>({ action: "members" })).members);
+
+  if (!tenant) return <Center text="가게 주소가 없어요" />;
+  if (!ready) return <Center text="…" />;
+  if (!account) {
+    return (
+      <Center text="로그인이 필요해요">
+        <a className="text-[15px] text-marigold" href={`/?t=${tenant}`}>
+          로그인하러 가기
+        </a>
+      </Center>
+    );
+  }
+  if (!me) {
+    return (
+      <Center text={error ? "" : "…"}>
+        <ErrorLine error={error} />
+      </Center>
+    );
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
+      <header className="space-y-1">
+        <h1 className="font-serif text-[28px]">{me.config.name}</h1>
+        <p className="text-[13px] text-muted">{me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
+      </header>
+      <Tabs
+        tabs={[
+          { id: "brand", label: "가게 꾸미기" },
+          { id: "people", label: "회원" },
+          { id: "reports", label: "신고" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      <ErrorLine error={error} />
+
+      {tab === "brand" && (
+        <Section title="가게 꾸미기">
+          <BrandForm
+            key={me.tenant.updatedAt}
+            brand={me.tenant.brand}
+            busy={busy}
+            onSave={(brand: TenantBrand) => run(() => admin({ action: "brand", brand }), load)}
+          />
+        </Section>
+      )}
+      {tab === "people" && (
+        <Section title="회원">
+          {members === null ? (
+            <p className="text-muted">…</p>
+          ) : (
+            <MemberList
+              members={members}
+              scope="tenant"
+              busy={busy}
+              onSuspend={(id, days) => run(() => admin({ action: "suspend", target: id, days }), reloadMembers)}
+              onLift={(id) => run(() => admin({ action: "unsuspend", target: id }), reloadMembers)}
+            />
+          )}
+        </Section>
+      )}
+      {tab === "reports" && <Section title="신고">{reports === null ? <p className="text-muted">…</p> : <ReportList reports={reports} />}</Section>}
+    </main>
+  );
+}
+
+function Center({ text, children }: { text: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6">
+      {text && <p className="font-serif text-[22px] text-muted">{text}</p>}
+      {children}
+    </div>
+  );
+}

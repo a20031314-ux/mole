@@ -1,0 +1,139 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { isOpsRequest, opsConfigured } from "@community/core/server/opsAuth.ts";
+import { findAccountId } from "@community/core/server/accountStore.ts";
+import { liftBan, setBan } from "@community/core/server/banStore.ts";
+import { isTenantId, runWithTenant } from "@community/core/server/tenant.ts";
+import { createTenant, listTenantMembers, listTenants, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
+import { MODULES } from "@/lib/modules";
+import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
+import { publicConfigOf } from "@/lib/server/tenantConfig";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 운영자(서비스 주인) — 헤더 `x-ops-key` = 환경 변수 `OPS_KEY`. 화면은 /ops.
+ * 가게를 가리지 않는다(withTenant로 감싸지 않음) — 가게는 각 동작의 `tenant`/`id`로 고른다.
+ *
+ *   modules                                  → { modules: ModuleDef[] }
+ *   tenants                                  → { tenants: (TenantRecord & { resolved, members })[] }
+ *   create { id, brand?, modules?, owners? } → { tenant }      owners: 계정 id·아이디·이메일
+ *   update { id, brand?, modules?, owners?, disabled? } → { tenant }
+ *   reports { tenant }                       → { reports }     그 가게 신고(새것부터)
+ *   members { tenant }                       → { members }
+ *   find { q }                               → { person | null }
+ *   ban { target, days | "forever", note } / unban { target }   서비스 전체 정지
+ */
+async function OPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400, extra: Record<string, unknown> = {}) =>
+  jsonWithCors(request, { error, ...extra }, { status });
+
+/** 관리자로 적힌 값(계정 id·아이디·이메일) → 계정 id. 못 찾은 것은 따로. */
+async function ownerIds(input: unknown): Promise<{ ids: string[]; missing: string[] }> {
+  const list = Array.isArray(input) ? input.filter((v): v is string => typeof v === "string" && v.trim() !== "").slice(0, 20) : [];
+  const ids: string[] = [];
+  const missing: string[] = [];
+  for (const query of list) {
+    const id = await findAccountId(query);
+    if (id) ids.push(id);
+    else missing.push(query);
+  }
+  return { ids, missing };
+}
+
+function moduleFlags(input: unknown): Record<string, boolean> | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const flags: Record<string, boolean> = {};
+  for (const def of MODULES) {
+    const value = (input as Record<string, unknown>)[def.id];
+    if (typeof value === "boolean") flags[def.id] = value;
+  }
+  return flags;
+}
+
+async function POST(request: NextRequest) {
+  if (!opsConfigured()) return bad(request, "OPS_DISABLED", 503);
+  if (!isOpsRequest(request)) return bad(request, "NOT_OPS", 401);
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const action = typeof body.action === "string" ? body.action : "";
+
+  if (action === "modules") return jsonWithCors(request, { modules: MODULES });
+
+  if (action === "tenants") {
+    const tenants = await listTenants();
+    const rows = await Promise.all(
+      tenants.map(async (tenant) => ({
+        ...tenant,
+        resolved: publicConfigOf(tenant.id, tenant).modules,
+        members: (await listTenantMembers(tenant.id, 1000)).length,
+      })),
+    );
+    return jsonWithCors(request, { tenants: rows });
+  }
+
+  if (action === "create") {
+    if (typeof body.id !== "string") return bad(request, "BAD_ID");
+    const owners = await ownerIds(body.owners);
+    if (owners.missing.length) return bad(request, "OWNER_NOT_FOUND", 404, { missing: owners.missing });
+    const made = await createTenant({ id: body.id, brand: body.brand, modules: moduleFlags(body.modules), owners: owners.ids });
+    if (!made.ok) return bad(request, made.error, made.error === "TAKEN" ? 409 : 400);
+    return jsonWithCors(request, { tenant: made.tenant });
+  }
+
+  if (action === "update") {
+    if (!isTenantId(body.id)) return bad(request, "BAD_ID");
+    let owners: string[] | undefined;
+    if (body.owners !== undefined) {
+      const found = await ownerIds(body.owners);
+      if (found.missing.length) return bad(request, "OWNER_NOT_FOUND", 404, { missing: found.missing });
+      owners = found.ids;
+    }
+    const tenant = await updateTenant(body.id, {
+      brand: body.brand,
+      modules: moduleFlags(body.modules),
+      owners,
+      disabled: typeof body.disabled === "boolean" ? body.disabled : undefined,
+    });
+    return tenant ? jsonWithCors(request, { tenant }) : bad(request, "NOT_FOUND", 404);
+  }
+
+  if (action === "reports" || action === "members") {
+    const tenant = body.tenant;
+    if (!isTenantId(tenant)) return bad(request, "BAD_TENANT");
+    if (tenant !== "main" && !(await readTenant(tenant))) return bad(request, "NOT_FOUND", 404);
+    if (action === "reports") return jsonWithCors(request, { reports: await runWithTenant(tenant, () => reportViews()) });
+    const members = await listTenantMembers(tenant);
+    const people = await runWithTenant(tenant, () => personRows(members.map((m) => m.id)));
+    return jsonWithCors(request, { members: people.map((person, i) => ({ ...person, lastSeen: members[i].lastSeen })) });
+  }
+
+  if (action === "find") {
+    const id = typeof body.q === "string" ? await findAccountId(body.q) : null;
+    return jsonWithCors(request, { person: id ? (await personRows([id]))[0] : null });
+  }
+
+  if (action === "ban" || action === "unban") {
+    const id = typeof body.target === "string" ? await findAccountId(body.target) : null;
+    if (!id) return bad(request, "NOT_FOUND", 404);
+    if (action === "unban") {
+      await liftBan(id);
+      return jsonWithCors(request, { ok: true });
+    }
+    const until = untilFrom(body.days);
+    if (until === undefined) return bad(request, "BAD_DAYS");
+    const ban = await setBan(id, until, typeof body.note === "string" ? body.note : "");
+    return jsonWithCors(request, { ban });
+  }
+
+  return bad(request, "UNKNOWN_ACTION");
+}
+
+export { OPTIONS, POST };
