@@ -5,6 +5,8 @@ import { findAccountId } from "@community/core/server/accountStore.ts";
 import { liftBan, setBan } from "@community/core/server/banStore.ts";
 import { isTenantId, runWithTenant } from "@community/core/server/tenant.ts";
 import { createTenant, listTenantMembers, listTenants, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
+import { billingConfigured, publicBilling, readBilling, setMonthlyPrice } from "@community/core/server/billing.ts";
+import { readUsage } from "@community/core/server/usageStore.ts";
 import { MODULES } from "@/lib/modules";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
 import { publicConfigOf } from "@/lib/server/tenantConfig";
@@ -23,6 +25,8 @@ export const dynamic = "force-dynamic";
  *   members { tenant }                       → { members }
  *   find { q }                               → { person | null }
  *   ban { target, days | "forever", note } / unban { target }   서비스 전체 정지
+ *   price { id, monthlyPrice }               → { billing }     가게 월 요금(원). 다음 결제부터
+ *   usage { tenant }                         → { usage }       최근 3달 칸별 사용량·활동 회원
  */
 async function OPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -74,9 +78,10 @@ async function POST(request: NextRequest) {
         ...tenant,
         resolved: publicConfigOf(tenant.id, tenant).modules,
         members: (await listTenantMembers(tenant.id, 1000)).length,
+        billing: publicBilling(await readBilling(tenant.id)),
       })),
     );
-    return jsonWithCors(request, { tenants: rows });
+    return jsonWithCors(request, { tenants: rows, billingReady: billingConfigured() });
   }
 
   if (action === "create") {
@@ -113,6 +118,18 @@ async function POST(request: NextRequest) {
     const members = await listTenantMembers(tenant);
     const people = await runWithTenant(tenant, () => personRows(members.map((m) => m.id)));
     return jsonWithCors(request, { members: people.map((person, i) => ({ ...person, lastSeen: members[i].lastSeen })) });
+  }
+
+  if (action === "price") {
+    if (!isTenantId(body.id) || !(await readTenant(body.id))) return bad(request, "NOT_FOUND", 404);
+    const price = Number(body.monthlyPrice);
+    if (!Number.isFinite(price) || price < 0 || price > 10_000_000) return bad(request, "BAD_PRICE");
+    return jsonWithCors(request, { billing: publicBilling(await setMonthlyPrice(body.id, price)) });
+  }
+
+  if (action === "usage") {
+    if (!isTenantId(body.tenant)) return bad(request, "BAD_TENANT");
+    return jsonWithCors(request, { usage: await readUsage(body.tenant) });
   }
 
   if (action === "find") {

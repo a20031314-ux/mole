@@ -9,8 +9,9 @@ import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
-import { ErrorLine } from "../ui";
-import { BrandForm, MemberList, ReportList, Section, Tabs, type MemberRow } from "./parts";
+import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
+import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
+import { Button, ErrorLine } from "../ui";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
@@ -26,7 +27,9 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"brand" | "people" | "reports">("brand");
+  const [tab, setTab] = useState<"brand" | "people" | "reports" | "usage" | "billing">("brand");
+  const [usage, setUsage] = useState<UsageMonth[] | null>(null);
+  const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
   const [reports, setReports] = useState<ReportView[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -61,7 +64,28 @@ export function AdminScreen() {
     if (!me) return;
     if (tab === "people") void admin<{ members: MemberRow[] }>({ action: "members" }).then((r) => setMembers(r.members), setError);
     if (tab === "reports") void admin<{ reports: ReportView[] }>({ action: "reports" }).then((r) => setReports(r.reports), setError);
+    if (tab === "usage") void admin<{ usage: UsageMonth[] }>({ action: "usage" }).then((r) => setUsage(r.usage), setError);
+    if (tab === "billing") void admin<{ billing: PublicBilling; ready: boolean }>({ action: "billing" }).then(setBilling, setError);
   }, [me, tab]);
+
+  // 모바일: 카드 등록 창에서 돌아오면 주소에 billingKey가 붙어 있다.
+  useEffect(() => {
+    if (!me) return;
+    const returned = takeReturnedBillingKey();
+    if (!returned) return;
+    let alive = true;
+    admin<{ billing: PublicBilling }>({ action: "card", billingKey: returned }).then(
+      (r) => {
+        if (!alive) return;
+        setBilling({ billing: r.billing, ready: true });
+        setTab("billing");
+      },
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [me]);
 
   async function run(work: () => Promise<unknown>, after?: () => Promise<void>) {
     setBusy(true);
@@ -108,6 +132,8 @@ export function AdminScreen() {
           { id: "brand", label: "가게 꾸미기" },
           { id: "people", label: "회원" },
           { id: "reports", label: "신고" },
+          { id: "usage", label: "사용량" },
+          { id: "billing", label: "결제" },
         ]}
         value={tab}
         onChange={setTab}
@@ -136,6 +162,52 @@ export function AdminScreen() {
               onSuspend={(id, days) => run(() => admin({ action: "suspend", target: id, days }), reloadMembers)}
               onLift={(id) => run(() => admin({ action: "unsuspend", target: id }), reloadMembers)}
             />
+          )}
+        </Section>
+      )}
+      {tab === "usage" && <Section title="사용량">{usage === null ? <p className="text-muted">…</p> : <UsageTable usage={usage} />}</Section>}
+      {tab === "billing" && (
+        <Section title="결제">
+          {billing === null ? (
+            <p className="text-muted">…</p>
+          ) : (
+            <div className="space-y-4">
+              <BillingSummary billing={billing.billing} />
+              {billing.ready && billingClientReady() && billing.billing.monthlyPrice > 0 ? (
+                <div className="flex gap-2">
+                  <Button
+                    className="flex-1"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const issued = await issueBillingKey({ tenant: me.tenant.id, accountId: account.id });
+                        if ("error" in issued) return;
+                        const r = await admin<{ billing: PublicBilling }>({ action: "card", billingKey: issued.billingKey });
+                        setBilling({ billing: r.billing, ready: true });
+                      })
+                    }
+                  >
+                    {billing.billing.hasCard ? "카드 바꾸기" : "카드 등록"}
+                  </Button>
+                  {billing.billing.hasCard && (
+                    <Button
+                      tone="danger"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          const r = await admin<{ billing: PublicBilling }>({ action: "cancel" });
+                          setBilling({ billing: r.billing, ready: true });
+                        })
+                      }
+                    >
+                      해지
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[14px] text-muted">{billing.billing.monthlyPrice > 0 ? "결제 준비 중" : "결제할 요금이 없어요"}</p>
+              )}
+            </div>
           )}
         </Section>
       )}

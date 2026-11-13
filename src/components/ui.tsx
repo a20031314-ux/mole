@@ -121,6 +121,9 @@ const MESSAGES: Record<string, string> = {
   BAD_DAYS: "기간을 다시 골라 주세요.",
   TENANT_NOT_FOUND: "없는 가게예요.",
   MODULE_OFF: "이 가게에서 쓰지 않는 기능이에요.",
+  BILLING_DISABLED: "결제가 아직 준비되지 않았어요.",
+  BAD_BILLING_KEY: "카드 등록을 확인하지 못했어요. 다시 해 주세요.",
+  BAD_PRICE: "요금을 다시 적어 주세요.",
 };
 
 export function errorText(error: unknown): string {

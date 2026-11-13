@@ -206,3 +206,106 @@ export function ReportList({ reports }: { reports: ReportView[] }) {
     </ul>
   );
 }
+
+// ── 사용량·결제 ─────────────────────────────────────
+
+export type UsageMonth = { month: string; counts: Record<string, number>; activeMembers: number };
+
+const USAGE_LABELS: Record<string, string> = {
+  dm: "1:1 메시지",
+  group: "모임 대화",
+  meet: "모임 개설",
+  apply: "모임 신청",
+  like: "좋아요",
+  match: "매칭",
+  report: "신고",
+};
+
+export function UsageTable({ usage }: { usage: UsageMonth[] }) {
+  const fields = [...new Set(usage.flatMap((m) => Object.keys(m.counts)))].sort(
+    (a, b) => Object.keys(USAGE_LABELS).indexOf(a) - Object.keys(USAGE_LABELS).indexOf(b),
+  );
+  return (
+    <table className="w-full text-[14px]">
+      <thead className="text-[12px] text-muted">
+        <tr>
+          <th className="py-1.5 text-left font-normal" />
+          {usage.map((m) => (
+            <th key={m.month} className="py-1.5 text-right font-normal">
+              {m.month}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-line">
+        <tr>
+          <td className="py-1.5 text-muted">활동 회원</td>
+          {usage.map((m) => (
+            <td key={m.month} className="py-1.5 text-right tabular-nums">
+              {m.activeMembers.toLocaleString("ko-KR")}
+            </td>
+          ))}
+        </tr>
+        {fields.map((field) => (
+          <tr key={field}>
+            <td className="py-1.5 text-muted">{USAGE_LABELS[field] ?? field}</td>
+            {usage.map((m) => (
+              <td key={m.month} className="py-1.5 text-right tabular-nums">
+                {(m.counts[field] ?? 0).toLocaleString("ko-KR")}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export type PublicBilling = {
+  monthlyPrice: number;
+  status: "none" | "active" | "past_due" | "canceled";
+  hasCard: boolean;
+  cardLabel: string | null;
+  nextChargeAt: number | null;
+  failures: number;
+  payments: { id: string; at: number; amount: number; ok: boolean; message?: string }[];
+};
+
+const STATUS_LABEL: Record<PublicBilling["status"], string> = {
+  none: "카드 등록 전",
+  active: "이용 중",
+  past_due: "결제 실패",
+  canceled: "해지됨",
+};
+
+const won = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
+const day = (ms: number) => new Date(ms).toLocaleDateString("ko-KR");
+
+export function BillingSummary({ billing }: { billing: PublicBilling }) {
+  return (
+    <div className="space-y-3 text-[14px]">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        <dt className="text-muted">월 요금</dt>
+        <dd>{billing.monthlyPrice > 0 ? won(billing.monthlyPrice) : "없음"}</dd>
+        <dt className="text-muted">상태</dt>
+        <dd className={billing.status === "past_due" ? "text-rose" : ""}>{STATUS_LABEL[billing.status]}</dd>
+        <dt className="text-muted">카드</dt>
+        <dd>{billing.hasCard ? (billing.cardLabel ?? "등록됨") : "없음"}</dd>
+        <dt className="text-muted">다음 결제</dt>
+        <dd>{billing.nextChargeAt ? day(billing.nextChargeAt) : "—"}</dd>
+      </dl>
+      {billing.payments.length > 0 && (
+        <ul className="divide-y divide-line">
+          {billing.payments.map((payment) => (
+            <li key={payment.id} className="flex justify-between gap-3 py-1.5">
+              <span className="text-muted">{day(payment.at)}</span>
+              <span className={payment.ok ? "" : "text-rose"}>
+                {won(payment.amount)} {payment.ok ? "" : `· ${payment.message ?? "실패"}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

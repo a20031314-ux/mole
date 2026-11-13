@@ -109,11 +109,15 @@
 | `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
 | `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
 | `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
+| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
+| `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
 **가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 가게 꾸미기(이름·문구·색), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
+
+**사장님 월 요금**(`core/server/billing.ts`, 포트원 V2 빌링키): 운영자가 가게 월 요금을 정함 → 가게 관리자가 `/admin` "결제"에서 카드 등록 → 서버가 포트원에서 빌링키를 확인하고 바로 첫 달 결제 → 매일 크론(`/api/billing/cron`)이 결제일이 된 가게를 결제. 실패하면 다음 날 다시(최대 3번), 그 뒤엔 `past_due`로 두고 운영자가 판단(가게를 자동으로 멈추지 않음). 해지하면 포트원 빌링키도 지움. **결제 채널을 테스트 채널로 두면 돈이 나가지 않음.**
 
 ### API
 
@@ -128,8 +132,9 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
-| `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` (그 가게 관리자) |
-| `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` (헤더 `x-ops-key`) |
+| `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
+| `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈), 로그인 없이 |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
@@ -169,11 +174,12 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `ADULT_VERIFY_REQUIRED` | 출시 때 `1` | 본인인증한 사람끼리만 |
 | `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
+| `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
 | `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
 | `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
 | `OPS_KEY` | 운영자 화면 쓸 때 | 긴 임의 문자열. `/ops`에서 이 값을 넣어 들어감. 없으면 운영자 기능이 닫힘 |
-| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC, `vercel.json` crons)가 이 값으로 확인. 없으면 정리가 돌지 않음 |
+| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC)·월 요금 결제(매일 01:13 UTC = 한국 10:13)가 이 값으로 확인(`vercel.json` crons). 없으면 둘 다 돌지 않음 |
 
 ## 안드로이드 앱
 
@@ -204,7 +210,7 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 로드맵
 
 1. **모임 다듬기** — 모임 끝난 뒤 서로 좋아요(참가자끼리 매칭), 신청·수락 알림(푸시), 노쇼 기록
-2. **운영자·관리자 화면 다듬기** — 사용량(가게별 회원·메시지·모임 수), 사장님 결제(포트원 정기결제), 신고 처리 완료 표시
+2. **운영자·관리자 화면 다듬기** — 신고 처리 완료 표시, 결제 실패 알림(메일·알림톡), 세금계산서
 3. **사진을 Blob/CDN으로** — 지금은 KV에 data URL. 원본 `mediaStore`(Vercel Blob)로 옮기면 KV 용량이 줄고 빨라짐
 4. **추천 색인 나누기** — 지금은 최근 접속 400명을 훑음. 사람이 늘면 지역·성별별 정렬 집합으로
 5. **랜덤 대화** — 원본 `randomStore.joinOrPoll`(성인인증한 사람끼리 짝 맞추기)이 이미 들어 있음. 화면·API만 붙이면 됨

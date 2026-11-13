@@ -72,6 +72,9 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 | `server/tenantRoute.ts` | `withTenant(handlers)` — 라우트를 그 가게 안에서 돌게 감쌈 |
 | `server/opsAuth.ts` | 운영자 확인(헤더 `x-ops-key` = 환경 변수 `OPS_KEY`) |
 | `server/banStore.ts` | 서비스 전체 정지(`ops:v1:ban`) + 가게 안 정지(`tban:v1`, 가게별) — `suspension.ts`가 둘 다 봄 |
+| `server/usageStore.ts` | 가게별 달마다 사용량(`countUsage`·`readUsage`) — 코어 라우트(1:1 메시지·신고)도 셈 |
+| `server/billing.ts` · `billing/client.ts` | 사장님 월 요금(포트원 V2 빌링키): 카드 등록·첫 결제·매일 결제·실패 재시도·해지 |
+| `portone/sdk.ts` | 포트원 브라우저 SDK 불러오기(본인인증·카드 등록이 같이 씀) |
 | `tenantClient.ts` | 앱 쪽: 주소 `?t=`·`NEXT_PUBLIC_TENANT` → 헤더 `x-tenant`·사진 주소 `t=` |
 
 - 가게마다 나눌 이름공간은 `tenant.ts`의 `TENANT_SCOPED`에서 정합니다. 새 업종 저장소를 만들면 이름공간을 여기에 더합니다.

@@ -147,3 +147,21 @@ test("계정 찾기: 계정 id·아이디·이메일", async () => {
   const { account } = await accounts.findOrCreateAccount({ kind: "email", email: "find@example.com" }, "rc:find");
   assert.equal(await accounts.findAccountId("Find@Example.com"), account.id);
 });
+
+test("사용량: 가게·달마다 따로 세고, 이번 달 활동 회원을 센다", async () => {
+  const { countUsage, readUsage, monthOf } = await import("./usageStore.ts");
+  const now = Date.UTC(2026, 10, 13, 3);
+  await countUsage({ dm: 2, meet: 1 }, now, "use-shop");
+  await countUsage({ dm: 1 }, now, "use-shop");
+  await countUsage({ dm: 5 }, now, "other-shop");
+  await countUsage({ dm: 7 }, Date.UTC(2026, 9, 2), "use-shop");
+  await noteTenantMember("lb_" + "e".repeat(24), "use-shop", now);
+  const months = await readUsage("use-shop", 2, now);
+  assert.equal(months[0].month, monthOf(now));
+  assert.deepEqual(months[0].counts, { dm: 3, meet: 1 });
+  assert.equal(months[0].activeMembers, 1);
+  assert.deepEqual(months[1].counts, { dm: 7 });
+  assert.equal(months[1].activeMembers, 0);
+  // 한국 시간 기준: 11월 1일 새벽 1시(KST)는 11월.
+  assert.equal(monthOf(Date.UTC(2026, 9, 31, 16)), "2026-11");
+});

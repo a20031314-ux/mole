@@ -6,6 +6,8 @@ import { liftTenantBan, setTenantBan } from "@community/core/server/banStore.ts"
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { isTenantOwner, listTenantMembers, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
+import { billingConfigured, cancelBilling, publicBilling, readBilling, registerCard } from "@community/core/server/billing.ts";
+import { readUsage } from "@community/core/server/usageStore.ts";
 import { MODULES } from "@/lib/modules";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
 import { publicConfigOf } from "@/lib/server/tenantConfig";
@@ -22,7 +24,12 @@ export const dynamic = "force-dynamic";
  *   reports                     → { reports }                     이 가게 신고(새것부터)
  *   suspend { target, days | "forever", note } / unsuspend { target }   이 가게에서만 정지
  *
- * 모듈 켜기·끄기는 요금과 묶여 있어 운영자만 한다(/api/ops).
+ *   usage                       → { usage }                       최근 3달 사용량·활동 회원
+ *   billing                     → { billing, ready }              월 요금·상태·카드·다음 결제일·최근 결제
+ *   card { billingKey }         → { billing }                     카드 등록·바꾸기(포트원 빌링키). 처음·밀린 상태면 바로 결제
+ *   cancel                      → { billing }                     해지(다음 결제부터 안 함)
+ *
+ * 모듈 켜기·끄기와 월 요금은 운영자만 한다(/api/ops).
  */
 async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -60,6 +67,18 @@ async function handlePOST(request: NextRequest) {
   }
 
   if (action === "reports") return jsonWithCors(request, { reports: await reportViews() });
+
+  if (action === "usage") return jsonWithCors(request, { usage: await readUsage(id) });
+
+  if (action === "billing") return jsonWithCors(request, { billing: publicBilling(await readBilling(id)), ready: billingConfigured() });
+
+  if (action === "card") {
+    if (typeof body.billingKey !== "string") return bad(request, "BAD_BILLING_KEY");
+    const result = await registerCard(id, body.billingKey);
+    return result.ok ? jsonWithCors(request, { billing: publicBilling(result.billing) }) : bad(request, result.error, result.error === "BILLING_DISABLED" ? 503 : 400);
+  }
+
+  if (action === "cancel") return jsonWithCors(request, { billing: publicBilling(await cancelBilling(id)) });
 
   if (action === "suspend" || action === "unsuspend") {
     const target = typeof body.target === "string" ? await findAccountId(body.target) : null;

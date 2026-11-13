@@ -3,6 +3,7 @@ import { corsPreflightResponse, jsonWithCors } from "../server/cors.ts";
 import { requestAuth } from "../server/request.ts";
 import { readAccount } from "../server/accountStore.ts";
 import { addReport, block, isAccountId, readBlocked, unblock } from "../server/socialStore.ts";
+import { countUsage } from "../server/usageStore.ts";
 import { readAccounts } from "../server/accountStore.ts";
 import type { CommunityHooks } from "../hooks.ts";
 import { cleanText } from "../text.ts";
@@ -70,6 +71,7 @@ async function POST(request: NextRequest) {
       ? body.lines.filter((line): line is string => typeof line === "string").slice(-5).map((line) => cleanText(line, 300))
       : [];
     await addReport({ at: new Date().toISOString(), reporter: me, target, reason, roomId: null, lines });
+    await countUsage({ report: 1 });
     return jsonWithCors(request, { ok: true });
   }
   return bad(request, "UNKNOWN_ACTION");

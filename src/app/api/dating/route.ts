@@ -1,5 +1,6 @@
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { countUsage } from "@community/core/server/usageStore.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -185,6 +186,7 @@ async function handlePOST(request: NextRequest) {
     if (await isMatched(me, target)) return jsonWithCors(request, { matched: true, threadId: threadIdFor(me, target) });
     const result = await like(me, target);
     if (!result.ok) return bad(request, result.error, result.error === "LIMIT" ? 429 : 400);
+    await countUsage(result.matched ? { like: 1, match: 1 } : { like: 1 });
     return jsonWithCors(request, result.matched ? { matched: true, threadId: result.threadId } : { matched: false });
   }
 

@@ -7,13 +7,13 @@ import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
-import { BrandForm, MemberList, ReportList, Section, Tabs, type MemberRow } from "./parts";
+import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 
 /**
  * 운영자 화면(/ops): 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
  * 운영자 키는 이 탭(sessionStorage)에만 기억한다.
  */
-type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number };
+type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number; billing: PublicBilling };
 
 const KEY_STORE = "ops-key";
 
@@ -150,6 +150,7 @@ export function OpsScreen() {
                       {tenant.id}
                       {tenant.resolved ? ` · ${modules.filter((m) => tenant.resolved[m.id]).map((m) => m.id).join(", ") || "모듈 없음"}` : ""}
                       {typeof tenant.members === "number" ? ` · ${tenant.members}명` : ""}
+                      {tenant.billing?.status === "past_due" ? " · 결제 실패" : ""}
                       {tenant.disabled ? " · 멈춤" : ""}
                     </span>
                   </span>
@@ -171,7 +172,7 @@ export function OpsScreen() {
 type Run = (work: () => Promise<unknown>) => Promise<void>;
 
 function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; tenant: TenantRow; modules: ModuleDef[]; busy: boolean; run: Run }) {
-  const [tab, setTab] = useState<"settings" | "people">("settings");
+  const [tab, setTab] = useState<"settings" | "people" | "money">("settings");
   const [flags, setFlags] = useState<Record<string, boolean>>(tenant.resolved);
   const [owners, setOwners] = useState(tenant.owners.join(", "));
   const save = (change: Record<string, unknown>) => run(() => ops(opsKey, { action: "update", id: tenant.id, ...change }));
@@ -192,11 +193,14 @@ function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; t
         tabs={[
           { id: "settings", label: "설정" },
           { id: "people", label: "회원·신고" },
+          { id: "money", label: "요금·사용량" },
         ]}
         value={tab}
         onChange={setTab}
       />
-      {tab === "people" ? (
+      {tab === "money" ? (
+        <TenantMoney opsKey={opsKey} tenant={tenant} busy={busy} run={run} />
+      ) : tab === "people" ? (
         <TenantPeople opsKey={opsKey} tenant={tenant.id} busy={busy} run={run} />
       ) : (
         <div className="space-y-5">
@@ -228,6 +232,45 @@ function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; t
         </div>
       )}
     </Section>
+  );
+}
+
+function TenantMoney({ opsKey, tenant, busy, run }: { opsKey: string; tenant: TenantRow; busy: boolean; run: Run }) {
+  const [price, setPrice] = useState(String(tenant.billing.monthlyPrice || ""));
+  const [usage, setUsage] = useState<UsageMonth[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    let alive = true;
+    ops<{ usage: UsageMonth[] }>(opsKey, { action: "usage", tenant: tenant.id }).then(
+      (result) => alive && setUsage(result.usage),
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [opsKey, tenant.id]);
+
+  return (
+    <div className="space-y-5">
+      <ErrorLine error={error} />
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => ops(opsKey, { action: "price", id: tenant.id, monthlyPrice: Number(price) || 0 }));
+        }}
+      >
+        <Field label="월 요금(원)">
+          <input className={inputClass} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))} />
+        </Field>
+        <Button tone="quiet" className="h-12 shrink-0" disabled={busy}>
+          저장
+        </Button>
+      </form>
+      <BillingSummary billing={tenant.billing} />
+      {usage === null ? <p className="text-muted">…</p> : <UsageTable usage={usage} />}
+    </div>
   );
 }
 
