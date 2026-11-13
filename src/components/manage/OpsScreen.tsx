@@ -1,0 +1,395 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError } from "@community/core/api.ts";
+import { apiUrl } from "@community/core/apiBase.ts";
+import type { ModuleDef } from "@community/core/modules.ts";
+import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
+import type { ReportView } from "@/lib/server/manage";
+import type { TenantTemplate } from "@/lib/templates";
+import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
+import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
+
+/**
+ * 운영자 화면(/ops): 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
+ * 운영자 키는 이 탭(sessionStorage)에만 기억한다.
+ */
+type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number; billing: PublicBilling };
+
+const KEY_STORE = "ops-key";
+
+/** 운영자 키 — 이 탭(sessionStorage)에만. 서버 미리 그리기에는 없음(null). */
+const keyListeners = new Set<() => void>();
+const keyStore = {
+  subscribe(listener: () => void) {
+    keyListeners.add(listener);
+    return () => keyListeners.delete(listener);
+  },
+  read: () => sessionStorage.getItem(KEY_STORE),
+  set(value: string | null) {
+    if (value) sessionStorage.setItem(KEY_STORE, value);
+    else sessionStorage.removeItem(KEY_STORE);
+    for (const listener of keyListeners) listener();
+  },
+};
+
+async function ops<T>(key: string, body: Record<string, unknown>): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl("/api/ops"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-ops-key": key },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("NETWORK", 0);
+  }
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new ApiError(data.error ?? "UNKNOWN", response.status, data as Record<string, unknown>);
+  return data;
+}
+
+export function OpsScreen() {
+  const key = useSyncExternalStore(keyStore.subscribe, keyStore.read, () => null);
+  const [draft, setDraft] = useState("");
+  const [tenants, setTenants] = useState<TenantRow[] | null>(null);
+  const [modules, setModules] = useState<ModuleDef[]>([]);
+  const [templates, setTemplates] = useState<TenantTemplate[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [version, setVersion] = useState(0);
+  const load = useCallback(async () => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    Promise.all([
+      ops<{ tenants: TenantRow[] }>(key, { action: "tenants" }),
+      ops<{ modules: ModuleDef[] }>(key, { action: "modules" }),
+      ops<{ templates: TenantTemplate[] }>(key, { action: "templates" }),
+    ]).then(
+      ([list, defs, temps]) => {
+        if (!alive) return;
+        setError(null);
+        setTenants(list.tenants);
+        setModules(defs.modules);
+        setTemplates(temps.templates);
+      },
+      (caught) => {
+        if (!alive) return;
+        setError(caught);
+        if (caught instanceof ApiError && caught.code === "NOT_OPS") keyStore.set(null);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [key, version]);
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      await load();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!key) {
+    return (
+      <main className="mx-auto w-full max-w-md space-y-4 px-5 pt-16">
+        <h1 className="font-serif text-[28px]">운영자</h1>
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (draft.trim()) keyStore.set(draft.trim());
+          }}
+        >
+          <Field label="운영자 키">
+            <input className={inputClass} type="password" value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" />
+          </Field>
+          <Button className="w-full">들어가기</Button>
+        </form>
+        <ErrorLine error={error} />
+      </main>
+    );
+  }
+
+  const current = tenants?.find((tenant) => tenant.id === selected) ?? null;
+
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
+      <header className="flex items-baseline justify-between">
+        <h1 className="font-serif text-[28px]">운영자</h1>
+        <button
+          className="text-[14px] text-muted"
+          onClick={() => {
+            keyStore.set(null);
+            setTenants(null);
+          }}
+        >
+          나가기
+        </button>
+      </header>
+      <ErrorLine error={error} />
+
+      <Section title="가게">
+        {tenants === null ? (
+          <p className="text-muted">…</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {[{ id: "main" } as TenantRow, ...tenants].map((tenant) => (
+              <li key={tenant.id}>
+                <button
+                  className={`flex w-full items-center justify-between gap-3 py-2.5 text-left ${tenant.id === selected ? "text-marigold" : ""}`}
+                  onClick={() => setSelected(tenant.id === selected ? null : tenant.id)}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px]">{tenant.brand?.name || tenant.id}</span>
+                    <span className="block truncate text-[12px] text-muted">
+                      {tenant.id}
+                      {tenant.resolved ? ` · ${modules.filter((m) => tenant.resolved[m.id]).map((m) => m.id).join(", ") || "모듈 없음"}` : ""}
+                      {typeof tenant.members === "number" ? ` · ${tenant.members}명` : ""}
+                      {tenant.billing?.status === "past_due" ? " · 결제 실패" : ""}
+                      {tenant.disabled ? " · 멈춤" : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {selected === "main" && key && <TenantPeople opsKey={key} tenant="main" busy={busy} run={run} />}
+      {current && key && <TenantPanel key={current.id + current.updatedAt} opsKey={key} tenant={current} modules={modules} busy={busy} run={run} />}
+
+      <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+    </main>
+  );
+}
+
+type Run = (work: () => Promise<unknown>) => Promise<void>;
+
+function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; tenant: TenantRow; modules: ModuleDef[]; busy: boolean; run: Run }) {
+  const [tab, setTab] = useState<"settings" | "people" | "money">("settings");
+  const [flags, setFlags] = useState<Record<string, boolean>>(tenant.resolved);
+  const [owners, setOwners] = useState(tenant.owners.join(", "));
+  const save = (change: Record<string, unknown>) => run(() => ops(opsKey, { action: "update", id: tenant.id, ...change }));
+  const link = `${typeof window === "undefined" ? "" : window.location.origin}/?t=${tenant.id}`;
+
+  return (
+    <Section title={tenant.brand.name || tenant.id}>
+      <p className="break-all text-[13px] text-muted">
+        <a className="text-marigold" href={link}>
+          {link}
+        </a>
+        {" · "}
+        <a className="text-marigold" href={`/admin?t=${tenant.id}`}>
+          관리자 화면
+        </a>
+      </p>
+      <Tabs
+        tabs={[
+          { id: "settings", label: "설정" },
+          { id: "people", label: "회원·신고" },
+          { id: "money", label: "요금·사용량" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "money" ? (
+        <TenantMoney opsKey={opsKey} tenant={tenant} busy={busy} run={run} />
+      ) : tab === "people" ? (
+        <TenantPeople opsKey={opsKey} tenant={tenant.id} busy={busy} run={run} />
+      ) : (
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-[13px] text-muted">모듈</p>
+            <div className="flex flex-wrap gap-2">
+              {modules.map((def) => (
+                <Chip key={def.id} on={Boolean(flags[def.id])} onClick={() => setFlags({ ...flags, [def.id]: !flags[def.id] })}>
+                  {def.label}
+                </Chip>
+              ))}
+            </div>
+            <Button tone="quiet" className="h-10" disabled={busy} onClick={() => save({ modules: flags })}>
+              모듈 저장
+            </Button>
+          </div>
+          <div className="space-y-2">
+            <Field label="관리자">
+              <input className={inputClass} value={owners} placeholder="아이디, 이메일" onChange={(e) => setOwners(e.target.value)} />
+            </Field>
+            <Button tone="quiet" className="h-10" disabled={busy} onClick={() => save({ owners: owners.split(",").map((v) => v.trim()).filter(Boolean) })}>
+              관리자 저장
+            </Button>
+          </div>
+          <BrandForm brand={tenant.brand} busy={busy} onSave={(brand: TenantBrand) => save({ brand })} />
+          <Button tone={tenant.disabled ? "quiet" : "danger"} className="w-full" disabled={busy} onClick={() => save({ disabled: !tenant.disabled })}>
+            {tenant.disabled ? "다시 열기" : "가게 멈추기"}
+          </Button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function TenantMoney({ opsKey, tenant, busy, run }: { opsKey: string; tenant: TenantRow; busy: boolean; run: Run }) {
+  const [price, setPrice] = useState(String(tenant.billing.monthlyPrice || ""));
+  const [usage, setUsage] = useState<UsageMonth[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    let alive = true;
+    ops<{ usage: UsageMonth[] }>(opsKey, { action: "usage", tenant: tenant.id }).then(
+      (result) => alive && setUsage(result.usage),
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [opsKey, tenant.id]);
+
+  return (
+    <div className="space-y-5">
+      <ErrorLine error={error} />
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => ops(opsKey, { action: "price", id: tenant.id, monthlyPrice: Number(price) || 0 }));
+        }}
+      >
+        <Field label="월 요금(원)">
+          <input className={inputClass} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))} />
+        </Field>
+        <Button tone="quiet" className="h-12 shrink-0" disabled={busy}>
+          저장
+        </Button>
+      </form>
+      <BillingSummary billing={tenant.billing} />
+      {usage === null ? <p className="text-muted">…</p> : <UsageTable usage={usage} />}
+    </div>
+  );
+}
+
+function TenantPeople({ opsKey, tenant, busy, run }: { opsKey: string; tenant: string; busy: boolean; run: Run }) {
+  const [members, setMembers] = useState<MemberRow[] | null>(null);
+  const [reports, setReports] = useState<ReportView[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([ops<{ members: MemberRow[] }>(opsKey, { action: "members", tenant }), ops<{ reports: ReportView[] }>(opsKey, { action: "reports", tenant })])
+      .then(([m, r]) => {
+        if (!alive) return;
+        setMembers(m.members);
+        setReports(r.reports);
+      })
+      .catch((caught) => alive && setError(caught));
+    return () => {
+      alive = false;
+    };
+  }, [opsKey, tenant, version]);
+
+  const act = (body: Record<string, unknown>) => run(() => ops(opsKey, body)).then(() => setVersion((v) => v + 1));
+
+  return (
+    <div className="space-y-4">
+      <ErrorLine error={error} />
+      <div className="space-y-2">
+        <p className="text-[13px] text-muted">회원</p>
+        {members === null ? (
+          <p className="text-muted">…</p>
+        ) : (
+          <MemberList
+            members={members}
+            scope="service"
+            busy={busy}
+            onSuspend={(id, days) => act({ action: "ban", target: id, days })}
+            onLift={(id) => act({ action: "unban", target: id })}
+          />
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="text-[13px] text-muted">신고</p>
+        {reports === null ? <p className="text-muted">…</p> : <ReportList reports={reports} />}
+      </div>
+    </div>
+  );
+}
+
+function CreateTenant({ modules, templates, busy, onCreate }: { modules: ModuleDef[]; templates: TenantTemplate[]; busy: boolean; onCreate: (input: Record<string, unknown>) => Promise<void> }) {
+  const [template, setTemplate] = useState<string | null>(null);
+  const [id, setId] = useState("");
+  const [name, setName] = useState("");
+  const [owners, setOwners] = useState("");
+  const [flags, setFlags] = useState<Record<string, boolean>>({});
+
+  return (
+    <Section title="새 가게">
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onCreate({
+            id: id.trim().toLowerCase(),
+            template,
+            brand: name.trim() ? { name: name.trim() } : {},
+            // 고르지 않은 모듈은 꺼짐으로 분명히 보낸다(안 보내면 앱 기본값이 켬).
+            modules: Object.fromEntries(modules.map((def) => [def.id, Boolean(flags[def.id])])),
+            owners: owners.split(",").map((v) => v.trim()).filter(Boolean),
+          }).then(() => {
+            setId("");
+            setName("");
+            setOwners("");
+          });
+        }}
+      >
+        <div className="flex flex-wrap gap-2">
+          {templates.map((t) => (
+            <Chip
+              key={t.id}
+              on={template === t.id}
+              onClick={() => {
+                const next = template === t.id ? null : t.id;
+                setTemplate(next);
+                setFlags(next ? { ...t.modules } : {});
+              }}
+            >
+              {t.label}
+            </Chip>
+          ))}
+        </div>
+        <Field label="가게 주소">
+          <input className={inputClass} value={id} placeholder="seoul-run-club" onChange={(e) => setId(e.target.value)} />
+        </Field>
+        <Field label="이름">
+          <input className={inputClass} value={name} placeholder={templates.find((t) => t.id === template)?.brand.name ?? ""} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="관리자">
+          <input className={inputClass} value={owners} placeholder="아이디, 이메일" onChange={(e) => setOwners(e.target.value)} />
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          {modules.map((def) => (
+            <Chip key={def.id} on={Boolean(flags[def.id])} onClick={() => setFlags({ ...flags, [def.id]: !flags[def.id] })}>
+              {def.label}
+            </Chip>
+          ))}
+        </div>
+        <Button className="w-full" disabled={busy || !id.trim()}>
+          만들기
+        </Button>
+      </form>
+    </Section>
+  );
+}

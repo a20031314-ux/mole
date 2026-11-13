@@ -1,4 +1,5 @@
 import { postAction } from "../api.ts";
+import { loadPortOne } from "../portone/sdk.ts";
 
 /**
  * 성인 본인인증(포트원 V2) — 원본 `lib/random/client.ts`의 인증 창 부분을 그대로 옮기고
@@ -22,7 +23,8 @@ export function submitVerification(verificationId: string): Promise<VerifyStatus
 }
 
 type PortOneResponse = { code?: string; message?: string; identityVerificationId?: string } | undefined;
-type PortOneSdk = {
+
+type IdentitySdk = {
   requestIdentityVerification: (request: {
     storeId: string;
     identityVerificationId: string;
@@ -32,28 +34,9 @@ type PortOneSdk = {
   }) => Promise<PortOneResponse>;
 };
 
-const SDK_URL = "https://cdn.portone.io/v2/browser-sdk.js";
-
 /** 앱 쪽 설정(공개 값). 둘 다 있어야 인증 창을 연다. */
 export function portoneClientReady(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_PORTONE_STORE_ID && process.env.NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY);
-}
-
-function loadSdk(): Promise<PortOneSdk> {
-  const ready = (window as unknown as { PortOne?: PortOneSdk }).PortOne;
-  if (ready) return Promise.resolve(ready);
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = SDK_URL;
-    script.async = true;
-    script.onload = () => {
-      const sdk = (window as unknown as { PortOne?: PortOneSdk }).PortOne;
-      if (sdk) resolve(sdk);
-      else reject(new Error("PortOne SDK missing"));
-    };
-    script.onerror = () => reject(new Error("PortOne SDK failed"));
-    document.head.appendChild(script);
-  });
 }
 
 /**
@@ -62,7 +45,7 @@ function loadSdk(): Promise<PortOneSdk> {
  * 데스크톱은 같은 화면에서 끝나 인증 번호를 돌려준다. 취소·실패면 null.
  */
 export async function openAdultVerification(accountId: string): Promise<string | null> {
-  const sdk = await loadSdk();
+  const sdk = await loadPortOne<IdentitySdk>();
   const identityVerificationId = `dav_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   const back = new URL(window.location.href);
   back.searchParams.set("screen", "verify");

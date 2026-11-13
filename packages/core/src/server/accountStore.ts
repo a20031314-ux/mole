@@ -2,8 +2,10 @@ import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "nod
 import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvListPush, kvSetJson, kvSetJsonIfAbsent } from "./kv.ts";
 import { forgetPresence } from "./presenceStore.ts";
 import { forgetRandom } from "./randomStore.ts";
-import { forgetBan } from "./banStore.ts";
+import { forgetBan, liftTenantBan } from "./banStore.ts";
 import { leaveAllGroups } from "./groupStore.ts";
+import { runWithTenant } from "./tenant.ts";
+import { accountTenants, forgetTenantMember } from "./tenantStore.ts";
 import { isIdentified } from "./identity.ts";
 import {
   EMAIL_CODE_LENGTH,
@@ -85,6 +87,14 @@ export async function readAccount(id: string): Promise<AccountRecord | null> {
 }
 
 /** 여러 계정을 한 번에(사람 목록). 없는 것은 null. */
+/** 운영자·가게 관리자 화면에서 사람 찾기: 계정 id, 아이디, 이메일 중 하나로. 없으면 null. */
+export async function findAccountId(query: string): Promise<string | null> {
+  const q = query.trim();
+  if (/^lb_[0-9a-f]{24}$/.test(q)) return (await readAccount(q)) ? q : null;
+  if (q.includes("@")) return kvGetJson<string>(emailKey(q.toLowerCase()));
+  return (await kvGetJson<string>(userKey(q))) ?? (await kvGetJson<string>(userKey(q.toLowerCase())));
+}
+
 export async function readAccounts(ids: string[]): Promise<(AccountRecord | null)[]> {
   return kvGetJsonMany<AccountRecord>(ids.map(accountKey));
 }
@@ -224,9 +234,16 @@ export async function deleteAccount(record: AccountRecord, onDelete?: (accountId
   if (record.username) keys.push(userKey(record.username), failKey(record.username));
   await kvDelete(keys);
   await forgetPresence(record.id);
-  await onDelete?.(record.id);
-  // 모든 단체방에서 나간다(groupStore).
-  await leaveAllGroups(record.id);
+  // 가게(테넌트)마다 앱 전용 키를 지우고 단체방에서 나간다 — 이 계정이 쓴 가게 모두(tenantStore.accountTenants).
+  for (const tenant of await accountTenants(record.id)) {
+    await runWithTenant(tenant, async () => {
+      await onDelete?.(record.id);
+      // 모든 단체방에서 나간다(groupStore).
+      await leaveAllGroups(record.id);
+      await liftTenantBan(record.id);
+    });
+  }
+  await forgetTenantMember(record.id);
   // 성인인증 기록·랜덤 대화 대기·만난 사람(lib/server/randomStore.ts).
   await forgetRandom(record.id);
   // 운영자 정지 표시(lib/server/banStore.ts).

@@ -19,6 +19,8 @@
  * once rather than pretending to be a store.
  */
 
+import { scopeKey } from "./tenant.ts";
+
 type Credentials = { url: string; token: string };
 
 function credentials(): Credentials | null {
@@ -115,7 +117,8 @@ async function command(parts: (string | number)[]): Promise<unknown> {
   return body.result ?? null;
 }
 
-export async function kvGetJson<T>(key: string): Promise<T | null> {
+export async function kvGetJson<T>(rawKey: string): Promise<T | null> {
+  const key = scopeKey(rawKey);
   let raw: string | null;
   if (!credentials()) {
     warnOnce();
@@ -139,10 +142,11 @@ export async function kvGetJson<T>(key: string): Promise<T | null> {
 }
 
 export async function kvSetJson(
-  key: string,
+  rawKey: string,
   value: unknown,
   ttlSeconds?: number,
 ): Promise<void> {
+  const key = scopeKey(rawKey);
   const raw = JSON.stringify(value);
   if (!credentials()) {
     warnOnce();
@@ -163,7 +167,8 @@ export async function kvSetJson(
  * 비어 있을 때만 쓴다(SET NX). 썼으면 true. 아이디처럼 둘이 동시에 가지면 안 되는 이름에.
  * 저장소에 닿지 못하면 false — 쓰지 못한 것을 썼다고 하지 않는다.
  */
-export async function kvSetJsonIfAbsent(key: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
+export async function kvSetJsonIfAbsent(rawKey: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
+  const key = scopeKey(rawKey);
   const raw = JSON.stringify(value);
   if (!credentials()) {
     warnOnce();
@@ -182,10 +187,11 @@ export async function kvSetJsonIfAbsent(key: string, value: unknown, ttlSeconds?
  * or month — the key stops being written to before the window is over.
  */
 export async function kvIncrBy(
-  key: string,
+  rawKey: string,
   amount: number,
   ttlSeconds?: number,
 ): Promise<number> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const current = Number(memoryRead(key) ?? 0);
@@ -204,7 +210,8 @@ export async function kvIncrBy(
   );
 }
 
-export async function kvGetNumber(key: string): Promise<number> {
+export async function kvGetNumber(rawKey: string): Promise<number> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     return Number(memoryRead(key) ?? 0);
@@ -234,6 +241,9 @@ export async function kvGetNumber(key: string): Promise<number> {
  * zero costs one data point; a report built from half a scan is a wrong number
  * wearing the clothes of a right one, and someone would put it in an
  * application.
+ *
+ * 가게(테넌트) 접두어를 붙이지 않는다 — 운영자 작업(계정 정리 등)이 모든 가게의 키를 그대로 훑는다.
+ * 돌려준 키는 이미 실제 키(`t:<가게>:…`)라 그대로 kvDelete에 넘기면 된다(scopeKey가 `t:`를 건드리지 않음).
  */
 export async function kvScanKeys(match: string, pageSize = 500): Promise<string[]> {
   if (!credentials()) {
@@ -271,7 +281,8 @@ export async function kvScanKeys(match: string, pageSize = 500): Promise<string[
  * Chunked because a scan of a busy week produces more keys than belong in one
  * URL or one request body, and a report should not fail for being thorough.
  */
-export async function kvGetNumbers(keys: string[], chunk = 200): Promise<number[]> {
+export async function kvGetNumbers(rawKeys: string[], chunk = 200): Promise<number[]> {
+  const keys = rawKeys.map((key) => scopeKey(key));
   if (keys.length === 0) return [];
   if (!credentials()) {
     warnOnce();
@@ -300,10 +311,11 @@ export async function kvGetNumbers(keys: string[], chunk = 200): Promise<number[
  * long after its last row, which for a month-keyed list is the month plus it.
  */
 export async function kvListPush(
-  key: string,
+  rawKey: string,
   values: string[],
   ttlSeconds: number,
 ): Promise<void> {
+  const key = scopeKey(rawKey);
   if (values.length === 0) return;
   if (!credentials()) {
     warnOnce();
@@ -322,7 +334,8 @@ export async function kvListPush(
 }
 
 /** A slice of a list, oldest first; -1 for "to the end", as Redis reads it. */
-export async function kvListRange(key: string, start = 0, stop = -1): Promise<string[]> {
+export async function kvListRange(rawKey: string, start = 0, stop = -1): Promise<string[]> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const all = JSON.parse(memoryRead(key) ?? "[]") as string[];
@@ -339,7 +352,8 @@ export async function kvListRange(key: string, start = 0, stop = -1): Promise<st
 }
 
 /** Keep only the last `keep` entries of a list. */
-export async function kvListTrim(key: string, keep: number): Promise<void> {
+export async function kvListTrim(rawKey: string, keep: number): Promise<void> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const raw = memoryRead(key);
@@ -356,7 +370,8 @@ export async function kvListTrim(key: string, keep: number): Promise<void> {
  * Remove every row equal to `value` from a list (LREM) — one command, so a row
  * pushed meanwhile is not lost the way a read-filter-rewrite would lose it.
  */
-export async function kvListRemove(key: string, value: string): Promise<void> {
+export async function kvListRemove(rawKey: string, value: string): Promise<void> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const raw = memoryRead(key);
@@ -375,7 +390,8 @@ export async function kvListRemove(key: string, value: string): Promise<void> {
  * LRANGE then DEL would lose a row pushed between the two. Trimming off only
  * the count that was read leaves anything that arrived meanwhile for next time.
  */
-export async function kvListTake(key: string): Promise<string[]> {
+export async function kvListTake(rawKey: string): Promise<string[]> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const raw = memoryRead(key);
@@ -396,7 +412,8 @@ export async function kvListTake(key: string): Promise<string[]> {
 }
 
 /** Remove keys outright — for a deletion request, not for routine expiry. */
-export async function kvDelete(keys: string[]): Promise<void> {
+export async function kvDelete(rawKeys: string[]): Promise<void> {
+  const keys = rawKeys.map((key) => scopeKey(key));
   if (keys.length === 0) return;
   if (!credentials()) {
     warnOnce();
@@ -413,7 +430,8 @@ function memoryZset(key: string): Record<string, number> {
 }
 
 /** 점수와 함께 넣는다(있으면 점수만 바꿈). */
-export async function kvZAdd(key: string, score: number, member: string): Promise<void> {
+export async function kvZAdd(rawKey: string, score: number, member: string): Promise<void> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     memoryWrite(key, JSON.stringify({ ...memoryZset(key), [member]: score }));
@@ -422,7 +440,8 @@ export async function kvZAdd(key: string, score: number, member: string): Promis
   await attempt(`ZADD ${key}`, async () => void (await command(["ZADD", key, score, member])), undefined);
 }
 
-export async function kvZRem(key: string, member: string): Promise<void> {
+export async function kvZRem(rawKey: string, member: string): Promise<void> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     const set = memoryZset(key);
@@ -434,7 +453,8 @@ export async function kvZRem(key: string, member: string): Promise<void> {
 }
 
 /** 점수 큰 것부터 [start, stop] 범위, 점수와 함께. */
-export async function kvZRevRange(key: string, start: number, stop: number): Promise<{ member: string; score: number }[]> {
+export async function kvZRevRange(rawKey: string, start: number, stop: number): Promise<{ member: string; score: number }[]> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     return Object.entries(memoryZset(key))
@@ -456,7 +476,8 @@ export async function kvZRevRange(key: string, start: number, stop: number): Pro
 }
 
 /** 여러 JSON 값을 한 번에(MGET). 없는 키는 null. */
-export async function kvGetJsonMany<T>(keys: string[]): Promise<(T | null)[]> {
+export async function kvGetJsonMany<T>(rawKeys: string[]): Promise<(T | null)[]> {
+  const keys = rawKeys.map((key) => scopeKey(key));
   if (keys.length === 0) return [];
   const parse = (raw: unknown): T | null => {
     if (typeof raw !== "string") return null;
@@ -482,7 +503,8 @@ export async function kvGetJsonMany<T>(keys: string[]): Promise<(T | null)[]> {
 
 
 /** 해시 칸 여러 개를 한 번에 더한다(HINCRBY를 Upstash pipeline 한 번으로). 실패하면 아무것도 안 남김. */
-export async function kvHashIncrMany(key: string, amounts: Record<string, number>, ttlSeconds?: number): Promise<void> {
+export async function kvHashIncrMany(rawKey: string, amounts: Record<string, number>, ttlSeconds?: number): Promise<void> {
+  const key = scopeKey(rawKey);
   const fields = Object.entries(amounts).filter(([, amount]) => amount);
   if (!fields.length) return;
   const creds = credentials();
@@ -511,7 +533,8 @@ export async function kvHashIncrMany(key: string, amounts: Record<string, number
 }
 
 /** 해시 전체(HGETALL) — 칸 → 수. */
-export async function kvHashGetAll(key: string): Promise<Record<string, number>> {
+export async function kvHashGetAll(rawKey: string): Promise<Record<string, number>> {
+  const key = scopeKey(rawKey);
   if (!credentials()) {
     warnOnce();
     return JSON.parse(memoryRead(key) ?? "{}") as Record<string, number>;

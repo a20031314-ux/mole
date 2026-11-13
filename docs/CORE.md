@@ -60,6 +60,29 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 
 **새 연결 지점을 만들 때:** 업종마다 달라질 게 확실하고, 코어 기본 동작이 대부분 앱에 맞을 때만 만듭니다. 한 앱만 다른 동작은 그 앱의 업종 API에서 처리합니다.
 
+## 가게(테넌트)
+
+새 고객사마다 레포를 복제하지 않고, **한 서버·한 저장소 안에서 가게를 나눕니다.** (복제 방식은 업데이트·운영이 가게 수만큼 늘어서 바꿈, 2026-11-13)
+
+| 파일 (`packages/core/src/`) | 하는 일 |
+|---|---|
+| `server/tenant.ts` | 가게 id 규칙, 지금 요청의 가게(AsyncLocalStorage), 키 접두어 규칙(`scopeKey`), 요청에서 가게 읽기 |
+| `server/kv.ts` | 모든 읽기·쓰기가 `scopeKey`를 거침 — 각 저장소 코드는 가게를 몰라도 됨. `kvScanKeys`만 접두어 없이 전체를 훑음(운영자 작업용) |
+| `server/tenantStore.ts` | 가게 목록·설정(브랜드·모듈·관리자·멈춤), 계정이 쓴 가게 |
+| `server/tenantRoute.ts` | `withTenant(handlers)` — 라우트를 그 가게 안에서 돌게 감쌈 |
+| `server/opsAuth.ts` | 운영자 확인(헤더 `x-ops-key` = 환경 변수 `OPS_KEY`) |
+| `server/banStore.ts` | 서비스 전체 정지(`ops:v1:ban`) + 가게 안 정지(`tban:v1`, 가게별) — `suspension.ts`가 둘 다 봄 |
+| `server/usageStore.ts` | 가게별 달마다 사용량(`countUsage`·`readUsage`) — 코어 라우트(1:1 메시지·신고)도 셈 |
+| `server/billing.ts` · `billing/client.ts` | 사장님 월 요금(포트원 V2 빌링키): 카드 등록·첫 결제·매일 결제·실패 재시도·해지 |
+| `portone/sdk.ts` | 포트원 브라우저 SDK 불러오기(본인인증·카드 등록이 같이 씀) |
+| `tenantClient.ts` | 앱 쪽: 주소 `?t=`·`NEXT_PUBLIC_TENANT` → 헤더 `x-tenant`·사진 주소 `t=` |
+
+- 가게마다 나눌 이름공간은 `tenant.ts`의 `TENANT_SCOPED`에서 정합니다. 새 업종 저장소를 만들면 이름공간을 여기에 더합니다.
+- 가게를 타는 라우트는 앱 라우트 파일에서 `withTenant(...)`로 감쌉니다. 계정·본인인증 라우트는 전체 데이터라 감싸지 않습니다.
+- 계정 삭제는 `tenant:v1:member:<계정>`에 남은 가게마다 `onAccountDelete`·단체방 나가기를 돌립니다.
+
+**모듈**(`packages/core/src/modules.ts`): 앱이 `ModuleDef[]`(id·이름·필요한 모듈·요금 방식)를 만들고, `resolveModules(목록, 앱 기본값, 가게 설정)`이 최종 켬/끔을 정합니다. 필요한 모듈이 꺼지면 같이 꺼지고, 목록에 없는 id는 버립니다. 데이팅앱은 `src/lib/modules.ts`·`src/lib/server/tenantConfig.ts`·`moduleGuard.ts`.
+
 ## 브랜드 (화이트라벨)
 
 | 파일 | 바꾸는 것 |
@@ -85,9 +108,9 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 데이팅 레포 안에서 코어를 `packages/core`로 분리, 연결 지점·브랜드 설정 | 완료 (2026-11-13) |
-| 2 | 새 앱 만들기 스크립트 — 이름·색·앱 id·기능을 물어 위 1~4를 자동으로 | 다음 |
+| 2 | ~~새 앱 만들기 스크립트~~ → 가게(테넌트)로 대체: 새 고객은 `/ops`에서 가게를 만든다. 가게 전용 스토어 앱이 필요할 때만 `NEXT_PUBLIC_TENANT`로 빌드 | 대체 (2026-11-13) |
 | 3 | 코어를 별도 레포(`community-core`)로 옮기고 앱들이 버전을 정해 가져다 씀 | 앱이 둘 이상이 되면 |
-| 4 | 공통 운영자 화면 — 모든 앱의 신고·정지를 한곳에서 | 첫 판매 전 |
+| 4 | 공통 운영자 화면 — 모든 가게의 신고·정지를 한곳에서 | 완료 (2026-11-13, `/ops`·`/admin`) |
 | 5 | 영어앱(english-chat-mvp-android)을 같은 코어로 — 운영 중이라 마지막에, 묶음별로 나눠서 | 코어가 안정된 뒤 |
 
 ## 고객 요구를 받는 원칙

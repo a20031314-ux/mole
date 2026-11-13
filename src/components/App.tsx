@@ -10,23 +10,37 @@ import { ChatList, ChatRoom } from "./Chats";
 import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
 import { Meetups } from "./Meetups";
+import { Club } from "./Club";
 import { MyPage } from "./MyPage";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
-import { brand } from "../../brand.config";
+import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
+import type { ModuleId } from "@/lib/modules";
 
-type Tab = "discover" | "likes" | "meet" | "chats" | "me";
+type Tab = "club" | "discover" | "likes" | "meet" | "chats" | "me";
 
-const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: keyof typeof brand.features }[] = [
+const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
+  { id: "club", label: "홈", icon: () => <Icon.home />, feature: "club" },
   { id: "discover", label: "추천", icon: () => <Icon.cards />, feature: "dating" },
   { id: "likes", label: "받은 좋아요", icon: (on) => <Icon.heart filled={on} />, feature: "dating" },
   { id: "meet", label: "모임", icon: () => <Icon.glasses />, feature: "meet" },
-  { id: "chats", label: "대화", icon: () => <Icon.chat /> },
+  // 1:1 대화는 매칭된 사람끼리라 데이팅을 따라간다.
+  { id: "chats", label: "대화", icon: () => <Icon.chat />, feature: "dating" },
   { id: "me", label: "내 정보", icon: () => <Icon.person /> },
 ];
 
-/** brand.config.ts에서 켠 기능의 탭만. */
-const TABS = ALL_TABS.filter((t) => !t.feature || brand.features[t.feature]);
+/**
+ * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant).
+ * 동호회가 켜져 있으면 홈 탭 제목은 가게 이름, 모임 탭은 "일정"(동호회의 정기 모임).
+ */
+function tabsFor(modules: Record<string, boolean>, name: string) {
+  return ALL_TABS.filter((t) => !t.feature || modules[t.feature]).map((t) => {
+    if (!modules.club) return t;
+    if (t.id === "club") return { ...t, label: name };
+    if (t.id === "meet") return { ...t, label: "일정" };
+    return t;
+  });
+}
 
 /**
  * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
@@ -34,15 +48,20 @@ const TABS = ALL_TABS.filter((t) => !t.feature || brand.features[t.feature]);
  */
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
+  const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
+  const TABS = tabsFor(tenant.config.modules, tenant.config.name);
+  const dating = Boolean(tenant.config.modules.dating);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
-  const [tab, setTab] = useState<Tab>(TABS[0].id);
+  const [picked, setTab] = useState<Tab | null>(null);
+  const tab: Tab = picked && TABS.some((t) => t.id === picked) ? picked : TABS[0].id;
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
+    void loadTenantConfig();
     void refreshAccount().finally(() => setReady(true));
   }, []);
 
@@ -70,8 +89,9 @@ export function App() {
     };
   }, [account]);
 
-  if (!ready) return <Splash />;
-  if (!account) return <LoginScreen />;
+  if (tenant.state === "missing") return <Splash text="없는 주소예요" />;
+  if (!ready || tenant.state === "loading") return <Splash />;
+  if (!account) return <LoginScreen headline={tenant.config.headline} />;
   if (profile === undefined) return <Splash />;
 
   // 처음: 기본 정보 → 사진 한 장 이상이면 시작.
@@ -80,13 +100,14 @@ export function App() {
       <main className="mx-auto w-full max-w-md px-5 pb-12 pt-10">
         <h1 className="mb-8 font-serif text-[32px] leading-tight">{profile ? "사진을 올려 주세요" : "나를 소개해요"}</h1>
         <ErrorLine error={error} />
-        <ProfileEditor account={account} profile={profile} onSaved={setProfile} first />
+        <ProfileEditor account={account} profile={profile} onSaved={setProfile} first dating={dating} />
       </main>
     );
   }
 
   const myPhoto = profile.photos[0] ? photoUrl(account.id, profile.photos[0]) : null;
-  const locked = verify?.required && verify.state !== "verified";
+  // 본인인증은 데이팅(추천·좋아요)에만 건다.
+  const locked = dating && verify?.required && verify.state !== "verified";
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
@@ -104,11 +125,12 @@ export function App() {
         </div>
       ) : (
         <>
+          {tab === "club" && <Club description={tenant.config.description} />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
           {tab === "chats" && <ChatList refreshKey={chatsKey} onOpen={setChat} />}
-          {tab === "me" && <MyPage account={account} profile={profile} verify={verify} onProfile={setProfile} onVerify={setVerify} />}
+          {tab === "me" && <MyPage account={account} profile={profile} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
         </>
       )}
 
@@ -145,6 +167,6 @@ export function App() {
   );
 }
 
-function Splash() {
-  return <div className="flex min-h-dvh items-center justify-center font-serif text-[22px] text-muted">…</div>;
+function Splash({ text = "…" }: { text?: string }) {
+  return <div className="flex min-h-dvh items-center justify-center font-serif text-[22px] text-muted">{text}</div>;
 }

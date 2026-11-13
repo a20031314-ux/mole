@@ -89,11 +89,52 @@
 | `meet:v1:region:<지역>` / `meet:v1:host:<계정>` / `meet:v1:mine:<계정>` | 지역별·내가 연·내가 신청한 모임 | — |
 | `meet:v1:applies:<계정>:<날짜>` | 그날 보낸 신청 수 | 2일 |
 
-원본 키(`account:v1:*`, `dm:*`, `grp:v1:*`, `social:v1:*`, `random:v1:*`, `ops:v1:ban:*`)는 원본과 같은 모양입니다. 계정을 지우면 `accountStore.deleteAccount`가 위 데이팅 키·성인인증·정지 기록을 지우고, 연 모임은 닫고, 모든 모임 단체방에서 나갑니다.
+원본 키(`account:v1:*`, `dm:*`, `grp:v1:*`, `social:v1:*`, `random:v1:*`, `ops:v1:ban:*`)는 원본과 같은 모양입니다. 계정을 지우면 `accountStore.deleteAccount`가 그 계정이 쓴 **모든 가게**에서 위 데이팅 키를 지우고 연 모임은 닫고 모임 단체방에서 나간 뒤, 성인인증·정지 기록을 지웁니다.
+
+### 가게(테넌트)
+
+한 서버·한 저장소 안에서 고객사(가게)마다 데이터를 나눕니다. 자세한 구조는 [docs/CORE.md](docs/CORE.md) "가게(테넌트)".
+
+- **가게마다 따로**: `dating:*` · `meet:*` · `dm:*` · `grp:*` · `social:v1:reports` — 실제 키 앞에 `t:<가게>:`가 붙음(`core/server/kv.ts`가 자동으로).
+- **서비스 전체에 하나**: 계정(`account:*`) · 차단(`social:v1:block` 등) · 본인인증(`random:*`) · 이용 정지(`ops:*`) · 가게 목록(`tenant:*`).
+- **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
+- 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
+- 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
+
+| 키 | 내용 | 수명 |
+|---|---|---|
+| `tenant:v1:<가게>` | 가게 설정(브랜드·켤 모듈·모듈 설정·관리자·멈춤) | 지울 때까지 |
+| `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
+| `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
+| `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
+| `club:v1:members` · `club:v1:pending` (가게별) | 동호회 회원·가입 신청(점수 = 시각). 관리자(가게 owners)는 늘 회원 | 계정 삭제까지 |
+| `club:v1:posts` · `club:v1:notices` · `club:v1:p:<글>` (가게별) | 게시판·공지 목록과 글 한 줄(게시판은 최근 500개) | 지울 때까지 |
+| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
+| `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
+| `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
+
+**운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
+**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 가게 꾸미기(이름·문구·색), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
+두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
+
+**동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
+데이팅이 꺼진 가게(동호회·모임만)에서는 프로필에 "만나고 싶은 사람"·추천 보이기·본인인증 줄을 숨깁니다(성별·태어난 해·지역은 모임 자리·목록에 써서 남김).
+
+**업종 템플릿**(`src/lib/templates.ts`): 동호회·러닝 크루·스터디·지역 번개·소개팅. `/ops`에서 새 가게를 만들 때 고르면 모듈·이름·설명·문구·색·설정이 채워짐(직접 적은 칸이 우선).
+
+**가게 안 프로필**: 데이팅 프로필(성별·지역·사진)도 가게마다 따로입니다 — 같은 계정이라도 가게에 처음 들어오면 프로필부터 만듭니다(가게끼리 사진·나이가 새지 않게).
+
+**처음부터 끝까지 확인**: `scripts/e2e-tenant.py`(로컬 서버) — 가게 만들기부터 모임·단체방·신고·정지·사용량·결제 화면 값까지.
+
+**판매용 데모 가게**: `BASE=<배포 주소> OPS_KEY=<운영자 키> python3 scripts/demo-seed.py` — `demo-club`(동호회 "마포 클라이밍 클럽": 바로 가입·공지·게시글·일정 2개)과 `demo-date`(소개팅 "오늘의 인연": 추천에 나올 데모 회원 8명)를 채웁니다. 체험 주소는 `<배포 주소>/?t=demo-club`·`/?t=demo-date`, 방문자는 직접 가입해서 씁니다. 다시 돌려도 됨(있는 건 두고 지난 일정만 새로 — 일정은 7일 안이라 **주 1회** 돌림). 데모 계정은 `demo_`로 시작하고 비밀번호는 `OPS_KEY`에서 만들어짐. 동호회 관리자(`demo_owner`) 로그인은 끝에 찍힘. 데모 소개팅에서 추천을 보려면 `ADULT_VERIFY_REQUIRED`가 꺼져 있어야 함.
+
+**사장님 월 요금**(`core/server/billing.ts`, 포트원 V2 빌링키): 운영자가 가게 월 요금을 정함 → 가게 관리자가 `/admin` "결제"에서 카드 등록 → 서버가 포트원에서 빌링키를 확인하고 바로 첫 달 결제 → 매일 크론(`/api/billing/cron`)이 결제일이 된 가게를 결제. 실패하면 다음 날 다시(최대 3번), 그 뒤엔 `past_due`로 두고 운영자가 판단(가게를 자동으로 멈추지 않음). 해지하면 포트원 빌링키도 지움. **결제 채널을 테스트 채널로 두면 돈이 나가지 않음.**
 
 ### API
 
-모두 `POST {action, ...}`, 헤더 `x-auth-token`(로그인 토큰).
+모두 `POST {action, ...}`, 헤더 `x-auth-token`(로그인 토큰), 가게가 있으면 `x-tenant`.
 
 | 경로 | action |
 |---|---|
@@ -104,6 +145,11 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
+| `/api/club` | `home` · `join` · `leave` · `post` · `remove` · `members` · `approve` · `reject` · `kick` · `mode` (동호회 모듈) |
+| `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
+| `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
+| `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈), 로그인 없이 |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
 
@@ -142,8 +188,12 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `ADULT_VERIFY_REQUIRED` | 출시 때 `1` | 본인인증한 사람끼리만 |
 | `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
+| `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
-| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC, `vercel.json` crons)가 이 값으로 확인. 없으면 정리가 돌지 않음 |
+| `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
+| `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
+| `OPS_KEY` | 운영자 화면 쓸 때 | 긴 임의 문자열. `/ops`에서 이 값을 넣어 들어감. 없으면 운영자 기능이 닫힘 |
+| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC)·월 요금 결제(매일 01:13 UTC = 한국 10:13)가 이 값으로 확인(`vercel.json` crons). 없으면 둘 다 돌지 않음 |
 
 ## 안드로이드 앱
 
@@ -174,7 +224,7 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 로드맵
 
 1. **모임 다듬기** — 모임 끝난 뒤 서로 좋아요(참가자끼리 매칭), 신청·수락 알림(푸시), 노쇼 기록
-2. **운영자 화면** — 신고 보기·정지·풀기(원본 `/ops` 이식)
+2. **운영자·관리자 화면 다듬기** — 신고 처리 완료 표시, 결제 실패 알림(메일·알림톡), 세금계산서
 3. **사진을 Blob/CDN으로** — 지금은 KV에 data URL. 원본 `mediaStore`(Vercel Blob)로 옮기면 KV 용량이 줄고 빨라짐
 4. **추천 색인 나누기** — 지금은 최근 접속 400명을 훑음. 사람이 늘면 지역·성별별 정렬 집합으로
 5. **랜덤 대화** — 원본 `randomStore.joinOrPoll`(성인인증한 사람끼리 짝 맞추기)이 이미 들어 있음. 화면·API만 붙이면 됨
@@ -200,4 +250,5 @@ src/
     server/datingStore.ts  meetStore.ts  datingCards.ts   데이팅·모임 저장소
 docs/CORE.md                            코어 구조·새 업종 앱 만들기·다음 순서
 scripts/build-capacitor.mjs             앱 정적 빌드
+scripts/demo-seed.py                    판매용 데모 가게 채우기
 ```

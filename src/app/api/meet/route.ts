@@ -1,3 +1,6 @@
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { countUsage } from "@community/core/server/usageStore.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -43,7 +46,7 @@ export const dynamic = "force-dynamic";
  *   chat { id, since }         → { messages, gone }   (들어온 사람만, 읽음 표시)
  *   send { id, text }          → { message }
  */
-export async function OPTIONS(request: NextRequest) {
+async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
 }
 
@@ -85,7 +88,7 @@ async function viewOf(meet: Meetup, me: string): Promise<MeetView> {
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -94,6 +97,8 @@ export async function POST(request: NextRequest) {
   }
   const auth = requestAuth(request);
   if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "meet");
+  if (off) return off;
   const me = auth.accountId;
   const action = typeof body.action === "string" ? body.action : "";
 
@@ -129,6 +134,7 @@ export async function POST(request: NextRequest) {
     if ("error" in input) return bad(request, input.error);
     const result = await createMeet(me, input.ok);
     if ("error" in result) return bad(request, result.error, 409);
+    await countUsage({ meet: 1 });
     return jsonWithCors(request, { meet: await viewOf(result.ok, me) });
   }
 
@@ -152,7 +158,9 @@ export async function POST(request: NextRequest) {
 
   if (action === "apply") {
     const result = await apply(me, profile.gender, meet.id);
-    return "error" in result ? bad(request, result.error, 409) : jsonWithCors(request, { meet: await viewOf(meet, me) });
+    if ("error" in result) return bad(request, result.error, 409);
+    await countUsage({ apply: 1 });
+    return jsonWithCors(request, { meet: await viewOf(meet, me) });
   }
   if (action === "cancel") {
     return (await cancelApply(me, meet.id)) ? jsonWithCors(request, { ok: true }) : bad(request, "NO_APPLICATION", 409);
@@ -187,8 +195,12 @@ export async function POST(request: NextRequest) {
     const text = cleanText(body.text, 1000);
     if (!text) return bad(request, "NO_TEXT");
     const result = await sendToGroup({ from: me, id: meet.groupId, text });
-    return result.ok ? jsonWithCors(request, { message: result.message }) : bad(request, result.error, 403);
+    if (!result.ok) return bad(request, result.error, 403);
+    await countUsage({ group: 1 });
+    return jsonWithCors(request, { message: result.message });
   }
 
   return bad(request, "UNKNOWN_ACTION");
 }
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

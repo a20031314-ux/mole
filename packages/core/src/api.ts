@@ -1,13 +1,15 @@
 import { apiUrl } from "./apiBase.ts";
 import { readAuthToken } from "./account/session.ts";
 import { AUTH_TOKEN_HEADER } from "./account/shared.ts";
+import { tenantHeaders } from "./tenantClient.ts";
 
 /**
  * 앱 → 서버 요청 공통. 로그인 토큰을 헤더에 싣는다(원본은 billingService.entitlementHeaders가 하던 일).
  */
 export function authHeaders(): Record<string, string> {
   const token = readAuthToken();
-  return token ? { [AUTH_TOKEN_HEADER]: token } : {};
+  // 가게(테넌트)도 같이 싣는다 — 가게가 정해져 있을 때만(tenantClient.ts).
+  return { ...tenantHeaders(), ...(token ? { [AUTH_TOKEN_HEADER]: token } : {}) };
 }
 
 export class ApiError extends Error {

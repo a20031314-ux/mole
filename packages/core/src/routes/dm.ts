@@ -10,6 +10,7 @@ import { cleanFocus, type LineQuote } from "../rooms/quote.ts";
 import { DM_MAX_CHARS, isThreadId, otherOf, threadIdFor } from "../rooms/dm.ts";
 import { cleanText } from "../text.ts";
 import { suspendedResponse } from "../server/suspension.ts";
+import { countUsage } from "../server/usageStore.ts";
 
 
 /**
@@ -84,6 +85,7 @@ async function POST(request: NextRequest) {
     }
     const result = await send({ from: me, to: target, kind: "text", text, ...(quote ? { quote } : {}) });
     if (!result.ok) return bad(request, result.error, 409);
+    await countUsage({ dm: 1 });
     return jsonWithCors(request, { thread: result.thread, message: result.message });
   }
 

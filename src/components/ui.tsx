@@ -108,6 +108,24 @@ const MESSAGES: Record<string, string> = {
   BAD_SEATS: "인원은 나를 포함해 2~10명이에요.",
   NOT_MEMBER: "모임에 참가한 사람만 볼 수 있어요.",
   JOIN_FAILED: "참가 처리를 못 했어요. 다시 눌러 주세요.",
+  // 운영자·가게 관리자 화면
+  NOT_OWNER: "이 가게 관리자만 볼 수 있어요.",
+  NOT_OPS: "운영자 키가 맞지 않아요.",
+  OPS_DISABLED: "서버에 운영자 키(OPS_KEY)가 없어요.",
+  OWNER_NOT_FOUND: "관리자로 적은 계정을 찾지 못했어요.",
+  TAKEN: "이미 있는 가게 주소예요.",
+  RESERVED: "쓸 수 없는 가게 주소예요.",
+  BAD_ID: "가게 주소는 영문 소문자·숫자·하이픈 2~32자예요.",
+  IS_OWNER: "관리자는 정지할 수 없어요.",
+  NOT_FOUND: "찾지 못했어요.",
+  BAD_DAYS: "기간을 다시 골라 주세요.",
+  TENANT_NOT_FOUND: "없는 가게예요.",
+  MODULE_OFF: "이 가게에서 쓰지 않는 기능이에요.",
+  NOT_MEMBER_CLUB: "회원만 볼 수 있어요.",
+  BAD_MODE: "가입 방식을 다시 골라 주세요.",
+  BILLING_DISABLED: "결제가 아직 준비되지 않았어요.",
+  BAD_BILLING_KEY: "카드 등록을 확인하지 못했어요. 다시 해 주세요.",
+  BAD_PRICE: "요금을 다시 적어 주세요.",
 };
 
 export function errorText(error: unknown): string {
@@ -185,6 +203,11 @@ export const Icon = {
       <circle cx="5.5" cy="12" r="1" fill="currentColor" />
       <circle cx="12" cy="12" r="1" fill="currentColor" />
       <circle cx="18.5" cy="12" r="1" fill="currentColor" />
+    </svg>
+  ),
+  home: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
     </svg>
   ),
   plus: ({ className }: IconProps) => (

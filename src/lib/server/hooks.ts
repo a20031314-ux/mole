@@ -1,6 +1,7 @@
 import type { CommunityHooks } from "@community/core/hooks.ts";
 import { forgetDating, isMatched, pass, unmatch } from "./datingStore.ts";
 import { forgetMeets } from "./meetStore.ts";
+import { forgetClub } from "./clubStore.ts";
 import { cardsFor } from "./datingCards.ts";
 
 /**
@@ -19,6 +20,7 @@ export const hooks: CommunityHooks = {
   onAccountDelete: async (id) => {
     await forgetDating(id);
     await forgetMeets(id);
+    await forgetClub(id);
   },
   // 차단 목록에 사진·나이가 있는 카드로.
   people: cardsFor,

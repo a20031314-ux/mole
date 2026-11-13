@@ -1,3 +1,6 @@
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { countUsage } from "@community/core/server/usageStore.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -51,7 +54,7 @@ export const dynamic = "force-dynamic";
  *   matches                           → { matches: MatchRow[] }
  *   unmatch { target }                → { ok }
  */
-export async function OPTIONS(request: NextRequest) {
+async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
 }
 
@@ -61,8 +64,10 @@ const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(
 const WRITES = ["save", "photoAdd", "photoRemove", "photoOrder", "like"];
 /** 성인인증을 요구할 때 인증해야 하는 동작. */
 const NEEDS_ADULT = ["discover", "like", "likedMe"];
+/** 데이팅 모듈이 꺼진 가게에서 막는 동작. 프로필(me·save·사진)은 모임도 쓰니 늘 열려 있다. */
+const DATING_ONLY = ["discover", "like", "pass", "likedMe", "matches", "unmatch"];
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -74,6 +79,10 @@ export async function POST(request: NextRequest) {
   const me = auth.accountId;
   const action = typeof body.action === "string" ? body.action : "";
 
+  if (DATING_ONLY.includes(action)) {
+    const off = await moduleOffResponse(request, "dating");
+    if (off) return off;
+  }
   if (WRITES.includes(action)) {
     const stop = await suspendedResponse(request, me);
     if (stop) return stop;
@@ -177,8 +186,11 @@ export async function POST(request: NextRequest) {
     if (await isMatched(me, target)) return jsonWithCors(request, { matched: true, threadId: threadIdFor(me, target) });
     const result = await like(me, target);
     if (!result.ok) return bad(request, result.error, result.error === "LIMIT" ? 429 : 400);
+    await countUsage(result.matched ? { like: 1, match: 1 } : { like: 1 });
     return jsonWithCors(request, result.matched ? { matched: true, threadId: result.threadId } : { matched: false });
   }
 
   return bad(request, "UNKNOWN_ACTION");
 }
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

@@ -11,13 +11,12 @@ import {
 } from "@community/core/account/client.ts";
 import type { AuthConfig } from "@community/core/account/shared.ts";
 import { Button, ErrorLine, Field, inputClass } from "./ui";
-import { brand } from "../../brand.config";
 
 /**
  * 로그인 — 원본 계정 기능(아이디·비밀번호, 이메일 코드, Google)을 그대로 부른다.
  * 서버에 켜진 방식만 보인다(/api/account/config).
  */
-export function LoginScreen() {
+export function LoginScreen({ headline }: { headline: string[] }) {
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [mode, setMode] = useState<"login" | "signup" | "email">("login");
   const [username, setUsername] = useState("");
@@ -49,7 +48,7 @@ export function LoginScreen() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-10 pt-[18vh]">
       <h1 className="font-serif text-[40px] leading-[1.15] text-ink">
-        {brand.headline.map((line, i) => (
+        {headline.map((line, i) => (
           <span key={i} className="block">
             {line}
           </span>
