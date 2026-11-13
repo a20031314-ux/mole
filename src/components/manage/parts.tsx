@@ -28,14 +28,14 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div className="flex gap-2" role="tablist">
+    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           role="tab"
           aria-selected={tab.id === value}
           onClick={() => onChange(tab.id)}
-          className={`rounded-full border px-4 py-1.5 text-[14px] ${tab.id === value ? "border-marigold text-marigold" : "border-line text-muted"}`}
+          className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-[14px] ${tab.id === value ? "border-marigold text-marigold" : "border-line text-muted"}`}
         >
           {tab.label}
         </button>
@@ -127,7 +127,10 @@ export function MemberList({
   busy,
   onSuspend,
   onLift,
+  owners = [],
 }: {
+  /** 정지 버튼을 보이지 않을 계정(가게 관리자). */
+  owners?: string[];
   members: MemberRow[];
   scope: "service" | "tenant";
   busy: boolean;
@@ -151,7 +154,9 @@ export function MemberList({
                 {other ? ` · ${scope === "service" ? "가게 " : "운영자 "}${banLabel(other)}` : ""}
               </p>
             </div>
-            {ban ? (
+            {owners.includes(member.id) ? (
+              <span className="text-[13px] text-muted">관리자</span>
+            ) : ban ? (
               <Button tone="quiet" className="h-9 text-[13px]" disabled={busy} onClick={() => onLift(member.id)}>
                 풀기
               </Button>

@@ -50,6 +50,8 @@ export function AdminScreen() {
     admin<Me>({ action: "me" }).then(
       (next) => {
         if (!alive) return;
+        // 관리자 화면도 가게 색으로(brand.css 토큰).
+        for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
         setMe(next);
         setError(null);
       },
@@ -158,6 +160,7 @@ export function AdminScreen() {
             <MemberList
               members={members}
               scope="tenant"
+              owners={me.tenant.owners}
               busy={busy}
               onSuspend={(id, days) => run(() => admin({ action: "suspend", target: id, days }), reloadMembers)}
               onLift={(id) => run(() => admin({ action: "unsuspend", target: id }), reloadMembers)}
