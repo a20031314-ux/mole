@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { deleteAccount, logout } from "@/lib/account/client";
-import type { PublicAccount } from "@/lib/account/shared";
+import { deleteAccount, logout } from "@community/core/account/client.ts";
+import type { PublicAccount } from "@community/core/account/shared.ts";
 import { socialApi } from "@/lib/dating/client";
 import type { DatingCard, DatingProfile } from "@/lib/dating/rules";
-import { openAdultVerification, portoneClientReady, submitVerification, type VerifyStatus } from "@/lib/verify/client";
+import { openAdultVerification, portoneClientReady, submitVerification, type VerifyStatus } from "@community/core/verify/client.ts";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon, Sheet } from "./ui";
 

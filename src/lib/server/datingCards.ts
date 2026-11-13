@@ -1,6 +1,5 @@
-import { readAccounts, type AccountRecord } from "./accountStore.ts";
+import { readAccounts, type AccountRecord } from "@community/core/server/accountStore.ts";
 import { readDatingProfiles } from "./datingStore.ts";
-import { readAdult } from "./randomStore.ts";
 import { yearAge, type DatingCard, type DatingProfile } from "../dating/rules.ts";
 
 /**
@@ -30,16 +29,4 @@ export function toCard(account: AccountRecord | null, profile: DatingProfile | n
   };
 }
 
-/**
- * 본인인증(성인)을 요구하는지 — Vercel `ADULT_VERIFY_REQUIRED=1`이면 인증한 사람끼리만 추천·좋아요·대화.
- * 포트원 본인인증 계약 전(개발·시험)에는 꺼 둔다. 출시 전에는 반드시 켠다(README "출시 전 확인").
- */
-export function adultVerifyRequired(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.ADULT_VERIFY_REQUIRED?.trim() === "1";
-}
-
-/** 이 계정이 성인인증을 마쳤나(randomStore — 원본 랜덤 연결의 성인인증 기록을 그대로 씀). */
-export async function isVerifiedAdult(id: string): Promise<boolean> {
-  const record = await readAdult(id);
-  return Boolean(record?.adult && !record.offBy);
-}
+export { adultVerifyRequired, isVerifiedAdult } from "@community/core/server/adult.ts";

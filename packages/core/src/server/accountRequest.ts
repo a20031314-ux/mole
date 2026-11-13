@@ -3,7 +3,7 @@ import { jsonWithCors } from "./cors";
 import { requestAuth } from "./request";
 import { readAccount, toPublic, type AccountRecord } from "./accountStore";
 import { authConfigured, issueAuthToken } from "./authToken";
-import type { LoginResult } from "@/lib/account/shared";
+import type { LoginResult } from "../account/shared.ts";
 
 /** 토큰의 계정을 읽는다. 없거나 지워졌으면 401 응답을 같이 돌려준다. */
 export async function accountFromRequest(

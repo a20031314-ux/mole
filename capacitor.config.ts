@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { brand } from "./brand.config";
 
 /**
  * 앱 id는 Play에 한 번 올리면 바꿀 수 없다 — 첫 업로드 전에 정한다(README "출시 전 확인").
@@ -7,8 +8,8 @@ import type { CapacitorConfig } from "@capacitor/cli";
 const devServerUrl = process.env.CAPACITOR_DEV_SERVER_URL?.trim();
 
 const config: CapacitorConfig = {
-  appId: "com.a20031314.datingapp",
-  appName: "dating-app",
+  appId: brand.appId,
+  appName: brand.name,
   webDir: "www",
   android: { allowMixedContent: false },
   plugins: {

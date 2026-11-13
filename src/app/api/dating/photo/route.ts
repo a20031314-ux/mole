@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readPhoto } from "@/lib/server/datingStore";
-import { corsHeaders } from "@/lib/server/cors";
-import { isAccountId } from "@/lib/server/socialStore";
+import { corsHeaders } from "@community/core/server/cors.ts";
+import { isAccountId } from "@community/core/server/socialStore.ts";
 import { isPhotoVersion } from "@/lib/dating/rules";
 
 export const dynamic = "force-dynamic";

@@ -3,8 +3,6 @@ import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvListPush, 
 import { forgetPresence } from "./presenceStore.ts";
 import { forgetRandom } from "./randomStore.ts";
 import { forgetBan } from "./banStore.ts";
-import { forgetDating } from "./datingStore.ts";
-import { forgetMeets } from "./meetStore.ts";
 import { leaveAllGroups } from "./groupStore.ts";
 import { isIdentified } from "./identity.ts";
 import {
@@ -218,17 +216,16 @@ export const PURGE_QUEUE_KEY = "account:v1:purge";
  * 요청 안에서 지우지 않고(kv.ts kvScanKeys 주석) 목록에 넣는다 —
  * `scripts/account-purge.mjs`가 그 목록을 비우며 지운다.
  */
-export async function deleteAccount(record: AccountRecord): Promise<void> {
+/** onDelete: 앱 전용 저장 키를 지울 함수(hooks.onAccountDelete). 단체방에서 나가기 전에 부른다 — 앱이 단체방에 묶인 것(모임 등)을 먼저 정리하도록. */
+export async function deleteAccount(record: AccountRecord, onDelete?: (accountId: string) => Promise<void>): Promise<void> {
   const keys = [accountKey(record.id), photoKey(record.id), readReceiptsOffKey(record.id)];
   if (record.email) keys.push(emailKey(record.email), codeKey(record.email), sendKey(record.email));
   if (record.googleSub) keys.push(googleKey(record.googleSub));
   if (record.username) keys.push(userKey(record.username), failKey(record.username));
   await kvDelete(keys);
   await forgetPresence(record.id);
-  // 데이팅 프로필·사진·좋아요·매칭 목록(lib/server/datingStore.ts).
-  await forgetDating(record.id);
-  // 연 모임은 닫고 신청은 지운 뒤, 모든 모임 단체방에서 나간다(meetStore·원본 groupStore).
-  await forgetMeets(record.id);
+  await onDelete?.(record.id);
+  // 모든 단체방에서 나간다(groupStore).
   await leaveAllGroups(record.id);
   // 성인인증 기록·랜덤 대화 대기·만난 사람(lib/server/randomStore.ts).
   await forgetRandom(record.id);

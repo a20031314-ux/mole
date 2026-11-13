@@ -17,7 +17,7 @@ import {
   type MeetSeats,
   type MeetView,
 } from "@/lib/meet/rules";
-import type { GroupMessage } from "@/lib/rooms/group";
+import type { GroupMessage } from "@community/core/rooms/group.ts";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
 
 /**

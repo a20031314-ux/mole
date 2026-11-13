@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { refreshAccount } from "@/lib/account/client";
-import { readCachedAccount, subscribeSession } from "@/lib/account/session";
+import { refreshAccount } from "@community/core/account/client.ts";
+import { readCachedAccount, subscribeSession } from "@community/core/account/session.ts";
 import { datingApi, photoUrl } from "@/lib/dating/client";
 import type { DatingCard, DatingProfile } from "@/lib/dating/rules";
-import { fetchVerifyStatus, submitVerification, takeReturnedVerification, type VerifyStatus } from "@/lib/verify/client";
+import { fetchVerifyStatus, submitVerification, takeReturnedVerification, type VerifyStatus } from "@community/core/verify/client.ts";
 import { ChatList, ChatRoom } from "./Chats";
 import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
@@ -13,19 +13,23 @@ import { Meetups } from "./Meetups";
 import { MyPage } from "./MyPage";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
+import { brand } from "../../brand.config";
 
 type Tab = "discover" | "likes" | "meet" | "chats" | "me";
 
-const TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode }[] = [
-  { id: "discover", label: "추천", icon: () => <Icon.cards /> },
-  { id: "likes", label: "받은 좋아요", icon: (on) => <Icon.heart filled={on} /> },
-  { id: "meet", label: "모임", icon: () => <Icon.glasses /> },
+const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: keyof typeof brand.features }[] = [
+  { id: "discover", label: "추천", icon: () => <Icon.cards />, feature: "dating" },
+  { id: "likes", label: "받은 좋아요", icon: (on) => <Icon.heart filled={on} />, feature: "dating" },
+  { id: "meet", label: "모임", icon: () => <Icon.glasses />, feature: "meet" },
   { id: "chats", label: "대화", icon: () => <Icon.chat /> },
   { id: "me", label: "내 정보", icon: () => <Icon.person /> },
 ];
 
+/** brand.config.ts에서 켠 기능의 탭만. */
+const TABS = ALL_TABS.filter((t) => !t.feature || brand.features[t.feature]);
+
 /**
- * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭 다섯(아이콘만, 이름은 aria-label).
+ * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
  * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다.
  */
 export function App() {
@@ -33,7 +37,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
-  const [tab, setTab] = useState<Tab>("discover");
+  const [tab, setTab] = useState<Tab>(TABS[0].id);
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
@@ -108,7 +112,7 @@ export function App() {
         </>
       )}
 
-      <nav className="grid grid-cols-5 border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2" aria-label="탭">
+      <nav style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2" aria-label="탭">
         {TABS.map((t) => {
           const on = t.id === tab;
           return (

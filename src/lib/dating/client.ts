@@ -1,8 +1,8 @@
-import { postAction } from "@/lib/api";
-import { apiUrl } from "@/lib/apiBase";
+import { postAction } from "@community/core/api.ts";
+import { apiUrl } from "@community/core/apiBase.ts";
 import { photoPath } from "./photoPath";
 import { PHOTO_MAX_CHARS, type DatingCard, type DatingProfile, type DatingWant, type Gender, type MatchRow, type Region } from "./rules";
-import type { DmMessage, DmSummary, DmThread } from "@/lib/rooms/dm";
+import type { DmMessage, DmSummary, DmThread } from "@community/core/rooms/dm.ts";
 
 /** 앱 → /api/dating, /api/dm, /api/social 호출. 서버 동작 설명은 각 route.ts 머리 주석. */
 

@@ -1,0 +1,97 @@
+# 공용 코어와 업종별 앱
+
+같은 코어로 업종만 바꾼 커뮤니티 앱을 계속 만들고, 고객사에 팔거나 빌려주기 위한 구조입니다.
+데이팅앱이 이 구조로 만든 첫 앱입니다.
+
+## 한 장 요약
+
+```
+packages/core/        ← 모든 앱이 같이 쓰는 것 (고치면 모든 앱이 같이 좋아짐)
+  계정·로그인 · 1:1 메시지 · 단체방 · 차단·신고 · 성인 본인인증 · 이용 정지 · 저장소(KV) · API 라우트
+
+앱 (이 레포의 나머지)   ← 업종마다 다른 것
+  brand.config.ts      이름·설명·앱 id·첫 화면 문구·켤 기능
+  src/brand.css        색
+  src/lib/server/hooks.ts   코어에 넘기는 규칙 4개
+  src/lib/<업종>/       업종 규칙 (데이팅: dating/, 모임: meet/)
+  src/lib/server/<업종>Store.ts, src/app/api/<업종>/   업종 저장소·API
+  src/components/      화면
+```
+
+## 코어에 들어 있는 것
+
+| 묶음 | 파일 (`packages/core/src/`) | 하는 일 |
+|---|---|---|
+| 저장소 | `server/kv.ts` | Upstash Redis REST, 접속 정보가 없으면 메모리(개발·테스트) |
+| 계정 | `server/accountStore.ts`, `server/authToken.ts`, `server/accountRequest.ts`, `server/request.ts`, `account/*` | 아이디·비밀번호, 이메일 코드, Google, 프로필, 로그인 토큰, 계정 삭제·정리 |
+| 1:1 메시지 | `server/dmStore.ts`, `rooms/dm.ts`, `rooms/quote.ts` | 대화방, 읽음, 지우기, 숨기기, 30일 보관 |
+| 단체방 | `server/groupStore.ts`, `rooms/group.ts` | 초대·참여·나가기·내보내기·읽음 |
+| 차단·신고 | `server/socialStore.ts` | 차단, 신고 기록 |
+| 성인 본인인증 | `server/identityVerify.ts`, `server/randomStore.ts`, `server/adult.ts`, `verify/client.ts` | 포트원 V2, 같은 사람(CI) 한 계정 |
+| 이용 정지 | `server/banStore.ts`, `server/suspension.ts` | 운영자 정지 → 쓰기 동작 403 |
+| 공통 | `server/cors.ts`, `api.ts`, `apiBase.ts`, `text.ts` | CORS, 앱 → 서버 요청, 글 정리 |
+| API 라우트 | `routes/account/*`, `routes/dm.ts`, `routes/social.ts`, `routes/verify.ts` | 앱의 `src/app/api/…/route.ts`가 그대로 다시 내보냄 |
+
+앱에서는 `@community/core/<경로>.ts`로 가져옵니다. 예: `import { kvGetJson } from "@community/core/server/kv.ts"`.
+
+## 연결 지점 (hooks)
+
+코어는 앱 코드를 가져오지 않습니다. 업종마다 다른 규칙은 앱이 `src/lib/server/hooks.ts`에서 만들어 라우트에 넘깁니다(`packages/core/src/hooks.ts`).
+
+| 연결 지점 | 언제 | 비워 두면 | 데이팅앱 |
+|---|---|---|---|
+| `canMessage(me, target)` | 1:1 메시지 보낼 때 | 차단만 아니면 누구에게나 | 매칭된 사람만 |
+| `onBlock(me, target)` | 차단한 직후 | 아무것도 안 함 | 매칭 끊기, 추천에서 빼기 |
+| `onAccountDelete(id)` | 계정 삭제, 단체방에서 나가기 **전** | 아무것도 안 함 | 데이팅 프로필·사진·좋아요 지우기, 연 모임 닫기 |
+| `people(ids)` | 차단 목록 보여 줄 때 | `{ id, nickname }` | 사진·나이 카드 |
+
+라우트에 넘기는 곳:
+
+```ts
+// src/app/api/dm/route.ts
+import { dmRoute } from "@community/core/routes/dm.ts";
+import { hooks } from "@/lib/server/hooks";
+
+export const dynamic = "force-dynamic";
+export const { OPTIONS, POST } = dmRoute(hooks);
+```
+
+같은 방식: `socialRoute(hooks)`, `accountDeleteRoute(hooks)`. 나머지 계정·인증 라우트는 연결 지점이 없어 그대로 다시 내보냅니다.
+
+**새 연결 지점을 만들 때:** 업종마다 달라질 게 확실하고, 코어 기본 동작이 대부분 앱에 맞을 때만 만듭니다. 한 앱만 다른 동작은 그 앱의 업종 API에서 처리합니다.
+
+## 브랜드 (화이트라벨)
+
+| 파일 | 바꾸는 것 |
+|---|---|
+| `brand.config.ts` | 앱 이름, 설명, 앱 id(스토어 첫 업로드 뒤 못 바꿈), 상단 막대 색, 첫 화면 문구, 켤 기능(`dating`·`meet`) |
+| `src/brand.css` | 색 7개. 이름(`--night`·`--surface`…)은 그대로 두고 값만 바꿈 |
+| 서버 환경 변수 `APP_NAME` | 로그인 메일 제목의 앱 이름(코어가 읽음) |
+
+기능을 끄면 그 탭만 사라지고 서버 API는 그대로입니다.
+
+## 새 업종 앱 만들기 (지금은 손으로)
+
+1. 이 레포를 새 레포로 복제합니다.
+2. `brand.config.ts`·`src/brand.css`를 바꿉니다.
+3. 업종 규칙·저장소·API·화면을 더하고, 안 쓰는 업종(`dating`·`meet`)은 끄거나 지웁니다.
+4. `src/lib/server/hooks.ts`를 그 업종 규칙으로 바꿉니다.
+5. Vercel 프로젝트 + Upstash Redis를 새로 만들어 연결합니다(README "배포").
+
+**스토어 정책 주의:** 색·이름만 바꾼 복제는 거절됩니다. Apple 4.3(같은 앱 여러 개, 포화 분야), Google Play 반복 콘텐츠 정책 때문입니다. 업종마다 핵심 기능이 실제로 달라야 합니다. 템플릿으로 만든 앱을 고객사에 팔면 **고객사 개발자 계정으로** 제출해야 합니다(Apple 4.2.6).
+
+## 다음 순서
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 1 | 데이팅 레포 안에서 코어를 `packages/core`로 분리, 연결 지점·브랜드 설정 | 완료 (2026-11-13) |
+| 2 | 새 앱 만들기 스크립트 — 이름·색·앱 id·기능을 물어 위 1~4를 자동으로 | 다음 |
+| 3 | 코어를 별도 레포(`community-core`)로 옮기고 앱들이 버전을 정해 가져다 씀 | 앱이 둘 이상이 되면 |
+| 4 | 공통 운영자 화면 — 모든 앱의 신고·정지를 한곳에서 | 첫 판매 전 |
+| 5 | 영어앱(english-chat-mvp-android)을 같은 코어로 — 운영 중이라 마지막에, 묶음별로 나눠서 | 코어가 안정된 뒤 |
+
+## 고객 요구를 받는 원칙
+
+- **설정으로 되는 것**(색·로고·문구·켤 기능): 브랜드 파일만 바꿈. 코드 갈래를 만들지 않음.
+- **다른 고객에게도 쓸모 있는 기능**: 코어나 공통 업종 코드에 넣고 모든 고객이 받음. 계약서에 "추가 개발한 기능의 권리는 판매자에게 남고 다른 고객에게 쓸 수 있다"를 넣음.
+- **그 고객만 쓰는 기능**: 그 고객 앱의 업종 코드에만. 코어는 건드리지 않아 업데이트가 막히지 않게.

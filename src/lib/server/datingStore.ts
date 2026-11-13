@@ -13,9 +13,9 @@
  * 서로 좋아요하면 매칭 — 원본 1:1 메시지의 `openThreadDirect`(server/dmStore.ts)로 요청 단계 없이 대화가 열린다.
  */
 import { randomBytes } from "node:crypto";
-import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvSetJson, kvZAdd, kvZRem, kvZRevRange } from "./kv.ts";
-import { hideThread, openThreadDirect } from "./dmStore.ts";
-import { threadIdFor } from "../rooms/dm.ts";
+import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvSetJson, kvZAdd, kvZRem, kvZRevRange } from "@community/core/server/kv.ts";
+import { hideThread, openThreadDirect } from "@community/core/server/dmStore.ts";
+import { threadIdFor } from "@community/core/rooms/dm.ts";
 import { DAILY_LIKES, PHOTOS_MAX, discoverOrder, mutualFit, type DatingProfile } from "../dating/rules.ts";
 
 const profileKey = (id: string) => `dating:v1:profile:${id}`;

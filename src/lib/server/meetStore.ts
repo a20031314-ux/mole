@@ -12,8 +12,8 @@
  * 모집글·신청은 모임 시각으로부터 30일 뒤 사라진다. 단체방 채팅은 원본대로 마지막 말로부터 30일.
  * 승인 = 방장이 단체방에 초대 → 신청자가 바로 참여(원본 inviteToGroup + answerInvite).
  */
-import { kvDelete, kvGetJson, kvGetNumber, kvIncrBy, kvSetJson, kvSetJsonIfAbsent, kvZAdd, kvZRem, kvZRevRange } from "./kv.ts";
-import { answerInvite, createGroup, inviteToGroup, kickFromGroup, leaveGroup, readGroup } from "./groupStore.ts";
+import { kvDelete, kvGetJson, kvGetNumber, kvIncrBy, kvSetJson, kvSetJsonIfAbsent, kvZAdd, kvZRem, kvZRevRange } from "@community/core/server/kv.ts";
+import { answerInvite, createGroup, inviteToGroup, kickFromGroup, leaveGroup, readGroup } from "@community/core/server/groupStore.ts";
 import { readDatingProfiles } from "./datingStore.ts";
 import {
   MEET_APPLY_PER_DAY,

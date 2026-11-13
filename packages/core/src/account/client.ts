@@ -1,7 +1,7 @@
 import type { ProfileFacts, ProfileShow } from "./profileFacts";
 import { Capacitor } from "@capacitor/core";
-import { apiUrl } from "@/lib/apiBase";
-import { authHeaders } from "@/lib/api";
+import { apiUrl } from "../apiBase.ts";
+import { authHeaders } from "../api.ts";
 import { clearSession, readAuthToken, saveAccount, saveSession } from "./session";
 import type { AuthConfig, LoginResult, PublicAccount } from "./shared";
 

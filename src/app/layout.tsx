@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { brand } from "../../brand.config";
 
 export const metadata: Metadata = {
-  title: "dating-app",
-  description: "서로 좋아요를 누르면 대화가 열리는 데이팅 앱",
+  title: brand.name,
+  description: brand.description,
 };
 
-export const viewport: Viewport = { themeColor: "#1c1622", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: brand.themeColor, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

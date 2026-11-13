@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DAILY_LIKES, type DatingProfile } from "../dating/rules.ts";
-import { threadIdFor } from "../rooms/dm.ts";
-import { readThread, send } from "./dmStore.ts";
+import { threadIdFor } from "@community/core/rooms/dm.ts";
+import { readThread, send } from "@community/core/server/dmStore.ts";
 import {
   addPhoto,
   discover,

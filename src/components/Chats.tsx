@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { datingApi, dmApi, photoUrl, socialApi } from "@/lib/dating/client";
-import { lastSeenMine, type DmMessage, type DmSummary } from "@/lib/rooms/dm";
+import { lastSeenMine, type DmMessage, type DmSummary } from "@community/core/rooms/dm.ts";
 import type { DatingCard, MatchRow } from "@/lib/dating/rules";
 import { Button, ErrorLine, Icon, Sheet, inputClass } from "./ui";
 

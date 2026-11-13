@@ -8,9 +8,10 @@ import {
   passwordSignup,
   startEmailLogin,
   verifyEmailLogin,
-} from "@/lib/account/client";
-import type { AuthConfig } from "@/lib/account/shared";
+} from "@community/core/account/client.ts";
+import type { AuthConfig } from "@community/core/account/shared.ts";
 import { Button, ErrorLine, Field, inputClass } from "./ui";
+import { brand } from "../../brand.config";
 
 /**
  * 로그인 — 원본 계정 기능(아이디·비밀번호, 이메일 코드, Google)을 그대로 부른다.
@@ -48,11 +49,11 @@ export function LoginScreen() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pb-10 pt-[18vh]">
       <h1 className="font-serif text-[40px] leading-[1.15] text-ink">
-        오늘 밤,
-        <br />
-        누군가와
-        <br />
-        이야기해요
+        {brand.headline.map((line, i) => (
+          <span key={i} className="block">
+            {line}
+          </span>
+        ))}
       </h1>
 
       <div className="mt-auto space-y-4 pt-12">

@@ -2,7 +2,7 @@
 
 서로 좋아요를 누르면 대화가 열리는 데이팅 앱 + 지역 번개 모임입니다. 영어 학습 앱 [english-chat-mvp-android](https://github.com/a20031314-ux/english-chat-mvp-android)의 **커뮤니티 기능(계정·1:1 메시지·차단·신고·성인 본인인증)** 을 그대로 가져와 그 위에 데이팅 기능(프로필·추천·좋아요·매칭)과 지역 모임(모집글 + 단체방)을 얹었습니다.
 
-> 앱 이름은 아직 정하지 않았습니다. 이름을 정하면 `package.json` `name`, `capacitor.config.ts` `appId`·`appName`, `src/app/layout.tsx` 제목, 환경 변수 `APP_NAME`을 바꾸세요. **`appId`는 Play에 한 번 올리면 바꿀 수 없습니다.**
+> 앱 이름은 아직 정하지 않았습니다. 이름을 정하면 `brand.config.ts`(이름·앱 id·문구)와 환경 변수 `APP_NAME`을 바꾸세요. **`appId`는 Play에 한 번 올리면 바꿀 수 없습니다.**
 
 지금 배포: https://dating-amber-nine.vercel.app (Vercel 프로젝트 `dating`, 서버·Redis `dating-redis` 모두 도쿄)
 
@@ -31,6 +31,8 @@
 ## 원본에서 가져온 것
 
 원본 커밋 `51fbf4b`(2026-11-06) 기준. "그대로"는 파일을 복사만 했고, "고침"은 학습·결제 연결을 끊은 것입니다.
+
+> 2026-11-13부터 아래 공용 모듈은 **`packages/core/src/`** 아래에 있습니다(표의 `lib/…` 경로는 그 안의 같은 경로, `app/api/…` 라우트 몸통은 `routes/…`). 앱마다 다른 규칙은 연결 지점(hooks)으로 넘깁니다 — [docs/CORE.md](docs/CORE.md).
 
 | 기능 | 이 레포 | 원본 | 상태 |
 |---|---|---|---|
@@ -114,7 +116,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test          # 단위 테스트 71개 (원본 52 + 데이팅 10 + 모임 9)
+npm test          # 단위 테스트 73개 (코어 54 + 데이팅 10 + 모임 9)
 npm run typecheck
 npm run lint
 npm run build     # 웹·API (Vercel이 쓰는 빌드)
@@ -183,17 +185,19 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 폴더
 
 ```
+brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능 (화이트라벨)
+packages/core/src/                      공용 코어 — 계정·메시지·단체방·차단신고·인증·정지·저장소·라우트 (docs/CORE.md)
 src/
+  brand.css                             색
   app/
-    page.tsx, layout.tsx, globals.css   화면 틀·색 토큰
-    api/account/**                      계정 (원본)
-    api/dating/  api/meet/              데이팅·모임 (새로)
-    api/dm/  api/social/  api/verify/   메시지·차단신고·본인인증 (원본 고침)
-  components/                           화면 (새로)
+    page.tsx, layout.tsx, globals.css   화면 틀
+    api/account/**  api/dm/  api/social/  api/verify/   코어 라우트를 다시 내보냄
+    api/dating/  api/meet/              데이팅·모임 (이 앱)
+  components/                           화면
   lib/
-    dating/                             데이팅 규칙·앱 요청 (새로)
-    meet/                               모임 규칙·앱 요청 (새로)
-    server/                             저장소·서버 공용 (대부분 원본)
-    account/  rooms/  random/  verify/  원본 모듈
+    dating/  meet/                      데이팅·모임 규칙·앱 요청
+    server/hooks.ts                     코어에 넘기는 이 앱의 규칙
+    server/datingStore.ts  meetStore.ts  datingCards.ts   데이팅·모임 저장소
+docs/CORE.md                            코어 구조·새 업종 앱 만들기·다음 순서
 scripts/build-capacitor.mjs             앱 정적 빌드
 ```

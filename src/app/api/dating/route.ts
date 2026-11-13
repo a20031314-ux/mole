@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { corsPreflightResponse, jsonWithCors } from "@/lib/server/cors";
-import { requestAuth } from "@/lib/server/request";
-import { readAccount } from "@/lib/server/accountStore";
-import { blockedEitherWay, isAccountId } from "@/lib/server/socialStore";
-import { suspendedResponse } from "@/lib/server/suspension";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { readAccount } from "@community/core/server/accountStore.ts";
+import { blockedEitherWay, isAccountId } from "@community/core/server/socialStore.ts";
+import { suspendedResponse } from "@community/core/server/suspension.ts";
 import {
   addPhoto,
   discover,
@@ -21,7 +21,7 @@ import {
   isMatched,
 } from "@/lib/server/datingStore";
 import { adultVerifyRequired, cardsFor, isVerifiedAdult } from "@/lib/server/datingCards";
-import { threadIdFor } from "@/lib/rooms/dm";
+import { threadIdFor } from "@community/core/rooms/dm.ts";
 import {
   DISCOVER_BATCH,
   cleanWant,

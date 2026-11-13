@@ -1,20 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap");
 @import "tailwindcss";
 
-/*
- * 색·글꼴 토큰 — 화면에서는 이 이름만 쓴다(bg-night, text-ink, bg-marigold …).
- * 밤(가지색) 바탕 + 등불(메리골드) 버튼, 장미색은 하트·매칭에만.
- */
-:root {
-  color-scheme: dark;
-  --night: #1c1622;
-  --surface: #272030;
-  --line: #3a3044;
-  --ink: #f3ede6;
-  --muted: #a79db0;
-  --marigold: #f2a541;
-  --rose: #e8506e;
-}
+@import "../brand.css";
 
 @theme inline {
   --color-night: var(--night);

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { SHARED_ANONYMOUS_ID } from "./identity.ts";
 import { verifyAuthToken, type AuthClaims } from "./authToken.ts";
-import { AUTH_TOKEN_HEADER } from "@/lib/account/shared";
+import { AUTH_TOKEN_HEADER } from "../account/shared.ts";
 
 /**
  * 누가 묻는지 — 원본(english-chat-mvp `server/premiumRequest.ts`)에서 결제·구독 판단을 뺀 것.

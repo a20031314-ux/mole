@@ -1,4 +1,4 @@
-import { postAction } from "@/lib/api";
+import { postAction } from "../api.ts";
 
 /**
  * 성인 본인인증(포트원 V2) — 원본 `lib/random/client.ts`의 인증 창 부분을 그대로 옮기고

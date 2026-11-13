@@ -1,6 +1,6 @@
-import { apiUrl } from "@/lib/apiBase";
-import { readAuthToken } from "@/lib/account/session";
-import { AUTH_TOKEN_HEADER } from "@/lib/account/shared";
+import { apiUrl } from "./apiBase.ts";
+import { readAuthToken } from "./account/session.ts";
+import { AUTH_TOKEN_HEADER } from "./account/shared.ts";
 
 /**
  * 앱 → 서버 요청 공통. 로그인 토큰을 헤더에 싣는다(원본은 billingService.entitlementHeaders가 하던 일).

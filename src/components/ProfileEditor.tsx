@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { saveProfile as saveAccountProfile } from "@/lib/account/client";
-import type { PublicAccount } from "@/lib/account/shared";
+import { saveProfile as saveAccountProfile } from "@community/core/account/client.ts";
+import type { PublicAccount } from "@community/core/account/shared.ts";
 import { datingApi, photoUrl, shrinkPhoto } from "@/lib/dating/client";
 import {
   ADULT_AGE,

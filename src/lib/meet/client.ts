@@ -1,7 +1,7 @@
-import { postAction } from "@/lib/api";
-import { apiUrl } from "@/lib/apiBase";
+import { postAction } from "@community/core/api.ts";
+import { apiUrl } from "@community/core/apiBase.ts";
 import type { DatingCard, Gender, Region } from "@/lib/dating/rules";
-import type { GroupMessage } from "@/lib/rooms/group";
+import type { GroupMessage } from "@community/core/rooms/group.ts";
 import type { MeetCost, MeetSeats, MeetView } from "./rules";
 
 /** 앱 → /api/meet. 서버 동작은 app/api/meet/route.ts 머리 주석. */

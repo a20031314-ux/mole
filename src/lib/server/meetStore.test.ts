@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { DatingProfile, Gender } from "../dating/rules.ts";
 import type { MeetInput } from "../meet/rules.ts";
 import { saveDatingProfile } from "./datingStore.ts";
-import { readGroup, readGroupMessages, sendToGroup } from "./groupStore.ts";
+import { readGroup, readGroupMessages, sendToGroup } from "@community/core/server/groupStore.ts";
 import {
   apply,
   cancelApply,

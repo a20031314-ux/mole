@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
-import { corsPreflightResponse, jsonWithCors } from "@/lib/server/cors";
-import { requestAuth } from "@/lib/server/request";
-import { readAccounts } from "@/lib/server/accountStore";
-import { blockedEitherWay, isAccountId } from "@/lib/server/socialStore";
-import { suspendedResponse } from "@/lib/server/suspension";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { readAccounts } from "@community/core/server/accountStore.ts";
+import { blockedEitherWay, isAccountId } from "@community/core/server/socialStore.ts";
+import { suspendedResponse } from "@community/core/server/suspension.ts";
 import { readDatingProfile, readDatingProfiles } from "@/lib/server/datingStore";
 import { adultVerifyRequired, cardsFor, isVerifiedAdult } from "@/lib/server/datingCards";
-import { pollFrom } from "@/lib/server/lateRows";
-import { markGroupRead, readGroupGone, readGroupMessages, sendToGroup } from "@/lib/server/groupStore";
+import { pollFrom } from "@community/core/server/lateRows.ts";
+import { markGroupRead, readGroupGone, readGroupMessages, sendToGroup } from "@community/core/server/groupStore.ts";
 import {
   appliesLeft,
   apply,
@@ -26,7 +26,7 @@ import {
 import { cleanMeetInput, isOpen, type MeetView, type Meetup } from "@/lib/meet/rules";
 import { isRegion, yearAge } from "@/lib/dating/rules";
 import { photoPath } from "@/lib/dating/photoPath";
-import { cleanText } from "@/lib/text";
+import { cleanText } from "@community/core/text.ts";
 
 export const dynamic = "force-dynamic";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { ApiError } from "@/lib/api";
-import { AccountRequestError } from "@/lib/account/client";
+import { ApiError } from "@community/core/api.ts";
+import { AccountRequestError } from "@community/core/account/client.ts";
 
 type Tone = "primary" | "quiet" | "danger";
 
