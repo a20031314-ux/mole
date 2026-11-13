@@ -100,7 +100,7 @@
 - **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
-- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
 - **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
 
 | 키 | 내용 | 수명 |
@@ -109,6 +109,8 @@
 | `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
 | `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
 | `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
+| `club:v1:members` · `club:v1:pending` (가게별) | 동호회 회원·가입 신청(점수 = 시각). 관리자(가게 owners)는 늘 회원 | 계정 삭제까지 |
+| `club:v1:posts` · `club:v1:notices` · `club:v1:p:<글>` (가게별) | 게시판·공지 목록과 글 한 줄(게시판은 최근 500개) | 지울 때까지 |
 | `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
@@ -116,6 +118,10 @@
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
 **가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 가게 꾸미기(이름·문구·색), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
+
+**동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀.
+
+**업종 템플릿**(`src/lib/templates.ts`): 동호회·러닝 크루·스터디·지역 번개·소개팅. `/ops`에서 새 가게를 만들 때 고르면 모듈·이름·설명·문구·색·설정이 채워짐(직접 적은 칸이 우선).
 
 **가게 안 프로필**: 데이팅 프로필(성별·지역·사진)도 가게마다 따로입니다 — 같은 계정이라도 가게에 처음 들어오면 프로필부터 만듭니다(가게끼리 사진·나이가 새지 않게).
 
@@ -136,6 +142,7 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
+| `/api/club` | `home` · `join` · `leave` · `post` · `remove` · `members` · `approve` · `reject` · `kick` · `mode` (동호회 모듈) |
 | `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
 | `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |

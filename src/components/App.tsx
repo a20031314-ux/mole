@@ -10,15 +10,17 @@ import { ChatList, ChatRoom } from "./Chats";
 import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
 import { Meetups } from "./Meetups";
+import { Club } from "./Club";
 import { MyPage } from "./MyPage";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import type { ModuleId } from "@/lib/modules";
 
-type Tab = "discover" | "likes" | "meet" | "chats" | "me";
+type Tab = "club" | "discover" | "likes" | "meet" | "chats" | "me";
 
 const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
+  { id: "club", label: "홈", icon: () => <Icon.home />, feature: "club" },
   { id: "discover", label: "추천", icon: () => <Icon.cards />, feature: "dating" },
   { id: "likes", label: "받은 좋아요", icon: (on) => <Icon.heart filled={on} />, feature: "dating" },
   { id: "meet", label: "모임", icon: () => <Icon.glasses />, feature: "meet" },
@@ -111,6 +113,7 @@ export function App() {
         </div>
       ) : (
         <>
+          {tab === "club" && <Club name={tenant.config.name} description={tenant.config.description} />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}

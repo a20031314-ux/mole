@@ -121,6 +121,8 @@ const MESSAGES: Record<string, string> = {
   BAD_DAYS: "기간을 다시 골라 주세요.",
   TENANT_NOT_FOUND: "없는 가게예요.",
   MODULE_OFF: "이 가게에서 쓰지 않는 기능이에요.",
+  NOT_MEMBER_CLUB: "회원만 볼 수 있어요.",
+  BAD_MODE: "가입 방식을 다시 골라 주세요.",
   BILLING_DISABLED: "결제가 아직 준비되지 않았어요.",
   BAD_BILLING_KEY: "카드 등록을 확인하지 못했어요. 다시 해 주세요.",
   BAD_PRICE: "요금을 다시 적어 주세요.",
@@ -201,6 +203,11 @@ export const Icon = {
       <circle cx="5.5" cy="12" r="1" fill="currentColor" />
       <circle cx="12" cy="12" r="1" fill="currentColor" />
       <circle cx="18.5" cy="12" r="1" fill="currentColor" />
+    </svg>
+  ),
+  home: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
     </svg>
   ),
   plus: ({ className }: IconProps) => (

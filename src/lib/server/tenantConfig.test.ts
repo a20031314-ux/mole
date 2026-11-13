@@ -20,7 +20,7 @@ test("가게 설정이 없으면 brand.config 그대로, 있으면 그 칸만 �
   const plain = publicConfigOf("main", null);
   assert.equal(plain.name, brand.name);
   assert.deepEqual(plain.headline, [...brand.headline]);
-  assert.deepEqual(plain.modules, Object.fromEntries(MODULES.map((m) => [m.id, brand.features[m.id as keyof typeof brand.features]])));
+  assert.deepEqual(plain.modules, Object.fromEntries(MODULES.map((m) => [m.id, brand.features[m.id as keyof typeof brand.features] ?? false])));
 
   const club = publicConfigOf("run-club", {
     id: "run-club",

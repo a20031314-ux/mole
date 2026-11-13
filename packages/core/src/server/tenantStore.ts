@@ -112,6 +112,7 @@ export async function createTenant(input: {
   id: string;
   brand?: unknown;
   modules?: Record<string, boolean>;
+  settings?: Record<string, Record<string, number | string | boolean>>;
   owners?: string[];
   now?: number;
 }): Promise<CreateTenant> {
@@ -123,7 +124,7 @@ export async function createTenant(input: {
     id,
     brand: cleanBrand(input.brand),
     modules: { ...(input.modules ?? {}) },
-    settings: {},
+    settings: { ...(input.settings ?? {}) },
     owners: [...new Set(input.owners ?? [])],
     createdAt: now,
     updatedAt: now,

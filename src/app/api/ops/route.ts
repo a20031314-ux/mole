@@ -8,6 +8,7 @@ import { createTenant, listTenantMembers, listTenants, readTenant, updateTenant 
 import { billingConfigured, publicBilling, readBilling, setMonthlyPrice } from "@community/core/server/billing.ts";
 import { readUsage } from "@community/core/server/usageStore.ts";
 import { MODULES } from "@/lib/modules";
+import { TEMPLATES, findTemplate } from "@/lib/templates";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
 import { publicConfigOf } from "@/lib/server/tenantConfig";
 
@@ -19,7 +20,8 @@ export const dynamic = "force-dynamic";
  *
  *   modules                                  → { modules: ModuleDef[] }
  *   tenants                                  → { tenants: (TenantRecord & { resolved, members })[] }
- *   create { id, brand?, modules?, owners? } → { tenant }      owners: 계정 id·아이디·이메일
+ *   templates                                → { templates }   업종 템플릿(lib/templates.ts)
+ *   create { id, template?, brand?, modules?, owners? } → { tenant }   템플릿 위에 brand·modules를 덮음. owners: 계정 id·아이디·이메일
  *   update { id, brand?, modules?, owners?, disabled? } → { tenant }
  *   reports { tenant }                       → { reports }     그 가게 신고(새것부터)
  *   members { tenant }                       → { members }
@@ -70,6 +72,7 @@ async function POST(request: NextRequest) {
   const action = typeof body.action === "string" ? body.action : "";
 
   if (action === "modules") return jsonWithCors(request, { modules: MODULES });
+  if (action === "templates") return jsonWithCors(request, { templates: TEMPLATES });
 
   if (action === "tenants") {
     const tenants = await listTenants();
@@ -88,7 +91,17 @@ async function POST(request: NextRequest) {
     if (typeof body.id !== "string") return bad(request, "BAD_ID");
     const owners = await ownerIds(body.owners);
     if (owners.missing.length) return bad(request, "OWNER_NOT_FOUND", 404, { missing: owners.missing });
-    const made = await createTenant({ id: body.id, brand: body.brand, modules: moduleFlags(body.modules), owners: owners.ids });
+    const template = findTemplate(body.template);
+    const brandIn = body.brand && typeof body.brand === "object" ? (body.brand as Record<string, unknown>) : {};
+    // 비운 칸은 템플릿 값으로(빈 이름이 템플릿 이름을 지우지 않게).
+    const brand = { ...(template?.brand ?? {}), ...Object.fromEntries(Object.entries(brandIn).filter(([, v]) => v !== "" && v !== undefined)) };
+    const made = await createTenant({
+      id: body.id,
+      brand,
+      modules: { ...(template?.modules ?? {}), ...(moduleFlags(body.modules) ?? {}) },
+      settings: template?.settings,
+      owners: owners.ids,
+    });
     if (!made.ok) return bad(request, made.error, made.error === "TAKEN" ? 409 : 400);
     return jsonWithCors(request, { tenant: made.tenant });
   }

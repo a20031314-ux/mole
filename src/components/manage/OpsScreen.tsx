@@ -6,6 +6,7 @@ import { apiUrl } from "@community/core/apiBase.ts";
 import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
+import type { TenantTemplate } from "@/lib/templates";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 
@@ -53,6 +54,7 @@ export function OpsScreen() {
   const [draft, setDraft] = useState("");
   const [tenants, setTenants] = useState<TenantRow[] | null>(null);
   const [modules, setModules] = useState<ModuleDef[]>([]);
+  const [templates, setTemplates] = useState<TenantTemplate[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -63,12 +65,17 @@ export function OpsScreen() {
   useEffect(() => {
     if (!key) return;
     let alive = true;
-    Promise.all([ops<{ tenants: TenantRow[] }>(key, { action: "tenants" }), ops<{ modules: ModuleDef[] }>(key, { action: "modules" })]).then(
-      ([list, defs]) => {
+    Promise.all([
+      ops<{ tenants: TenantRow[] }>(key, { action: "tenants" }),
+      ops<{ modules: ModuleDef[] }>(key, { action: "modules" }),
+      ops<{ templates: TenantTemplate[] }>(key, { action: "templates" }),
+    ]).then(
+      ([list, defs, temps]) => {
         if (!alive) return;
         setError(null);
         setTenants(list.tenants);
         setModules(defs.modules);
+        setTemplates(temps.templates);
       },
       (caught) => {
         if (!alive) return;
@@ -164,7 +171,7 @@ export function OpsScreen() {
       {selected === "main" && key && <TenantPeople opsKey={key} tenant="main" busy={busy} run={run} />}
       {current && key && <TenantPanel key={current.id + current.updatedAt} opsKey={key} tenant={current} modules={modules} busy={busy} run={run} />}
 
-      <CreateTenant modules={modules} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+      <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
     </main>
   );
 }
@@ -321,7 +328,8 @@ function TenantPeople({ opsKey, tenant, busy, run }: { opsKey: string; tenant: s
   );
 }
 
-function CreateTenant({ modules, busy, onCreate }: { modules: ModuleDef[]; busy: boolean; onCreate: (input: Record<string, unknown>) => Promise<void> }) {
+function CreateTenant({ modules, templates, busy, onCreate }: { modules: ModuleDef[]; templates: TenantTemplate[]; busy: boolean; onCreate: (input: Record<string, unknown>) => Promise<void> }) {
+  const [template, setTemplate] = useState<string | null>(null);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [owners, setOwners] = useState("");
@@ -335,6 +343,7 @@ function CreateTenant({ modules, busy, onCreate }: { modules: ModuleDef[]; busy:
           event.preventDefault();
           void onCreate({
             id: id.trim().toLowerCase(),
+            template,
             brand: name.trim() ? { name: name.trim() } : {},
             // 고르지 않은 모듈은 꺼짐으로 분명히 보낸다(안 보내면 앱 기본값이 켬).
             modules: Object.fromEntries(modules.map((def) => [def.id, Boolean(flags[def.id])])),
@@ -346,11 +355,26 @@ function CreateTenant({ modules, busy, onCreate }: { modules: ModuleDef[]; busy:
           });
         }}
       >
+        <div className="flex flex-wrap gap-2">
+          {templates.map((t) => (
+            <Chip
+              key={t.id}
+              on={template === t.id}
+              onClick={() => {
+                const next = template === t.id ? null : t.id;
+                setTemplate(next);
+                setFlags(next ? { ...t.modules } : {});
+              }}
+            >
+              {t.label}
+            </Chip>
+          ))}
+        </div>
         <Field label="가게 주소">
           <input className={inputClass} value={id} placeholder="seoul-run-club" onChange={(e) => setId(e.target.value)} />
         </Field>
         <Field label="이름">
-          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={inputClass} value={name} placeholder={templates.find((t) => t.id === template)?.brand.name ?? ""} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="관리자">
           <input className={inputClass} value={owners} placeholder="아이디, 이메일" onChange={(e) => setOwners(e.target.value)} />
