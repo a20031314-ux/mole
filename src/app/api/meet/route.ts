@@ -1,3 +1,4 @@
+import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -43,7 +44,7 @@ export const dynamic = "force-dynamic";
  *   chat { id, since }         → { messages, gone }   (들어온 사람만, 읽음 표시)
  *   send { id, text }          → { message }
  */
-export async function OPTIONS(request: NextRequest) {
+async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
 }
 
@@ -85,7 +86,7 @@ async function viewOf(meet: Meetup, me: string): Promise<MeetView> {
   };
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -192,3 +193,5 @@ export async function POST(request: NextRequest) {
 
   return bad(request, "UNKNOWN_ACTION");
 }
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

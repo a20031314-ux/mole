@@ -4,6 +4,8 @@ import { forgetPresence } from "./presenceStore.ts";
 import { forgetRandom } from "./randomStore.ts";
 import { forgetBan } from "./banStore.ts";
 import { leaveAllGroups } from "./groupStore.ts";
+import { runWithTenant } from "./tenant.ts";
+import { accountTenants, forgetTenantMember } from "./tenantStore.ts";
 import { isIdentified } from "./identity.ts";
 import {
   EMAIL_CODE_LENGTH,
@@ -224,9 +226,15 @@ export async function deleteAccount(record: AccountRecord, onDelete?: (accountId
   if (record.username) keys.push(userKey(record.username), failKey(record.username));
   await kvDelete(keys);
   await forgetPresence(record.id);
-  await onDelete?.(record.id);
-  // 모든 단체방에서 나간다(groupStore).
-  await leaveAllGroups(record.id);
+  // 가게(테넌트)마다 앱 전용 키를 지우고 단체방에서 나간다 — 이 계정이 쓴 가게 모두(tenantStore.accountTenants).
+  for (const tenant of await accountTenants(record.id)) {
+    await runWithTenant(tenant, async () => {
+      await onDelete?.(record.id);
+      // 모든 단체방에서 나간다(groupStore).
+      await leaveAllGroups(record.id);
+    });
+  }
+  await forgetTenantMember(record.id);
   // 성인인증 기록·랜덤 대화 대기·만난 사람(lib/server/randomStore.ts).
   await forgetRandom(record.id);
   // 운영자 정지 표시(lib/server/banStore.ts).

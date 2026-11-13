@@ -89,11 +89,27 @@
 | `meet:v1:region:<지역>` / `meet:v1:host:<계정>` / `meet:v1:mine:<계정>` | 지역별·내가 연·내가 신청한 모임 | — |
 | `meet:v1:applies:<계정>:<날짜>` | 그날 보낸 신청 수 | 2일 |
 
-원본 키(`account:v1:*`, `dm:*`, `grp:v1:*`, `social:v1:*`, `random:v1:*`, `ops:v1:ban:*`)는 원본과 같은 모양입니다. 계정을 지우면 `accountStore.deleteAccount`가 위 데이팅 키·성인인증·정지 기록을 지우고, 연 모임은 닫고, 모든 모임 단체방에서 나갑니다.
+원본 키(`account:v1:*`, `dm:*`, `grp:v1:*`, `social:v1:*`, `random:v1:*`, `ops:v1:ban:*`)는 원본과 같은 모양입니다. 계정을 지우면 `accountStore.deleteAccount`가 그 계정이 쓴 **모든 가게**에서 위 데이팅 키를 지우고 연 모임은 닫고 모임 단체방에서 나간 뒤, 성인인증·정지 기록을 지웁니다.
+
+### 가게(테넌트)
+
+한 서버·한 저장소 안에서 고객사(가게)마다 데이터를 나눕니다. 자세한 구조는 [docs/CORE.md](docs/CORE.md) "가게(테넌트)".
+
+- **가게마다 따로**: `dating:*` · `meet:*` · `dm:*` · `grp:*` · `social:v1:reports` — 실제 키 앞에 `t:<가게>:`가 붙음(`core/server/kv.ts`가 자동으로).
+- **서비스 전체에 하나**: 계정(`account:*`) · 차단(`social:v1:block` 등) · 본인인증(`random:*`) · 이용 정지(`ops:*`) · 가게 목록(`tenant:*`).
+- **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
+- 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
+- 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
+
+| 키 | 내용 | 수명 |
+|---|---|---|
+| `tenant:v1:<가게>` | 가게 설정(브랜드·켤 모듈·모듈 설정·관리자·멈춤) | 지울 때까지 |
+| `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
+| `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
 
 ### API
 
-모두 `POST {action, ...}`, 헤더 `x-auth-token`(로그인 토큰).
+모두 `POST {action, ...}`, 헤더 `x-auth-token`(로그인 토큰), 가게가 있으면 `x-tenant`.
 
 | 경로 | action |
 |---|---|
@@ -143,6 +159,8 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
+| `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
+| `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
 | `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC, `vercel.json` crons)가 이 값으로 확인. 없으면 정리가 돌지 않음 |
 
 ## 안드로이드 앱

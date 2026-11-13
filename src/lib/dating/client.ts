@@ -1,5 +1,6 @@
 import { postAction } from "@community/core/api.ts";
 import { apiUrl } from "@community/core/apiBase.ts";
+import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { photoPath } from "./photoPath";
 import { PHOTO_MAX_CHARS, type DatingCard, type DatingProfile, type DatingWant, type Gender, type MatchRow, type Region } from "./rules";
 import type { DmMessage, DmSummary, DmThread } from "@community/core/rooms/dm.ts";
@@ -43,7 +44,7 @@ export const socialApi = {
 };
 
 export function photoUrl(accountId: string, version: string): string {
-  return apiUrl(photoPath(accountId, version));
+  return withTenantQuery(apiUrl(photoPath(accountId, version)));
 }
 
 /**

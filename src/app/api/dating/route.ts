@@ -1,3 +1,4 @@
+import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
@@ -51,7 +52,7 @@ export const dynamic = "force-dynamic";
  *   matches                           → { matches: MatchRow[] }
  *   unmatch { target }                → { ok }
  */
-export async function OPTIONS(request: NextRequest) {
+async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
 }
 
@@ -62,7 +63,7 @@ const WRITES = ["save", "photoAdd", "photoRemove", "photoOrder", "like"];
 /** 성인인증을 요구할 때 인증해야 하는 동작. */
 const NEEDS_ADULT = ["discover", "like", "likedMe"];
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -182,3 +183,5 @@ export async function POST(request: NextRequest) {
 
   return bad(request, "UNKNOWN_ACTION");
 }
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

@@ -1,5 +1,6 @@
 import { postAction } from "@community/core/api.ts";
 import { apiUrl } from "@community/core/apiBase.ts";
+import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { DatingCard, Gender, Region } from "@/lib/dating/rules";
 import type { GroupMessage } from "@community/core/rooms/group.ts";
 import type { MeetCost, MeetSeats, MeetView } from "./rules";
@@ -21,7 +22,7 @@ export const meetApi = {
 };
 
 export function hostPhotoUrl(path: string | null): string | null {
-  return path ? apiUrl(path) : null;
+  return path ? withTenantQuery(apiUrl(path)) : null;
 }
 
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];

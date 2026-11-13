@@ -60,6 +60,22 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 
 **새 연결 지점을 만들 때:** 업종마다 달라질 게 확실하고, 코어 기본 동작이 대부분 앱에 맞을 때만 만듭니다. 한 앱만 다른 동작은 그 앱의 업종 API에서 처리합니다.
 
+## 가게(테넌트)
+
+새 고객사마다 레포를 복제하지 않고, **한 서버·한 저장소 안에서 가게를 나눕니다.** (복제 방식은 업데이트·운영이 가게 수만큼 늘어서 바꿈, 2026-11-13)
+
+| 파일 (`packages/core/src/`) | 하는 일 |
+|---|---|
+| `server/tenant.ts` | 가게 id 규칙, 지금 요청의 가게(AsyncLocalStorage), 키 접두어 규칙(`scopeKey`), 요청에서 가게 읽기 |
+| `server/kv.ts` | 모든 읽기·쓰기가 `scopeKey`를 거침 — 각 저장소 코드는 가게를 몰라도 됨. `kvScanKeys`만 접두어 없이 전체를 훑음(운영자 작업용) |
+| `server/tenantStore.ts` | 가게 목록·설정(브랜드·모듈·관리자·멈춤), 계정이 쓴 가게 |
+| `server/tenantRoute.ts` | `withTenant(handlers)` — 라우트를 그 가게 안에서 돌게 감쌈 |
+| `tenantClient.ts` | 앱 쪽: 주소 `?t=`·`NEXT_PUBLIC_TENANT` → 헤더 `x-tenant`·사진 주소 `t=` |
+
+- 가게마다 나눌 이름공간은 `tenant.ts`의 `TENANT_SCOPED`에서 정합니다. 새 업종 저장소를 만들면 이름공간을 여기에 더합니다.
+- 가게를 타는 라우트는 앱 라우트 파일에서 `withTenant(...)`로 감쌉니다. 계정·본인인증 라우트는 전체 데이터라 감싸지 않습니다.
+- 계정 삭제는 `tenant:v1:member:<계정>`에 남은 가게마다 `onAccountDelete`·단체방 나가기를 돌립니다.
+
 ## 브랜드 (화이트라벨)
 
 | 파일 | 바꾸는 것 |

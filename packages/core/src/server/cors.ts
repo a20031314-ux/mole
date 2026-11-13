@@ -18,7 +18,7 @@ function allowedOrigins(): string[] {
 }
 
 /** 앱이 실제로 보내는 헤더. 빠지면 웹에서 사전 요청(preflight)이 막힌다. */
-const ALLOWED_HEADERS = "Content-Type, x-auth-token";
+const ALLOWED_HEADERS = "Content-Type, x-auth-token, x-tenant";
 
 function resolveAllowOrigin(request: NextRequest): string {
   const origin = request.headers.get("origin");
