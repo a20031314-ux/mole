@@ -15,12 +15,15 @@ export function MyPage({
   verify,
   onProfile,
   onVerify,
+  dating = true,
 }: {
   account: PublicAccount;
   profile: DatingProfile;
   verify: VerifyStatus | null;
   onProfile: (profile: DatingProfile) => void;
   onVerify: (status: VerifyStatus) => void;
+  /** 데이팅이 꺼진 가게면 본인인증 줄·조건 고르기를 숨긴다. */
+  dating?: boolean;
 }) {
   const [blocked, setBlocked] = useState<DatingCard[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -46,10 +49,10 @@ export function MyPage({
 
   return (
     <div className="flex-1 space-y-10 overflow-y-auto px-5 pb-10">
-      <VerifyRow status={verify} busy={busy} onVerify={() => void verifyNow()} />
+      {dating && <VerifyRow status={verify} busy={busy} onVerify={() => void verifyNow()} />}
       <ErrorLine error={error} />
 
-      <ProfileEditor account={account} profile={profile} onSaved={onProfile} />
+      <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} />
 
       {blocked.length > 0 && (
         <section className="space-y-3">
@@ -81,7 +84,7 @@ export function MyPage({
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)}>
         <h2 className="font-serif text-[22px]">계정을 지울까요?</h2>
-        <p className="mt-2 text-[15px] text-muted">프로필·사진·매칭이 모두 사라지고 되돌릴 수 없어요.</p>
+        <p className="mt-2 text-[15px] text-muted">{dating ? "프로필·사진·매칭이 모두 사라지고 되돌릴 수 없어요." : "프로필·사진·글이 모두 사라지고 되돌릴 수 없어요."}</p>
         <div className="mt-6 flex flex-col gap-3">
           <Button tone="danger" onClick={() => void deleteAccount().catch(setError)}>
             지우기

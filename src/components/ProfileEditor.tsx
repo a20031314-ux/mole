@@ -22,17 +22,20 @@ const GENDER_LABEL: Record<Gender, string> = { m: "남성", f: "여성" };
 /**
  * 프로필 만들기·고치기. 닉네임·소개는 원본 계정(account/profile), 나머지는 데이팅 프로필(api/dating).
  * 사진은 프로필을 한 번 저장한 뒤에 붙는다(datingStore.addPhoto).
+ * 데이팅이 꺼진 가게(동호회 등)에서는 "만나고 싶은 사람"·추천 보이기를 숨긴다. 성별·지역은 모임 자리·목록에 쓰여 남긴다.
  */
 export function ProfileEditor({
   account,
   profile,
   onSaved,
   first,
+  dating = true,
 }: {
   account: PublicAccount;
   profile: DatingProfile | null;
   onSaved: (profile: DatingProfile) => void;
   first?: boolean;
+  dating?: boolean;
 }) {
   const thisYear = new Date().getFullYear();
   const [nickname, setNickname] = useState(account.profile.nickname);
@@ -180,55 +183,57 @@ export function ProfileEditor({
         </div>
       </section>
 
-      <section className="space-y-4">
-        <h2 className="font-serif text-[22px]">만나고 싶은 사람</h2>
-        <Field label="성별">
-          <div className="flex gap-2">
-            {GENDERS.map((g) => (
-              <Chip key={g} on={wantGenders.includes(g)} onClick={() => setWantGenders(toggle(wantGenders, g))}>
-                {GENDER_LABEL[g]}
-              </Chip>
-            ))}
-          </div>
-        </Field>
-        <Field label={`나이 ${ageMin}–${ageMax}세`}>
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              min={ADULT_AGE}
-              max={AGE_MAX}
-              value={ageMin}
-              onChange={(e) => setAgeMin(Math.min(Number(e.target.value), ageMax))}
-              className="w-full accent-marigold"
-              aria-label="최소 나이"
-            />
-            <input
-              type="range"
-              min={ADULT_AGE}
-              max={AGE_MAX}
-              value={ageMax}
-              onChange={(e) => setAgeMax(Math.max(Number(e.target.value), ageMin))}
-              className="w-full accent-marigold"
-              aria-label="최대 나이"
-            />
-          </div>
-        </Field>
-        <Field label={wantRegions.length ? "지역" : "지역 · 전국"}>
-          <div className="flex flex-wrap gap-2">
-            {REGIONS.map((r) => (
-              <Chip key={r} on={wantRegions.includes(r)} onClick={() => setWantRegions(toggle(wantRegions, r))}>
-                {REGION_LABEL[r]}
-              </Chip>
-            ))}
-          </div>
-        </Field>
-        {!first && (
-          <label className="flex items-center justify-between rounded-xl border border-line px-4 py-3">
-            <span className="text-[15px]">추천에 내 프로필 보이기</span>
-            <input type="checkbox" className="h-5 w-5 accent-marigold" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
-          </label>
-        )}
-      </section>
+      {dating && (
+        <section className="space-y-4">
+          <h2 className="font-serif text-[22px]">만나고 싶은 사람</h2>
+          <Field label="성별">
+            <div className="flex gap-2">
+              {GENDERS.map((g) => (
+                <Chip key={g} on={wantGenders.includes(g)} onClick={() => setWantGenders(toggle(wantGenders, g))}>
+                  {GENDER_LABEL[g]}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+          <Field label={`나이 ${ageMin}–${ageMax}세`}>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={ADULT_AGE}
+                max={AGE_MAX}
+                value={ageMin}
+                onChange={(e) => setAgeMin(Math.min(Number(e.target.value), ageMax))}
+                className="w-full accent-marigold"
+                aria-label="최소 나이"
+              />
+              <input
+                type="range"
+                min={ADULT_AGE}
+                max={AGE_MAX}
+                value={ageMax}
+                onChange={(e) => setAgeMax(Math.max(Number(e.target.value), ageMin))}
+                className="w-full accent-marigold"
+                aria-label="최대 나이"
+              />
+            </div>
+          </Field>
+          <Field label={wantRegions.length ? "지역" : "지역 · 전국"}>
+            <div className="flex flex-wrap gap-2">
+              {REGIONS.map((r) => (
+                <Chip key={r} on={wantRegions.includes(r)} onClick={() => setWantRegions(toggle(wantRegions, r))}>
+                  {REGION_LABEL[r]}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+          {!first && (
+            <label className="flex items-center justify-between rounded-xl border border-line px-4 py-3">
+              <span className="text-[15px]">추천에 내 프로필 보이기</span>
+              <input type="checkbox" className="h-5 w-5 accent-marigold" checked={visible} onChange={(e) => setVisible(e.target.checked)} />
+            </label>
+          )}
+        </section>
+      )}
 
       <ErrorLine error={error} />
       <Button className="w-full" disabled={busy || !canSave} onClick={() => void save()}>

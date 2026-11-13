@@ -29,8 +29,18 @@ const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode
   { id: "me", label: "내 정보", icon: () => <Icon.person /> },
 ];
 
-/** 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant). */
-const tabsFor = (modules: Record<string, boolean>) => ALL_TABS.filter((t) => !t.feature || modules[t.feature]);
+/**
+ * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant).
+ * 동호회가 켜져 있으면 홈 탭 제목은 가게 이름, 모임 탭은 "일정"(동호회의 정기 모임).
+ */
+function tabsFor(modules: Record<string, boolean>, name: string) {
+  return ALL_TABS.filter((t) => !t.feature || modules[t.feature]).map((t) => {
+    if (!modules.club) return t;
+    if (t.id === "club") return { ...t, label: name };
+    if (t.id === "meet") return { ...t, label: "일정" };
+    return t;
+  });
+}
 
 /**
  * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
@@ -39,7 +49,8 @@ const tabsFor = (modules: Record<string, boolean>) => ALL_TABS.filter((t) => !t.
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
-  const TABS = tabsFor(tenant.config.modules);
+  const TABS = tabsFor(tenant.config.modules, tenant.config.name);
+  const dating = Boolean(tenant.config.modules.dating);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
@@ -89,13 +100,14 @@ export function App() {
       <main className="mx-auto w-full max-w-md px-5 pb-12 pt-10">
         <h1 className="mb-8 font-serif text-[32px] leading-tight">{profile ? "사진을 올려 주세요" : "나를 소개해요"}</h1>
         <ErrorLine error={error} />
-        <ProfileEditor account={account} profile={profile} onSaved={setProfile} first />
+        <ProfileEditor account={account} profile={profile} onSaved={setProfile} first dating={dating} />
       </main>
     );
   }
 
   const myPhoto = profile.photos[0] ? photoUrl(account.id, profile.photos[0]) : null;
-  const locked = verify?.required && verify.state !== "verified";
+  // 본인인증은 데이팅(추천·좋아요)에만 건다.
+  const locked = dating && verify?.required && verify.state !== "verified";
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
@@ -113,12 +125,12 @@ export function App() {
         </div>
       ) : (
         <>
-          {tab === "club" && <Club name={tenant.config.name} description={tenant.config.description} />}
+          {tab === "club" && <Club description={tenant.config.description} />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
           {tab === "chats" && <ChatList refreshKey={chatsKey} onOpen={setChat} />}
-          {tab === "me" && <MyPage account={account} profile={profile} verify={verify} onProfile={setProfile} onVerify={setVerify} />}
+          {tab === "me" && <MyPage account={account} profile={profile} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
         </>
       )}
 

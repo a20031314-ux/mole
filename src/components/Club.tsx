@@ -8,9 +8,9 @@ import { CLUB_POST_MAX, type ClubHome, type ClubPerson, type ClubPostView } from
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "./ui";
 
 /**
- * 동호회 홈 탭: 가입(바로/승인제) · 공지 · 글쓰기 · 게시판 · 회원 목록 · (관리자) 가입 신청 수락.
+ * 동호회 홈 탭(가게 이름은 상단 제목): 가입(바로/승인제) · 공지 · 글쓰기 · 게시판 · 회원 목록 · (관리자) 가입 신청 수락.
  */
-export function Club({ name, description }: { name: string; description: string }) {
+export function Club({ description }: { description: string }) {
   const [home, setHome] = useState<ClubHome | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -59,8 +59,7 @@ export function Club({ name, description }: { name: string; description: string 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-6">
       <section className="space-y-3 rounded-2xl border border-line bg-surface p-5">
-        <p className="font-serif text-[24px] leading-tight">{name}</p>
-        {description && <p className="text-[14px] text-muted">{description}</p>}
+        {description && <p className="text-[15px]">{description}</p>}
         <div className="flex items-center justify-between">
           <button className="text-[14px] text-muted" onClick={() => inside && setMembersOpen(true)} disabled={!inside}>
             회원 {home.memberCount.toLocaleString("ko-KR")}명
