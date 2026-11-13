@@ -72,6 +72,8 @@ export function ProfileEditor({
       });
       onSaved(result.profile);
       setSaved(true);
+      // 처음 만들 때는 다음 단계(사진)가 위에 생기니 맨 위로.
+      if (first && result.profile.photos.length === 0) window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (caught) {
       setError(caught);
     } finally {
