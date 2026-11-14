@@ -8,6 +8,10 @@ import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import {
   addClass,
   addConcept,
+  classReportFor,
+  gradeSheet,
+  saveMarks,
+  studentReportFor,
   addStudents,
   addUnit,
   importProblems,
@@ -43,6 +47,12 @@ export const dynamic = "force-dynamic";
  *   class.add { name } / class.remove { id }
  *   students.add { text, classId }           → { students }   줄마다 "이름" 또는 "이름, 반"
  *   student.update { id, name?, classId? } / student.code { id } / student.remove { id }
+ *
+ *   grade.sheet { classId | "all" | "none", concept, session? }   → { session, students, problems, marks }   채점표(학생 × 문제, 그 회차에 넣은 칸)
+ *   grade.save { session?, marks: [{ student, problem, correct: true|false|null, hint?, ms? }] } → { saved, session }   같은 회차·문제는 바꿔 씀
+ *   report.student { id }                    → { student, concepts, report }   개념 × 회차 숙달도, 추이, 약점(반 평균), 문장
+ *   report.class { classId | "all" | "none" } → { students, concepts, report }  학생 × 개념 숙달도, 개념별 반 평균
+ *   (회차를 비우면 오늘 날짜 "11/15")
  */
 async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -111,6 +121,14 @@ async function handlePOST(request: NextRequest) {
       return answer(request, await resetCode(body.id), (student) => ({ student }));
     case "student.remove":
       return answer(request, await removeStudent(body.id), () => ok);
+    case "grade.sheet":
+      return jsonWithCors(request, await gradeSheet(body.classId, body.concept, body.session));
+    case "grade.save":
+      return answer(request, await saveMarks(body.session, body.marks), (result) => result);
+    case "report.student":
+      return answer(request, await studentReportFor(body.id), (result) => result);
+    case "report.class":
+      return jsonWithCors(request, await classReportFor(body.classId));
     default:
       return bad(request, "UNKNOWN_ACTION");
   }

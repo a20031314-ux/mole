@@ -1,5 +1,6 @@
 import { postAction } from "@community/core/api.ts";
 import type { Problem, ProblemInput, LearnClass, LearnOutline, Student, Unit } from "./rules";
+import type { ClassReport, ConceptRef, StudentReport } from "./diagnose";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn", { action, ...body });
@@ -25,4 +26,11 @@ export const learnApi = {
   updateStudent: (id: string, patch: { name?: string; classId?: string | null }) => call<{ student: Student }>("student.update", { id, ...patch }),
   resetCode: (id: string) => call<{ student: Student }>("student.code", { id }),
   removeStudent: (id: string) => call<{ ok: true }>("student.remove", { id }),
+  gradeSheet: (classId: string, concept: string, session: string) => call<GradeSheet>("grade.sheet", { classId, concept, session }),
+  saveMarks: (session: string, marks: Mark[]) => call<{ saved: number; session: string }>("grade.save", { session, marks }),
+  studentReport: (id: string) => call<{ student: Student; concepts: ConceptRef[]; report: StudentReport }>("report.student", { id }),
+  classReport: (classId: string) => call<{ students: Student[]; concepts: ConceptRef[]; report: ClassReport }>("report.class", { classId }),
 };
+
+export type Mark = { student: string; problem: string; correct: boolean | null };
+export type GradeSheet = { session: string; students: Student[]; problems: Problem[]; marks: Record<string, Record<string, boolean>> };

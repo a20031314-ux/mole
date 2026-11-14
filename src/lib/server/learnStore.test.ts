@@ -131,3 +131,52 @@ test("반·학생: 명단 붙여넣기, 없는 반은 만들고, 코드로 찾�
     assert.equal((await learnOutline()).students.length, 1);
   });
 });
+
+test("채점: 같은 회차·같은 문제는 바꿔 쓰고, 비우면 지우고, 리포트에 반영된다", async () => {
+  const { saveMarks, gradeSheet, studentReportFor, classReportFor, readAttempts } = await import("./learnStore.ts");
+  await runWithTenant("aca-grade", async () => {
+    const unit = ok(await addUnit("2단원"));
+    const concept = ok(await addConcept(unit.id, "기울기")).concepts[0];
+    const p1 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "1", answer: "1" }, 1000));
+    const p2 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "2", answer: "2" }, 2000));
+    const klass = ok(await addClass("중2-A"));
+    const [kim, lee] = ok(await addStudents("김\n이", klass.id));
+
+    const first = ok(
+      await saveMarks("1회", [
+        { student: kim.id, problem: p1.id, correct: false },
+        { student: kim.id, problem: p2.id, correct: false },
+        { student: lee.id, problem: p1.id, correct: true },
+        { student: "nobody", problem: p1.id, correct: true },
+      ]),
+    );
+    assert.equal(first.saved, 3);
+    // 다시 채점: 바꿔 쓰기(두 번 세지 않음) + 한 칸 지우기.
+    ok(
+      await saveMarks("1회", [
+        { student: kim.id, problem: p1.id, correct: true },
+        { student: kim.id, problem: p2.id, correct: null },
+      ]),
+    );
+    assert.equal((await readAttempts(kim.id)).length, 1);
+    ok(await saveMarks("2회", [{ student: kim.id, problem: p2.id, correct: false }]));
+
+    const sheet = await gradeSheet(klass.id, concept.id, "1회");
+    assert.deepEqual(
+      sheet.problems.map((p) => p.text),
+      ["1", "2"],
+    );
+    assert.deepEqual(sheet.marks[kim.id], { [p1.id]: true });
+
+    const report = ok(await studentReportFor(kim.id)).report;
+    assert.deepEqual(report.sessions, ["1회", "2회"]);
+    assert.equal(report.attempts, 2);
+    const cls = await classReportFor(klass.id);
+    assert.equal(cls.report.rows.length, 2);
+    assert.ok(cls.report.avg[concept.id] > 0);
+
+    // 학생을 지우면 기록도 지운다.
+    ok(await removeStudent(kim.id));
+    assert.equal((await readAttempts(kim.id)).length, 0);
+  });
+});

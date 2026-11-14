@@ -26,6 +26,7 @@ import {
   type Student,
   type Unit,
 } from "../learn/rules.ts";
+import { classReport, cleanSession, studentReport, type Attempt, type ClassReport, type ConceptRef, type StudentReport } from "../learn/diagnose.ts";
 
 /**
  * 학습(학원) 저장소 — 가게마다 따로(tenant.ts TENANT_SCOPED "learn").
@@ -37,6 +38,7 @@ import {
  *   learn:v1:classes        LearnClass[]
  *   learn:v1:students       Student[]
  *   learn:v1:code:<코드>    학생 아이디(입장 코드 → 학생)
+ *   learn:v1:a:<학생>       Attempt[] 풀이 기록(시각 순, 최근 3,000개)
  *
  * 명단·단원은 한 덩어리 JSON(작고, 관리자만 고친다). 문제는 한 줄씩.
  */
@@ -48,6 +50,8 @@ const STUDENTS = "learn:v1:students";
 const problemKey = (id: string) => `learn:v1:q:${id}`;
 const conceptList = (id: string) => `learn:v1:c:${id}`;
 const codeKey = (code: string) => `learn:v1:code:${code}`;
+const attemptsKey = (student: string) => `learn:v1:a:${student}`;
+const ATTEMPTS_KEEP = 3000;
 
 const newId = () => randomBytes(6).toString("hex");
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{12}$/.test(value);
@@ -365,7 +369,7 @@ export async function removeStudent(id: unknown): Promise<LearnResult<true>> {
   const students = await readStudents();
   const student = students.find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
-  await kvDelete([codeKey(student.code)]);
+  await kvDelete([codeKey(student.code), attemptsKey(student.id)]);
   await kvSetJson(
     STUDENTS,
     students.filter((s) => s.id !== student.id),
@@ -390,4 +394,98 @@ export async function learnOutline(): Promise<LearnOutline> {
     students,
     problemCount: Object.values(counts).reduce((sum, n) => sum + Math.max(0, n), 0),
   };
+}
+
+// ── 풀이 기록·진단(M2) ─────────────────────────
+
+export async function readAttempts(student: string): Promise<Attempt[]> {
+  return (await kvGetJson<Attempt[]>(attemptsKey(student))) ?? [];
+}
+
+/** 학원 안 모든 개념(단원 이름 붙여서, 단원 순서대로). */
+export async function conceptRefs(): Promise<ConceptRef[]> {
+  return (await readUnits()).flatMap((unit) => unit.concepts.map((c) => ({ id: c.id, name: c.name, unit: unit.name })));
+}
+
+type Mark = { student: string; problem: string; correct: boolean | null; hint?: number; ms?: number };
+
+/**
+ * 채점 넣기: 같은 회차·같은 문제는 새 값으로 바꾼다(다시 채점해도 두 번 세지 않게). correct가 null이면 그 칸을 지운다.
+ * 학생·문제가 없으면 그 칸은 건너뛴다.
+ */
+export async function saveMarks(sessionInput: unknown, marks: unknown, now = Date.now()): Promise<LearnResult<{ saved: number; session: string }>> {
+  if (!Array.isArray(marks) || marks.length === 0) return fail("NO_MARKS");
+  if (marks.length > 5000) return fail("TOO_MANY");
+  const session = cleanSession(sessionInput, now);
+  const students = new Set((await readStudents()).map((s) => s.id));
+  const problemIds = [...new Set(marks.map((m: Mark) => m?.problem).filter(isId))];
+  const problems = new Map((await kvGetJsonMany<Problem>(problemIds.map(problemKey))).filter((p): p is Problem => p !== null).map((p) => [p.id, p]));
+  const byStudent = new Map<string, Mark[]>();
+  for (const raw of marks as Mark[]) {
+    if (!raw || !students.has(raw.student) || !problems.has(raw.problem)) continue;
+    if (raw.correct !== true && raw.correct !== false && raw.correct !== null) continue;
+    const list = byStudent.get(raw.student) ?? [];
+    list.push(raw);
+    byStudent.set(raw.student, list);
+  }
+  let saved = 0;
+  for (const [student, list] of byStudent) {
+    const touched = new Set(list.map((m) => m.problem));
+    const kept = (await readAttempts(student)).filter((a) => !(a.session === session && touched.has(a.problem)));
+    list.forEach((m, index) => {
+      if (m.correct === null) return;
+      const problem = problems.get(m.problem)!;
+      kept.push({
+        problem: problem.id,
+        concept: problem.concept,
+        correct: m.correct,
+        hint: Number.isInteger(m.hint) ? Math.max(0, Math.min(5, m.hint as number)) : 0,
+        ms: typeof m.ms === "number" && m.ms > 0 ? Math.min(Math.round(m.ms), 3_600_000) : 0,
+        session,
+        at: now + index,
+      });
+      saved++;
+    });
+    kept.sort((a, b) => a.at - b.at);
+    await kvSetJson(attemptsKey(student), kept.slice(-ATTEMPTS_KEEP));
+  }
+  return done({ saved, session });
+}
+
+/** 채점표: 반(또는 전체·반 없음) 학생 × 그 개념 문제, 그 회차에 이미 넣은 칸. 문제는 넣은 순서(1번부터). */
+export async function gradeSheet(classId: unknown, conceptId: unknown, sessionInput: unknown, now = Date.now()) {
+  const session = cleanSession(sessionInput, now);
+  const students = (await readStudents()).filter((s) => classId === "all" || (classId === "none" ? s.classId === null : s.classId === classId));
+  const problems = (await listProblems(conceptId, 500)).reverse();
+  const ids = new Set(problems.map((p) => p.id));
+  const marks: Record<string, Record<string, boolean>> = {};
+  for (const student of students) {
+    for (const a of await readAttempts(student.id)) {
+      if (a.session === session && ids.has(a.problem)) (marks[student.id] ??= {})[a.problem] = a.correct;
+    }
+  }
+  return { session, students, problems, marks };
+}
+
+async function classmates(classId: string | null | "all"): Promise<Student[]> {
+  const students = await readStudents();
+  return classId === "all" ? students : students.filter((s) => s.classId === classId);
+}
+
+export async function classReportFor(classId: unknown): Promise<{ students: Student[]; concepts: ConceptRef[]; report: ClassReport }> {
+  const target = classId === "all" ? "all" : classId === "none" ? null : typeof classId === "string" ? classId : "all";
+  const students = await classmates(target);
+  const byStudent = await Promise.all(students.map(async (s) => ({ student: s.id, attempts: await readAttempts(s.id) })));
+  return { students, concepts: await conceptRefs(), report: classReport(byStudent) };
+}
+
+export async function studentReportFor(id: unknown): Promise<LearnResult<{ student: Student; concepts: ConceptRef[]; report: StudentReport }>> {
+  const student = (await readStudents()).find((s) => s.id === id);
+  if (!student) return fail("NOT_FOUND");
+  const mates = await classmates(student.classId ?? "all");
+  const byStudent = await Promise.all(mates.map(async (s) => ({ student: s.id, attempts: await readAttempts(s.id) })));
+  const avg = classReport(byStudent).avg;
+  const concepts = await conceptRefs();
+  const mine = byStudent.find((b) => b.student === student.id)?.attempts ?? (await readAttempts(student.id));
+  return done({ student, concepts, report: studentReport(student.name, concepts, mine, avg) });
 }
