@@ -82,19 +82,26 @@ export type StudentReport = {
 
 export const WEAK_BELOW = 70;
 
-export function studentReport(name: string, concepts: ConceptRef[], attempts: Attempt[], classAvg: Record<string, number>): StudentReport {
-  const sorted = [...attempts].sort(byTime);
-  const sessions = sessionsOf(sorted);
+/** 회차마다 그때까지 쌓인 기록으로 개념별 숙달도·평균. */
+function bySession(sorted: Attempt[], sessions: string[]): { mastery: Record<string, number>[]; trend: (number | null)[] } {
   const order = new Map(sessions.map((s, i) => [s, i]));
-  const grid: Record<string, (number | null)[]> = {};
+  const mastery: Record<string, number>[] = [];
   const trend: (number | null)[] = [];
   for (let i = 0; i < sessions.length; i++) {
-    const upto = sorted.filter((a) => (order.get(a.session) ?? 0) <= i);
-    const m = masteryByConcept(upto);
-    for (const c of concepts) (grid[c.id] ??= []).push(m[c.id] ?? null);
+    const m = masteryByConcept(sorted.filter((a) => (order.get(a.session) ?? 0) <= i));
+    mastery.push(m);
     const values = Object.values(m);
     trend.push(values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null);
   }
+  return { mastery, trend };
+}
+
+export function studentReport(name: string, concepts: ConceptRef[], attempts: Attempt[], classAvg: Record<string, number>): StudentReport {
+  const sorted = [...attempts].sort(byTime);
+  const sessions = sessionsOf(sorted);
+  const { mastery, trend } = bySession(sorted, sessions);
+  const grid: Record<string, (number | null)[]> = {};
+  for (const c of concepts) grid[c.id] = mastery.map((m) => m[c.id] ?? null);
   const now = masteryByConcept(sorted);
   const known = new Set(concepts.map((c) => c.id));
   const weak = Object.entries(now)
@@ -156,4 +163,31 @@ export function cleanSession(value: unknown, now = Date.now()): string {
   if (text) return text;
   const d = new Date(now + 9 * 3600 * 1000); // 한국 날짜
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
+/** 학생 카드 한 장(반 화면): 지금 평균, 가장 낮은 개념, 마지막 회차, 첫 회차 대비 변화. */
+export type StudentSummary = {
+  avg: number | null;
+  weakest: { concept: string; mastery: number } | null;
+  lastSession: string | null;
+  delta: number | null;
+  attempts: number;
+};
+
+export function summarize(attempts: Attempt[]): StudentSummary {
+  const sorted = [...attempts].sort(byTime);
+  if (sorted.length === 0) return { avg: null, weakest: null, lastSession: null, delta: null, attempts: 0 };
+  const now = masteryByConcept(sorted);
+  const entries = Object.entries(now);
+  const avg = Math.round(entries.reduce((sum, [, m]) => sum + m, 0) / entries.length);
+  const [concept, mastery] = entries.reduce((low, cur) => (cur[1] < low[1] ? cur : low));
+  const sessions = sessionsOf(sorted);
+  const trend = bySession(sorted, sessions).trend.filter((v): v is number => v !== null);
+  return {
+    avg,
+    weakest: { concept, mastery },
+    lastSession: sessions[sessions.length - 1] ?? null,
+    delta: trend.length >= 2 ? trend[trend.length - 1] - trend[0] : null,
+    attempts: sorted.length,
+  };
 }

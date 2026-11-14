@@ -26,7 +26,7 @@ import {
   type Student,
   type Unit,
 } from "../learn/rules.ts";
-import { classReport, cleanSession, studentReport, type Attempt, type ClassReport, type ConceptRef, type StudentReport } from "../learn/diagnose.ts";
+import { classReport, cleanSession, studentReport, summarize, type Attempt, type ClassReport, type ConceptRef, type StudentReport, type StudentSummary } from "../learn/diagnose.ts";
 
 /**
  * 학습(학원) 저장소 — 가게마다 따로(tenant.ts TENANT_SCOPED "learn").
@@ -472,14 +472,74 @@ async function classmates(classId: string | null | "all"): Promise<Student[]> {
   return classId === "all" ? students : students.filter((s) => s.classId === classId);
 }
 
-export async function classReportFor(classId: unknown): Promise<{ students: Student[]; concepts: ConceptRef[]; report: ClassReport }> {
+export async function classReportFor(
+  classId: unknown,
+): Promise<{ students: Student[]; concepts: ConceptRef[]; report: ClassReport; summaries: Record<string, StudentSummary> }> {
   const target = classId === "all" ? "all" : classId === "none" ? null : typeof classId === "string" ? classId : "all";
   const students = await classmates(target);
   const byStudent = await Promise.all(students.map(async (s) => ({ student: s.id, attempts: await readAttempts(s.id) })));
-  return { students, concepts: await conceptRefs(), report: classReport(byStudent) };
+  return {
+    students,
+    concepts: await conceptRefs(),
+    report: classReport(byStudent),
+    summaries: Object.fromEntries(byStudent.map((b) => [b.student, summarize(b.attempts)])),
+  };
 }
 
-export async function studentReportFor(id: unknown): Promise<LearnResult<{ student: Student; concepts: ConceptRef[]; report: StudentReport }>> {
+export type ClassCard = {
+  /** 반 id, 반 없는 학생 묶음은 "none". */
+  id: string;
+  name: string;
+  students: number;
+  /** 채점 기록이 있는 학생 수. */
+  graded: number;
+  avg: number | null;
+  weakest: { concept: string; mastery: number } | null;
+};
+
+/** 반 목록 카드: 학생 수, 반 평균 숙달도, 반에서 가장 낮은 개념(반 평균 기준). */
+export async function classOverview(): Promise<{ classes: ClassCard[]; concepts: ConceptRef[] }> {
+  const [classes, students, concepts] = await Promise.all([readClasses(), readStudents(), conceptRefs()]);
+  const attempts = new Map(await Promise.all(students.map(async (s) => [s.id, await readAttempts(s.id)] as const)));
+  const card = (id: string, name: string, members: Student[]): ClassCard => {
+    const report = classReport(members.map((m) => ({ student: m.id, attempts: attempts.get(m.id) ?? [] })));
+    const graded = report.rows.filter((r) => r.attempts > 0);
+    const avgs = graded.map((r) => Object.values(r.now)).map((v) => v.reduce((a, b) => a + b, 0) / v.length);
+    const low = Object.entries(report.avg).sort((a, b) => a[1] - b[1])[0];
+    return {
+      id,
+      name,
+      students: members.length,
+      graded: graded.length,
+      avg: avgs.length ? Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null,
+      weakest: low ? { concept: low[0], mastery: low[1] } : null,
+    };
+  };
+  const cards = classes.map((c) => card(c.id, c.name, students.filter((s) => s.classId === c.id)));
+  const loose = students.filter((s) => s.classId === null);
+  if (loose.length) cards.push(card("none", "", loose));
+  return { classes: cards, concepts };
+}
+
+export type RecordRow = Attempt & { number: number; text: string };
+
+/** 학생 채점 기록(새 회차부터): 문제 번호(그 개념에서 넣은 순서)·본문 붙여서. */
+async function recordsOf(attempts: Attempt[]): Promise<RecordRow[]> {
+  const concepts = [...new Set(attempts.map((a) => a.concept))];
+  const numbers = new Map<string, { number: number; text: string }>();
+  for (const concept of concepts) {
+    const list = (await listProblems(concept, 500)).reverse();
+    list.forEach((p, i) => numbers.set(p.id, { number: i + 1, text: p.text }));
+  }
+  return attempts
+    .filter((a) => numbers.has(a.problem))
+    .map((a) => ({ ...a, ...numbers.get(a.problem)! }))
+    .sort((a, b) => b.at - a.at);
+}
+
+export async function studentReportFor(
+  id: unknown,
+): Promise<LearnResult<{ student: Student; concepts: ConceptRef[]; report: StudentReport; records: RecordRow[] }>> {
   const student = (await readStudents()).find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
   const mates = await classmates(student.classId ?? "all");
@@ -487,5 +547,5 @@ export async function studentReportFor(id: unknown): Promise<LearnResult<{ stude
   const avg = classReport(byStudent).avg;
   const concepts = await conceptRefs();
   const mine = byStudent.find((b) => b.student === student.id)?.attempts ?? (await readAttempts(student.id));
-  return done({ student, concepts, report: studentReport(student.name, concepts, mine, avg) });
+  return done({ student, concepts, report: studentReport(student.name, concepts, mine, avg), records: await recordsOf(mine.slice(-500)) });
 }

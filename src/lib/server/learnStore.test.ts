@@ -180,3 +180,37 @@ test("채점: 같은 회차·같은 문제는 바꿔 쓰고, 비우면 지우고
     assert.equal((await readAttempts(kim.id)).length, 0);
   });
 });
+
+test("반 카드·학생 요약·채점 기록(문제 번호)", async () => {
+  const { saveMarks, classOverview, classReportFor, studentReportFor } = await import("./learnStore.ts");
+  await runWithTenant("aca-cards", async () => {
+    const unit = ok(await addUnit("1단원"));
+    const concept = ok(await addConcept(unit.id, "가")).concepts[0];
+    const p1 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "첫 문제", answer: "1" }, 1));
+    const p2 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "둘째 문제", answer: "2" }, 2));
+    const klass = ok(await addClass("A반"));
+    const [kim] = ok(await addStudents("김\n박", klass.id));
+    ok(await addStudents("반없음", null));
+    ok(await saveMarks("1회", [{ student: kim.id, problem: p1.id, correct: true }, { student: kim.id, problem: p2.id, correct: false }]));
+
+    const { classes } = await classOverview();
+    assert.deepEqual(
+      classes.map((c) => [c.id === klass.id ? "A" : c.id, c.students, c.graded]),
+      [
+        ["A", 2, 1],
+        ["none", 1, 0],
+      ],
+    );
+    assert.equal(classes[0].weakest?.concept, concept.id);
+    const detail = await classReportFor(klass.id);
+    assert.equal(detail.summaries[kim.id].lastSession, "1회");
+    const records = ok(await studentReportFor(kim.id)).records;
+    assert.deepEqual(
+      records.map((r) => [r.number, r.text, r.correct]).sort(),
+      [
+        [1, "첫 문제", true],
+        [2, "둘째 문제", false],
+      ],
+    );
+  });
+});

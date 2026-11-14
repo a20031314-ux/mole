@@ -5,14 +5,14 @@ import { learnApi, type ImportReport } from "@/lib/learn/client";
 import { importTemplate, type Level, type LearnOutline, type Problem, type ProblemInput } from "@/lib/learn/rules";
 import { Button, Chip, ErrorLine, Field, errorText, inputClass } from "../ui";
 import { Section, Tabs } from "./parts";
-import { Diagnosis, Grading } from "./LearnInsight";
+import { Classes } from "./LearnInsight";
 
 /**
- * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 진단(반 숙달도 → 학생 리포트), 채점(학생 × 문제 O/X),
- * 문제은행(단원·개념·문제), 붙여넣기·CSV 가져오기, 반·학생 명단과 입장 코드.
+ * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 반(반 카드 → 학생 프로필 → 학생 리포트·채점 기록, 반에서 채점하기),
+ * 문제은행(단원·개념·문제), 붙여넣기·CSV 가져오기, 명단(반 만들기·학생 추가·입장 코드).
  * 자동 출제·힌트 공개·학생 풀기 화면은 다음 단계(M3~M5)에서 같은 데이터를 쓴다.
  */
-type Sub = "bank" | "import" | "people" | "grade" | "diagnose";
+type Sub = "classes" | "bank" | "import" | "people";
 const LEVELS: { id: Level; label: string }[] = [
   { id: 1, label: "기본" },
   { id: 2, label: "중간" },
@@ -29,7 +29,7 @@ function lineError(code: string): string {
 }
 
 export function LearnAdmin() {
-  const [sub, setSub] = useState<Sub>("bank");
+  const [sub, setSub] = useState<Sub>("classes");
   const [outline, setOutline] = useState<LearnOutline | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -58,11 +58,10 @@ export function LearnAdmin() {
     <div className="space-y-4">
       <Tabs
         tabs={[
-          { id: "diagnose", label: "진단" },
-          { id: "grade", label: "채점" },
+          { id: "classes", label: "반" },
           { id: "bank", label: `문제은행 ${outline ? outline.problemCount : ""}`.trim() },
           { id: "import", label: "가져오기" },
-          { id: "people", label: `반·학생 ${outline ? outline.students.length : ""}`.trim() },
+          { id: "people", label: `명단 ${outline ? outline.students.length : ""}`.trim() },
         ]}
         value={sub}
         onChange={setSub}
@@ -72,10 +71,8 @@ export function LearnAdmin() {
         <p className="text-muted">…</p>
       ) : sub === "bank" ? (
         <Bank outline={outline} busy={busy} run={run} />
-      ) : sub === "diagnose" ? (
-        <Diagnosis outline={outline} />
-      ) : sub === "grade" ? (
-        <Grading outline={outline} busy={busy} run={run} />
+      ) : sub === "classes" ? (
+        <Classes outline={outline} busy={busy} run={run} />
       ) : sub === "import" ? (
         <Import busy={busy} run={run} />
       ) : (

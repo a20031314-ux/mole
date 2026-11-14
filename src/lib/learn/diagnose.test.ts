@@ -64,3 +64,13 @@ test("회차 이름: 비면 한국 날짜", () => {
   assert.equal(cleanSession("  11/15 단원평가 "), "11/15 단원평가");
   assert.equal(cleanSession("", Date.UTC(2026, 10, 14, 16, 0)), "11/15");
 });
+
+test("학생 요약: 평균·가장 낮은 개념·마지막 회차·변화", async () => {
+  const { summarize } = await import("./diagnose.ts");
+  assert.deepEqual(summarize([]), { avg: null, weakest: null, lastSession: null, delta: null, attempts: 0 });
+  const s = summarize([at("a", false, "1회", 1), at("b", true, "1회", 2), at("a", true, "2회", 3)]);
+  assert.equal(s.lastSession, "2회");
+  assert.equal(s.weakest?.concept, "a");
+  assert.equal(s.attempts, 3);
+  assert.ok((s.delta ?? 0) > 0);
+});

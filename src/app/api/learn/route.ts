@@ -8,6 +8,7 @@ import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import {
   addClass,
   addConcept,
+  classOverview,
   classReportFor,
   gradeSheet,
   saveMarks,
@@ -51,7 +52,9 @@ export const dynamic = "force-dynamic";
  *   grade.sheet { classId | "all" | "none", concept, session? }   → { session, students, problems, marks }   채점표(학생 × 문제, 그 회차에 넣은 칸)
  *   grade.save { session?, marks: [{ student, problem, correct: true|false|null, hint?, ms? }] } → { saved, session }   같은 회차·문제는 바꿔 씀
  *   report.student { id }                    → { student, concepts, report }   개념 × 회차 숙달도, 추이, 약점(반 평균), 문장
- *   report.class { classId | "all" | "none" } → { students, concepts, report }  학생 × 개념 숙달도, 개념별 반 평균
+ *   report.class { classId | "all" | "none" } → { students, concepts, report, summaries }  학생 × 개념 숙달도, 개념별 반 평균, 학생 카드 요약
+ *   classes                                  → { classes, concepts }   반 카드(학생 수·채점한 학생·반 평균·가장 낮은 개념), 반 없는 학생은 id "none"
+ *   (report.student는 채점 기록 records도 준다 — 문제 번호·본문, 새것부터)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -129,6 +132,8 @@ async function handlePOST(request: NextRequest) {
       return answer(request, await studentReportFor(body.id), (result) => result);
     case "report.class":
       return jsonWithCors(request, await classReportFor(body.classId));
+    case "classes":
+      return jsonWithCors(request, await classOverview());
     default:
       return bad(request, "UNKNOWN_ACTION");
   }
