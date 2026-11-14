@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * 테넌트(가게) — 한 서버·한 저장소 안에서 고객사마다 데이터를 나눈다.
  *
  * - 계정·로그인·본인인증·차단·이용 정지는 서비스 전체에 하나(키 그대로).
- * - 가게마다 따로인 것(TENANT_SCOPED: 데이팅·모임·1:1 메시지·단체방·신고)은 저장 키 앞에 `t:<가게>:`가 붙는다.
+ * - 가게마다 따로인 것(TENANT_SCOPED: 데이팅·모임·1:1 메시지·단체방·신고·동호회·학습)은 저장 키 앞에 `t:<가게>:`가 붙는다.
  * - 기본 가게(`main`)는 아무것도 붙이지 않는다 — 지금까지 쌓인 데이터를 옮기지 않고 그대로 쓴다.
  *
  * 요청마다 어느 가게인지는 라우트를 감싼 withTenant(server/tenantRoute.ts)가 정하고,
@@ -23,7 +23,7 @@ export function isTenantId(value: unknown): value is string {
 }
 
 /** 가게마다 나뉘는 저장 키의 이름공간(키의 첫 칸). 여기 없는 것은 서비스 전체에 하나. */
-const TENANT_SCOPED = new Set(["dating", "meet", "dm", "grp", "tban", "club"]);
+const TENANT_SCOPED = new Set(["dating", "meet", "dm", "grp", "tban", "club", "learn"]);
 /** 이름공간은 전체지만 이 키만 가게마다 — 신고함은 가게 관리자가 자기 가게 것만 본다. */
 const TENANT_SCOPED_KEYS = new Set(["social:v1:reports"]);
 

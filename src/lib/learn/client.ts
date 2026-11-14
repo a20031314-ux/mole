@@ -1,0 +1,28 @@
+import { postAction } from "@community/core/api.ts";
+import type { Problem, ProblemInput, LearnClass, LearnOutline, Student, Unit } from "./rules";
+
+/** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
+const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn", { action, ...body });
+
+export type ImportReport = { added: number; errors: { line: number; error: string }[]; newUnits: string[]; newConcepts: string[] };
+
+export const learnApi = {
+  outline: () => call<LearnOutline>("outline"),
+  addUnit: (name: string) => call<{ unit: Unit }>("unit.add", { name }),
+  renameUnit: (id: string, name: string) => call<{ unit: Unit }>("unit.rename", { id, name }),
+  moveUnit: (id: string, by: -1 | 1) => call<{ units: Unit[] }>("unit.move", { id, by }),
+  removeUnit: (id: string) => call<{ ok: true }>("unit.remove", { id }),
+  addConcept: (unit: string, name: string) => call<{ unit: Unit }>("concept.add", { unit, name }),
+  renameConcept: (id: string, name: string) => call<{ unit: Unit }>("concept.rename", { id, name }),
+  removeConcept: (id: string) => call<{ ok: true }>("concept.remove", { id }),
+  problems: (concept: string) => call<{ problems: Problem[] }>("problems", { concept }),
+  saveProblem: (problem: ProblemInput & { id?: string }) => call<{ problem: Problem }>("problem.save", { problem }),
+  removeProblem: (id: string) => call<{ ok: true }>("problem.remove", { id }),
+  importText: (text: string, dryRun: boolean) => call<ImportReport>("import", { text, dryRun }),
+  addClass: (name: string) => call<{ class: LearnClass }>("class.add", { name }),
+  removeClass: (id: string) => call<{ ok: true }>("class.remove", { id }),
+  addStudents: (text: string, classId: string | null) => call<{ students: Student[] }>("students.add", { text, classId }),
+  updateStudent: (id: string, patch: { name?: string; classId?: string | null }) => call<{ student: Student }>("student.update", { id, ...patch }),
+  resetCode: (id: string) => call<{ student: Student }>("student.code", { id }),
+  removeStudent: (id: string) => call<{ ok: true }>("student.remove", { id }),
+};
