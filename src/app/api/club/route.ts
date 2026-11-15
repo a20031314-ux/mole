@@ -5,6 +5,7 @@ import { findAccountId } from "@community/core/server/accountStore.ts";
 import { blockedEitherWay, readBlocked } from "@community/core/server/socialStore.ts";
 import { suspendedResponse } from "@community/core/server/suspension.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
+import { leaderIds } from "@community/core/server/staffStore.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
 import { countUsage } from "@community/core/server/usageStore.ts";
@@ -82,7 +83,8 @@ async function handlePOST(request: NextRequest) {
 
   const tenantId = currentTenant();
   const tenant = await readTenant(tenantId);
-  const owners = tenant?.owners ?? [];
+  // 운영진 = 관리자 + 매니저(공지·가입 승인·내보내기).
+  const owners = await leaderIds(tenant);
   const joinMode: ClubJoinMode = isJoinMode(tenant?.settings.club?.joinMode) ? (tenant!.settings.club!.joinMode as ClubJoinMode) : "approval";
   const role = await clubRole(me, owners);
   const isOwner = role === "owner";

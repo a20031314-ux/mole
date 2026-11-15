@@ -5,7 +5,9 @@ import { findAccountId, readAccounts } from "@community/core/server/accountStore
 import { payKeysFor } from "@community/core/server/memberPay.ts";
 import { currentTenant, DEFAULT_TENANT } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, listTenantMembers, readTenant } from "@community/core/server/tenantStore.ts";
+import { listTenantMembers, readTenant } from "@community/core/server/tenantStore.ts";
+import { readStaff, tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import { currentTenantConfig } from "@/lib/server/tenantConfig";
@@ -26,9 +28,9 @@ export const dynamic = "force-dynamic";
  *   confirm { id, paymentId? } → { invoice, issued }   서버가 포트원에서 확인(PAID·금액·KRW) → 결제됨·이용권 발급
  *   cancel { id }             → { invoice }        내가 직접 산 결제 전 청구 취소
  *
- * 가게 관리자
+ * 가게 관리자·매니저(src/lib/roles.ts "pay")
  *   list                      → { invoices(이름·미납 포함), totals }
- *   create { targets: [아이디·이메일·계정 id] | "all", title?, amount?, productId?, due?, note? } → { created, missing }   청구 + 알림. "all" = 이 가게 회원(관리자 빼고, 최대 500)
+ *   create { targets: [아이디·이메일·계정 id] | "all", title?, amount?, productId?, due?, note? } → { created, missing }   청구 + 알림. "all" = 이 가게 앱을 쓴 회원(관리자·직원 빼고, 최대 500)
  *   cancel.any { id } / refund { id, reason } / remind { id } / check { id }(포트원 다시 확인)
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -103,7 +105,7 @@ async function handlePOST(request: NextRequest) {
 
   // ── 가게 관리자 ──
   const tenant = await readTenant(tenantId);
-  if (!tenant || !isTenantOwner(tenant, me)) return bad(request, "NOT_OWNER", 403);
+  if (!tenant || !can(await tenantRole(tenant, me), "pay")) return bad(request, "NOT_OWNER", 403);
 
   if (action === "list") {
     const invoices = await withNames(await listAll(), today);
@@ -122,7 +124,8 @@ async function handlePOST(request: NextRequest) {
     let targets: string[] = [];
     const missing: string[] = [];
     if (body.targets === "all") {
-      targets = (await listTenantMembers(tenantId, 500)).map((m) => m.id).filter((who) => !tenant.owners.includes(who));
+      const staff = new Set((await readStaff()).map((row) => row.id));
+      targets = (await listTenantMembers(tenantId, 500)).map((m) => m.id).filter((who) => !tenant.owners.includes(who) && !staff.has(who));
     } else if (Array.isArray(body.targets)) {
       for (const raw of body.targets.slice(0, 200)) {
         const found = typeof raw === "string" ? await findAccountId(raw) : null;

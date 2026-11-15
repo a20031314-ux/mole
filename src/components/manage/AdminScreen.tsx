@@ -9,19 +9,23 @@ import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
-import { BillingSummary, BrandForm, InstallForm, MemberList, PushForm, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type PushPanel, type UsageMonth } from "./parts";
+import { BillingSummary, BrandForm, InstallForm, MemberList, PushForm, ReportList, Section, StaffForm, Tabs, UsageTable, type MemberRow, type PublicBilling, type PushPanel, type StaffView, type UsageMonth } from "./parts";
+import type { TenantRole } from "@community/core/server/staffStore.ts";
+import { can, ROLE_LABELS, type Area } from "@/lib/roles";
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
 import { RecordAdmin } from "./RecordAdmin";
 import { BookAdmin } from "./BookAdmin";
+import { PayAdmin } from "./PayAdmin";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
-type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[] };
+type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
+type Tab = "learn" | "record" | "book" | "pay" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
 
 const noSubscribe = () => () => {};
 
@@ -31,11 +35,12 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"learn" | "record" | "book" | "brand" | "people" | "push" | "reports" | "usage" | "billing">("brand");
+  const [tab, setTab] = useState<Tab>("brand");
   const [usage, setUsage] = useState<UsageMonth[] | null>(null);
   const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
   const [push, setPush] = useState<PushPanel | null>(null);
+  const [staff, setStaff] = useState<StaffView[] | null>(null);
   const [pushResult, setPushResult] = useState<{ accounts: number; sent: number } | null>(null);
   const [reports, setReports] = useState<ReportView[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -59,10 +64,8 @@ export function AdminScreen() {
         // 관리자 화면도 가게 색으로(brand.css 토큰).
         for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
         setMe((before) => {
-          // 처음 들어올 때만: 학습 모듈이 켜진 가게(학원)는 학습 탭부터, 기록 모듈(체대입시·스포츠)은 기록 탭부터.
-          if (!before && next.config.modules.learn) setTab("learn");
-          else if (!before && next.config.modules.record) setTab("record");
-          else if (!before && next.config.modules.book) setTab("book");
+          // 처음 들어올 때만: 이 역할이 볼 수 있는 첫 탭(학습 → 기록 → 가게 꾸미기 → 회원 …).
+          if (!before) setTab(tabsFor(next)[0]?.id ?? "people");
           return next;
         });
         setError(null);
@@ -77,6 +80,7 @@ export function AdminScreen() {
   useEffect(() => {
     if (!me) return;
     if (tab === "people") void admin<{ members: MemberRow[] }>({ action: "members" }).then((r) => setMembers(r.members), setError);
+    if (tab === "staff") void admin<{ staff: StaffView[] }>({ action: "staff" }).then((r) => setStaff(r.staff), setError);
     if (tab === "push") void admin<PushPanel>({ action: "push" }).then(setPush, setError);
     if (tab === "reports") void admin<{ reports: ReportView[] }>({ action: "reports" }).then((r) => setReports(r.reports), setError);
     if (tab === "usage") void admin<{ usage: UsageMonth[] }>({ action: "usage" }).then((r) => setUsage(r.usage), setError);
@@ -140,28 +144,15 @@ export function AdminScreen() {
     <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
-        <p className="text-[13px] text-muted">{me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
+        <p className="text-[13px] text-muted">{ROLE_LABELS[me.role]} · {me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
       </header>
-      <Tabs
-        tabs={[
-          ...(me.config.modules.learn ? [{ id: "learn" as const, label: "학습" }] : []),
-          ...(me.config.modules.record ? [{ id: "record" as const, label: "기록" }] : []),
-          ...(me.config.modules.book ? [{ id: "book" as const, label: "예약" }] : []),
-          { id: "brand", label: "가게 꾸미기" },
-          { id: "people", label: "회원" },
-          { id: "push", label: "알림" },
-          { id: "reports", label: "신고" },
-          { id: "usage", label: "사용량" },
-          { id: "billing", label: "결제" },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      <Tabs tabs={tabsFor(me)} value={tab} onChange={setTab} />
       <ErrorLine error={error} />
 
       {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "record" && me.config.modules.record && <RecordAdmin />}
-      {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} />}
+      {tab === "pay" && me.config.modules.pay && <PayAdmin tenant={tenant} book={Boolean(me.config.modules.book && can(me.role, "book.manage"))} />}
+      {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} manage={can(me.role, "book.manage")} />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">
           <BrandForm
@@ -191,10 +182,32 @@ export function AdminScreen() {
             <MemberList
               members={members}
               scope="tenant"
+              readOnly={!can(me.role, "suspend")}
               owners={me.tenant.owners}
               busy={busy}
               onSuspend={(id, days) => run(() => admin({ action: "suspend", target: id, days }), reloadMembers)}
               onLift={(id) => run(() => admin({ action: "unsuspend", target: id }), reloadMembers)}
+            />
+          )}
+        </Section>
+      )}
+      {tab === "staff" && (
+        <Section title="직원">
+          {staff === null ? (
+            <p className="text-muted">…</p>
+          ) : (
+            <StaffForm
+              staff={staff}
+              busy={busy}
+              onSet={async (target, role) => {
+                let ok = false;
+                await run(async () => {
+                  setStaff((await admin<{ staff: StaffView[] }>({ action: "staff.set", target, role })).staff);
+                  ok = true;
+                });
+                return ok;
+              }}
+              onRemove={(target) => void run(async () => setStaff((await admin<{ staff: StaffView[] }>({ action: "staff.remove", target })).staff))}
             />
           )}
         </Section>
@@ -280,4 +293,23 @@ function Center({ text, children }: { text: string; children?: React.ReactNode }
       {children}
     </div>
   );
+}
+
+const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
+  { id: "learn", label: "학습", area: "learn", module: "learn" },
+  { id: "record", label: "기록", area: "record", module: "record" },
+  { id: "book", label: "예약", area: "book.desk", module: "book" },
+  { id: "pay", label: "청구", area: "pay", module: "pay" },
+  { id: "brand", label: "가게 꾸미기", area: "brand" },
+  { id: "people", label: "회원", area: "members" },
+  { id: "staff", label: "직원", area: "staff" },
+  { id: "push", label: "알림", area: "push" },
+  { id: "reports", label: "신고", area: "reports" },
+  { id: "usage", label: "사용량", area: "usage" },
+  { id: "billing", label: "결제", area: "billing" },
+];
+
+/** 켠 모듈 + 내 역할로 볼 수 있는 탭(src/lib/roles.ts). */
+function tabsFor(me: Me): { id: Tab; label: string }[] {
+  return TAB_DEFS.filter((t) => (!t.module || me.config.modules[t.module]) && can(me.role, t.area)).map(({ id, label }) => ({ id, label }));
 }

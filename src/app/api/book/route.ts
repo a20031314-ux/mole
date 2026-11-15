@@ -5,7 +5,9 @@ import { findAccountId, readAccounts } from "@community/core/server/accountStore
 import { suspendedResponse } from "@community/core/server/suspension.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, listTenantMembers, readTenant } from "@community/core/server/tenantStore.ts";
+import { listTenantMembers, readTenant } from "@community/core/server/tenantStore.ts";
+import { tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import {
@@ -47,7 +49,8 @@ export const dynamic = "force-dynamic";
  *   checkin { key }              → { already, session, pass }       매장 QR(/checkin?t=&k=). 하루 한 번
  *   visits                       → { visits }                        내 이번 달·지난 달 출석
  *
- * 가게 관리자(owners)
+ * 가게 관리자·직원(src/lib/roles.ts) — 강사·코치(book.desk)는 board·people·passes·attend·desk·visits.all만,
+ * 나머지(이용권 발급·고치기, 시간표·이용권 종류·설정, 관리자 취소, QR 바꾸기)는 관리자·매니저(book.manage).
  *   board { ymd }                → { sessions: [{ session, booked:[사람], waiting:[사람] }] }
  *   slots / slot.save { slot } / slot.remove { id }       시간표(예약 있는 시간표는 못 지움 → 끄기)
  *   products / product.save { product } / product.remove { id }
@@ -65,6 +68,8 @@ async function handleOPTIONS(request: NextRequest) {
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const WRITES = ["book", "checkin"];
+/** 강사·코치도 하는 동작(명단·출석). 나머지 관리 동작은 관리자·매니저. */
+const DESK_ACTIONS = new Set(["board", "people", "passes", "attend", "desk", "visits.all"]);
 
 async function names(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -129,7 +134,9 @@ async function handlePOST(request: NextRequest) {
   // ── 가게 관리자 ──
   const tenantId = currentTenant();
   const tenant = await readTenant(tenantId);
-  if (!tenant || !isTenantOwner(tenant, me)) return bad(request, "NOT_OWNER", 403);
+  const role = await tenantRole(tenant, me);
+  if (!tenant || !role) return bad(request, "NOT_OWNER", 403);
+  if (!can(role, DESK_ACTIONS.has(action) ? "book.desk" : "book.manage")) return bad(request, "NOT_ALLOWED", 403);
 
   if (action === "board") {
     const ymd = isYmd(body.ymd) ? body.ymd : ymdOf(Date.now());

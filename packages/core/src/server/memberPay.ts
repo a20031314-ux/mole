@@ -18,7 +18,8 @@ import { DEFAULT_TENANT } from "./tenant.ts";
 export type PayKeys = { storeId: string; channelKey: string; secret: string; source: "tenant" | "env" };
 export type PublicPayKeys = { storeId: string; channelKey: string };
 
-const PORTONE = "https://api.portone.io";
+/** 포트원 API 주소 — 로컬 확인용 가짜 서버를 쓸 때만 `PAY_PORTONE_API_BASE`로 바꾼다(운영에서는 비움). */
+const portone = () => process.env.PAY_PORTONE_API_BASE?.trim() || "https://api.portone.io";
 const keysKey = (tenant: string) => `paykeys:v1:${tenant}`;
 type Stored = { storeId: string; channelKey: string; secret: string; at: number };
 
@@ -103,7 +104,7 @@ export type PortonePayment = { status: string; amount: number; currency: string;
 /** 포트원에서 결제 한 건 읽기(서버가 직접 확인 — 화면이 보낸 금액·상태는 믿지 않는다). */
 export async function fetchPayment(keys: PayKeys, paymentId: string, fetcher: Fetcher = fetch): Promise<PortonePayment | null> {
   try {
-    const response = await fetcher(`${PORTONE}/payments/${encodeURIComponent(paymentId)}`, {
+    const response = await fetcher(`${portone()}/payments/${encodeURIComponent(paymentId)}`, {
       headers: { Authorization: `PortOne ${keys.secret}` },
       signal: AbortSignal.timeout(10_000),
     });
@@ -130,7 +131,7 @@ export async function fetchPayment(keys: PayKeys, paymentId: string, fetcher: Fe
 /** 전액 취소(환불). */
 export async function cancelPayment(keys: PayKeys, paymentId: string, reason: string, fetcher: Fetcher = fetch): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    const response = await fetcher(`${PORTONE}/payments/${encodeURIComponent(paymentId)}/cancel`, {
+    const response = await fetcher(`${portone()}/payments/${encodeURIComponent(paymentId)}/cancel`, {
       method: "POST",
       headers: { Authorization: `PortOne ${keys.secret}`, "Content-Type": "application/json" },
       body: JSON.stringify({ reason: reason.slice(0, 200) || "관리자 환불" }),
