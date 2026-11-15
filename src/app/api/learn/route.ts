@@ -38,7 +38,7 @@ import {
   setSheetHints,
   type LearnResult,
 } from "@/lib/server/learnStore";
-import { makeShare, readReveal, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
+import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +72,8 @@ export const dynamic = "force-dynamic";
  *   sheet.hints { id, open }                 → { sheet }    공개 설정이 "강사 허용"일 때 이 시험지 힌트 열기/닫기
  *
  *   reveal / reveal.save { settings }        → { settings } 힌트·해설 공개 설정(solve.ts RevealSettings)
+ *   asks { classId | "all" | "none" }        → AskBoard     학생 질문을 문제별로(문제 번호·본문·해설·학생 이름, 처리 안 한 수)
+ *   asks.settle { ids, status: "class"|"answered"|"open", reply? } → { changed }   수업에서 다룸 / 답장(글 필수) / 되돌림
  *   share.get { student } / share.make { student } / share.remove { student }   → { share: { key, at } | null }   학부모 링크(다시 만들면 옛 링크는 끊김)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
@@ -166,6 +168,10 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, { settings: await readReveal() });
     case "reveal.save":
       return jsonWithCors(request, { settings: await saveReveal(body.settings) });
+    case "asks":
+      return jsonWithCors(request, await askBoard(body.classId));
+    case "asks.settle":
+      return answer(request, await settleAsks(body.ids, body.status, body.reply), (result) => result);
     case "share.get":
       return jsonWithCors(request, { share: await shareFor(body.student) });
     case "share.make":

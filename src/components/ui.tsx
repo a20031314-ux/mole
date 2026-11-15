@@ -148,6 +148,8 @@ const MESSAGES: Record<string, string> = {
   HINT_LOCKED: "아직 힌트를 열 수 없어요.",
   ALREADY_DONE: "이미 푼 문제예요.",
   PRACTICE_LIMIT: "오늘 연습은 다 만들었어요.",
+  ASK_LIMIT: "오늘 질문은 다 남겼어요.",
+  BAD_STATUS: "처리 방법을 다시 골라 주세요.",
 };
 
 export function errorText(error: unknown): string {

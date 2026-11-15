@@ -9,6 +9,7 @@ import { Section } from "./parts";
 import { BatchView, SheetList, SheetMaker, SheetView } from "./LearnSheets";
 import { Trend } from "../learn/Trend";
 import { ParentLink } from "./LearnPlaySettings";
+import { AskPanel } from "./LearnAsks";
 import type { Sheet } from "@/lib/learn/client";
 
 /**
@@ -122,7 +123,9 @@ function ClassList({ outline, onOpen }: { outline: LearnOutline; onOpen: (id: st
           </div>
           <div className="flex items-end justify-between">
             <span className="text-[32px] font-semibold leading-none">{c.avg ?? "-"}</span>
-            <span className="text-[12px] text-muted">채점 {c.graded}명</span>
+            <span className="text-[12px] text-muted">
+              채점 {c.graded}명{c.asks > 0 && <b className="ml-2 text-marigold">질문 {c.asks}</b>}
+            </span>
           </div>
           <p className="truncate text-[13px] text-muted">{c.weakest ? `${conceptName(data.concepts, c.weakest.concept)} ${c.weakest.mastery}` : "채점 기록 없음"}</p>
         </button>
@@ -263,9 +266,14 @@ function ClassView({
           })}
         </div>
       )}
-      <Section title="시험지">
-        <SheetList filter={{ classId: id }} busy={busy} run={run} onOpen={onSheet} />
-      </Section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="질문">
+          <AskPanel classId={id} concepts={data?.concepts ?? []} busy={busy} run={run} />
+        </Section>
+        <Section title="시험지">
+          <SheetList filter={{ classId: id }} busy={busy} run={run} onOpen={onSheet} />
+        </Section>
+      </div>
     </div>
   );
 }

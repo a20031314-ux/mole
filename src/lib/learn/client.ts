@@ -3,6 +3,7 @@ import type { Problem, ProblemInput, LearnClass, LearnOutline, Student, Unit } f
 import type { Attempt, ClassReport, ConceptRef, StudentReport, StudentSummary } from "./diagnose";
 import type { Ratio, SheetItem } from "./compose";
 import type { RevealSettings } from "./solve";
+import type { AskGroup, AskStatus } from "./ask";
 import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
@@ -45,9 +46,13 @@ export const learnApi = {
   share: (student: string) => call<{ share: Share | null }>("share.get", { student }),
   makeShare: (student: string) => call<{ share: Share }>("share.make", { student }),
   removeShare: (student: string) => call<{ share: null }>("share.remove", { student }),
+  asks: (classId: string) => call<AskBoard>("asks", { classId }),
+  settleAsks: (ids: string[], status: AskStatus, reply: string) => call<{ changed: number }>("asks.settle", { ids, status, reply }),
 };
 
 export type Share = { key: string; at: number };
+export type AskBoard = { groups: (AskGroup & { number: number; text: string; steps: string[]; names: Record<string, string> })[]; open: number };
+export type MyAsk = { id: string; step: number | null; text: string; status: AskStatus; reply: string; at: number };
 
 /** 학생 화면 주소(가게 붙여서) — 관리자가 학생에게 나눠 준다. */
 export const studentPageUrl = () => `${window.location.origin}${withTenantQuery("/learn")}`;
@@ -96,6 +101,7 @@ export type ItemView = {
   correct: boolean;
   answer?: string;
   steps?: string[];
+  asks: MyAsk[];
 };
 export type PlaySheet = { id: string; title: string; mask: boolean; items: ItemView[] };
 
@@ -108,6 +114,7 @@ export const studentApi = {
   hint: (key: string, sheet: string, problem: string) => play<{ item: ItemView }>("hint", { key, sheet, problem }),
   answer: (key: string, sheet: string, problem: string, given: string, ms: number) => play<{ item: ItemView }>("answer", { key, sheet, problem, given, ms }),
   practice: (key: string) => play<{ id: string }>("practice", { key }),
+  ask: (key: string, sheet: string, problem: string, step: number | null, text: string) => play<{ ask: MyAsk }>("ask", { key, sheet, problem, step, text }),
 };
 
 export type ParentView = {
@@ -123,7 +130,7 @@ export const shareApi = { report: (key: string) => postAction<ParentView>("/api/
 export type Mark = { student: string; problem: string; correct: boolean | null };
 export type GradeSheet = { session: string; students: Student[]; problems: Problem[]; marks: Record<string, Record<string, boolean>> };
 
-export type ClassCard = { id: string; name: string; students: number; graded: number; avg: number | null; weakest: { concept: string; mastery: number } | null };
+export type ClassCard = { id: string; name: string; students: number; graded: number; avg: number | null; weakest: { concept: string; mastery: number } | null; asks: number };
 export type ClassDetail = { students: Student[]; concepts: ConceptRef[]; report: ClassReport; summaries: Record<string, StudentSummary> };
 export type RecordRow = Attempt & { number: number; text: string };
 export type StudentDetail = { student: Student; concepts: ConceptRef[]; report: StudentReport; records: RecordRow[] };

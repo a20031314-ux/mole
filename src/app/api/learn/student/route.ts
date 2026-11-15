@@ -4,7 +4,7 @@ import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant } from "@community/core/server/tenantStore.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
-import { makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
+import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
 import { brand } from "../../../../../brand.config";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
  *   hint { key, sheet, problem }                → { item }   다음 힌트(공개 설정에 막히면 HINT_LOCKED)
  *   answer { key, sheet, problem, given, ms? }  → { item }   다 풀면 채점 기록(회차 = 시험지 이름)
  *   practice { key }                            → { id }     보충형 10문제 연습(하루 3장, PRACTICE_LIMIT)
+ *   ask { key, sheet, problem, step?, text }    → { ask }    문제(또는 해설 step번째 단계)에 질문 달기(하루 20개, ASK_LIMIT)
  *   logout { key }
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -27,7 +28,7 @@ async function handleOPTIONS(request: NextRequest) {
 }
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
-const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_TRIES" || error === "PRACTICE_LIMIT" ? 429 : 400);
+const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_TRIES" || error === "PRACTICE_LIMIT" || error === "ASK_LIMIT" ? 429 : 400);
 
 async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
@@ -65,6 +66,10 @@ async function handlePOST(request: NextRequest) {
     case "answer": {
       const result = await playStep(student, { sheet: body.sheet, problem: body.problem, given: body.given, ms: body.ms, hint: action === "hint" });
       return result.ok ? jsonWithCors(request, { item: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
+    case "ask": {
+      const result = await addAsk(student, { sheet: body.sheet, problem: body.problem, step: body.step, text: body.text });
+      return result.ok ? jsonWithCors(request, { ask: result.value }) : bad(request, result.error, statusOf(result.error));
     }
     case "practice": {
       const result = await makePractice(student);

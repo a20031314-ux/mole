@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { studentApi, studentKey, type ItemView, type PlaySheet, type StudentHome } from "@/lib/learn/client";
+import { studentApi, studentKey, type ItemView, type MyAsk, type PlaySheet, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
 import { loadTenantConfig } from "@/lib/tenant/client";
@@ -240,6 +240,17 @@ function Solve({ studentKey: key, sheet, error, onError, onBack }: { studentKey:
           busy={busy}
           onHint={() => step(() => studentApi.hint(key, sheet.id, item.problem))}
           onAnswer={(given) => step(() => studentApi.answer(key, sheet.id, item.problem, given, Date.now() - shownAt.current))}
+          onAsk={async (at, text) => {
+            onError(null);
+            try {
+              const { ask } = await studentApi.ask(key, sheet.id, item.problem, at, text);
+              setItems((list) => list.map((i) => (i.problem === item.problem ? { ...i, asks: [...i.asks, ask] } : i)));
+              return true;
+            } catch (caught) {
+              onError(caught);
+              return false;
+            }
+          }}
           onNext={finished ? undefined : nextOpen}
         />
       )}
@@ -252,7 +263,23 @@ function Solve({ studentKey: key, sheet, error, onError, onBack }: { studentKey:
   );
 }
 
-function Problem({ item, mask, busy, onHint, onAnswer, onNext }: { item: ItemView; mask: boolean; busy: boolean; onHint: () => void; onAnswer: (given: string) => void; onNext?: () => void }) {
+function Problem({
+  item,
+  mask,
+  busy,
+  onHint,
+  onAnswer,
+  onAsk,
+  onNext,
+}: {
+  item: ItemView;
+  mask: boolean;
+  busy: boolean;
+  onHint: () => void;
+  onAnswer: (given: string) => void;
+  onAsk: (step: number | null, text: string) => Promise<boolean>;
+  onNext?: () => void;
+}) {
   const [given, setGiven] = useState("");
   const [shownSteps, setShownSteps] = useState(1);
   const last = item.given[item.given.length - 1];
@@ -351,12 +378,15 @@ function Problem({ item, mask, busy, onHint, onAnswer, onNext }: { item: ItemVie
               )}
             </div>
           )}
-          {onNext && (
-            <Button className="w-full" onClick={onNext}>
-              다음
-            </Button>
-          )}
         </div>
+      )}
+
+      <Questions asks={item.asks} steps={item.done ? (item.steps?.slice(0, shownSteps) ?? []) : []} onAsk={onAsk} />
+
+      {item.done && onNext && (
+        <Button className="w-full" onClick={onNext}>
+          다음
+        </Button>
       )}
     </article>
   );
@@ -377,5 +407,82 @@ function Masked({ text }: { text: string }) {
         ),
       )}
     </>
+  );
+}
+
+const STATUS: Record<MyAsk["status"], string> = { open: "질문함", class: "수업에서 다룸", answered: "답장" };
+
+/** 내 질문: 이 문제(또는 연 해설 단계)에 질문 달기, 강사 답 보기. */
+function Questions({ asks, steps, onAsk }: { asks: MyAsk[]; steps: string[]; onAsk: (step: number | null, text: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<number | null>(null);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+
+  return (
+    <section className="space-y-2">
+      {asks.map((a) => (
+        <div key={a.id} className="space-y-1 rounded-xl border border-line p-3 text-[15px]">
+          <div className="flex items-center justify-between gap-2 text-[13px]">
+            <span className="text-muted">{a.step === null ? "문제" : `해설 ${a.step + 1}단계`}</span>
+            <span className={a.status === "open" ? "text-muted" : "text-marigold"}>{STATUS[a.status]}</span>
+          </div>
+          <p className="whitespace-pre-wrap">{a.text}</p>
+          {a.reply && <p className="whitespace-pre-wrap rounded-lg bg-surface px-3 py-2 text-[14px]">{a.reply}</p>}
+        </div>
+      ))}
+      {open ? (
+        <form
+          className="space-y-2 rounded-xl border border-line p-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!text.trim() || sending) return;
+            setSending(true);
+            const sent = await onAsk(at, text.trim());
+            setSending(false);
+            if (sent) {
+              setText("");
+              setOpen(false);
+              setAt(null);
+            }
+          }}
+        >
+          {steps.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {[null, ...steps.map((_, i) => i)].map((i) => (
+                <button
+                  type="button"
+                  key={String(i)}
+                  aria-pressed={at === i}
+                  onClick={() => setAt(i)}
+                  className={`rounded-full border px-3 py-1 text-[13px] ${at === i ? "border-marigold text-marigold" : "border-line text-muted"}`}
+                >
+                  {i === null ? "문제" : `해설 ${i + 1}`}
+                </button>
+              ))}
+            </div>
+          )}
+          <textarea
+            className={`${inputClass} min-h-20 py-2 text-[15px]`}
+            value={text}
+            onChange={(e) => setText(e.target.value.slice(0, 300))}
+            placeholder="궁금한 점"
+            aria-label="질문"
+          />
+          <div className="flex gap-2">
+            <Button type="button" tone="quiet" className="h-10" onClick={() => setOpen(false)}>
+              닫기
+            </Button>
+            <Button className="h-10 flex-1" disabled={sending || !text.trim()}>
+              보내기
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <button className="text-[14px] text-marigold" onClick={() => setOpen(true)}>
+          질문 남기기
+        </button>
+      )}
+    </section>
   );
 }

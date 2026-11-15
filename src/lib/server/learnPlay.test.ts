@@ -133,3 +133,25 @@ test("학부모 링크: 리포트만, 새로 만들거나 끊으면 옛 링크�
     assert.equal(await parentReport(second.key), null);
   });
 });
+
+test("질문: 학생이 문제·해설 단계에 달고, 강사가 묶음째 수업에서 다룸·답장", async () => {
+  const { student, sheet } = await setup("play-ask");
+  await runWithTenant("play-ask", async () => {
+    const { addAsk, askBoard, settleAsks } = await import("./learnPlay.ts");
+    const opened = ok(await openSheet(student, sheet.id));
+    const problem = opened.items[0].problem;
+    assert.deepEqual(await addAsk(student, { sheet: sheet.id, problem, text: "  " }), { ok: false, error: "NO_TEXT" });
+    const first = ok(await addAsk(student, { sheet: sheet.id, problem, step: 0, text: "왜 부호가 바뀌어요?" }));
+    assert.equal(first.step, 0);
+    assert.equal(ok(await addAsk(student, { sheet: sheet.id, problem, step: 9, text: "다시" })).step, null);
+    const board = await askBoard("all");
+    assert.equal(board.open, 2);
+    assert.equal(board.groups[0].asks.length, 2);
+    assert.equal(board.groups[0].names[student.id], "민지");
+    assert.deepEqual(await settleAsks([first.id], "answered", ""), { ok: false, error: "NO_TEXT" });
+    ok(await settleAsks(board.groups[0].asks.map((a) => a.id), "class", "11/18 수업에서 설명"));
+    const item = ok(await openSheet(student, sheet.id)).items[0];
+    assert.deepEqual(item.asks.map((a) => [a.status, a.reply]), [["class", "11/18 수업에서 설명"], ["class", "11/18 수업에서 설명"]]);
+    assert.equal((await askBoard("all")).open, 0);
+  });
+});
