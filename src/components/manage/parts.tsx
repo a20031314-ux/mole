@@ -202,9 +202,12 @@ export function MemberList({
   onSuspend,
   onLift,
   owners = [],
+  readOnly = false,
 }: {
   /** 정지 버튼을 보이지 않을 계정(가게 관리자). */
   owners?: string[];
+  /** 정지 권한이 없는 역할(강사·코치) — 목록만. */
+  readOnly?: boolean;
   members: MemberRow[];
   scope: "service" | "tenant";
   busy: boolean;
@@ -230,7 +233,7 @@ export function MemberList({
             </div>
             {owners.includes(member.id) ? (
               <span className="text-[13px] text-muted">관리자</span>
-            ) : ban ? (
+            ) : readOnly ? null : ban ? (
               <Button tone="quiet" className="h-9 text-[13px]" disabled={busy} onClick={() => onLift(member.id)}>
                 풀기
               </Button>
@@ -441,6 +444,85 @@ export function PushForm({
                 <span className="shrink-0 text-muted">{when(row.at)} · {row.accounts}명</span>
               </div>
               <p className="text-muted">{row.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export type StaffView = { id: string; role: "manager" | "staff"; at: number; nickname: string; username: string | null };
+
+const STAFF_ROLES: { id: StaffView["role"]; label: string }[] = [
+  { id: "manager", label: "매니저" },
+  { id: "staff", label: "강사·코치" },
+];
+
+/** 직원 정하기(관리자만): 아이디·이메일 → 매니저 / 강사·코치. 목록에서 역할 바꾸기·빼기. */
+export function StaffForm({
+  staff,
+  busy,
+  onSet,
+  onRemove,
+}: {
+  staff: StaffView[];
+  busy: boolean;
+  onSet: (target: string, role: StaffView["role"]) => Promise<boolean>;
+  onRemove: (target: string) => void;
+}) {
+  const [target, setTarget] = useState("");
+  const [role, setRole] = useState<StaffView["role"]>("staff");
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="아이디 또는 이메일">
+          <input className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)} />
+        </Field>
+        <select aria-label="역할" className={`${inputClass} w-auto`} value={role} onChange={(e) => setRole(e.target.value as StaffView["role"])}>
+          {STAFF_ROLES.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+        <Button
+          disabled={busy || !target.trim()}
+          onClick={async () => {
+            if (await onSet(target.trim(), role)) setTarget("");
+          }}
+        >
+          더하기
+        </Button>
+      </div>
+      {staff.length === 0 ? (
+        <p className="text-[14px] text-muted">직원 없음</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {staff.map((row) => (
+            <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-[15px]">{row.nickname || row.username || row.id}</p>
+                {row.username && <p className="truncate text-[12px] text-muted">@{row.username}</p>}
+              </div>
+              <span className="flex items-center gap-2">
+                <select
+                  aria-label="역할"
+                  className="h-9 rounded-full border border-line bg-surface px-3 text-[13px]"
+                  value={row.role}
+                  disabled={busy}
+                  onChange={(e) => void onSet(row.id, e.target.value as StaffView["role"])}
+                >
+                  {STAFF_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                <button className="text-[13px] text-muted hover:text-rose" disabled={busy} onClick={() => onRemove(row.id)}>
+                  빼기
+                </button>
+              </span>
             </li>
           ))}
         </ul>
