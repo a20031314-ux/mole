@@ -42,6 +42,7 @@ import { classReport, cleanSession, masteryByConcept, studentReport, summarize, 
  *   learn:v1:a:<학생>       Attempt[] 풀이 기록(시각 순, 최근 3,000개)
  *   learn:v1:sheets         시험지 목록(점수 = 만든 시각, 최근 2,000개)
  *   learn:v1:sheet:<시험지> Sheet(학생별 또는 반 공통, 문항 = 문제 + 몫 + 고른 이유)
+ *   (학생 풀기·학부모 링크 키는 learnPlay.ts)
  *
  * 명단·단원은 한 덩어리 JSON(작고, 관리자만 고친다). 문제는 한 줄씩.
  */
@@ -372,7 +373,8 @@ export async function removeStudent(id: unknown): Promise<LearnResult<true>> {
   const students = await readStudents();
   const student = students.find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
-  await kvDelete([codeKey(student.code), attemptsKey(student.id)]);
+  const share = await kvGetJson<{ key: string }>(`learn:v1:shareOf:${student.id}`);
+  await kvDelete([codeKey(student.code), attemptsKey(student.id), `learn:v1:shareOf:${student.id}`, ...(share ? [`learn:v1:share:${share.key}`] : [])]);
   await kvSetJson(
     STUDENTS,
     students.filter((s) => s.id !== student.id),
@@ -574,6 +576,8 @@ export type Sheet = {
   items: SheetItem[];
   short: number;
   at: number;
+  /** 공개 설정이 "강사 허용"일 때 이 시험지에서 힌트를 열 수 있나. */
+  hintsOpen?: boolean;
 };
 
 /** 시험지 + 문제 내용(인쇄·풀기·채점 화면용). */
@@ -700,6 +704,19 @@ export async function readSheets(ids: unknown): Promise<SheetDetail[]> {
 export async function batchIds(batch: unknown): Promise<string[]> {
   if (!isId(batch)) return [];
   return (await listSheets({}, 400)).filter((s) => s.batch === batch).map((s) => s.id).reverse();
+}
+
+export async function readSheet(id: unknown): Promise<Sheet | null> {
+  return isId(id) ? kvGetJson<Sheet>(sheetKey(id)) : null;
+}
+
+/** 강사 허용: 이 시험지에서 학생이 힌트를 열 수 있게(또는 닫게). */
+export async function setSheetHints(id: unknown, open: unknown): Promise<LearnResult<Sheet>> {
+  const sheet = await readSheet(id);
+  if (!sheet) return fail("NOT_FOUND");
+  sheet.hintsOpen = open === true;
+  await kvSetJson(sheetKey(sheet.id), sheet);
+  return done(sheet);
 }
 
 export async function removeSheet(id: unknown): Promise<LearnResult<true>> {

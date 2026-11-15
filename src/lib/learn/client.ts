@@ -2,6 +2,8 @@ import { postAction } from "@community/core/api.ts";
 import type { Problem, ProblemInput, LearnClass, LearnOutline, Student, Unit } from "./rules";
 import type { Attempt, ClassReport, ConceptRef, StudentReport, StudentSummary } from "./diagnose";
 import type { Ratio, SheetItem } from "./compose";
+import type { RevealSettings } from "./solve";
+import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn", { action, ...body });
@@ -37,7 +39,86 @@ export const learnApi = {
   sheets: (filter: { student?: string; classId?: string }) => call<{ sheets: Sheet[] }>("sheets", filter),
   getSheets: (by: { ids?: string[]; batch?: string }) => call<{ academy: string; sheets: SheetDetail[] }>("sheet.get", by),
   removeSheet: (id: string) => call<{ ok: true }>("sheet.remove", { id }),
+  sheetHints: (id: string, open: boolean) => call<{ sheet: Sheet }>("sheet.hints", { id, open }),
+  reveal: () => call<{ settings: RevealSettings }>("reveal"),
+  saveReveal: (settings: RevealSettings) => call<{ settings: RevealSettings }>("reveal.save", { settings }),
+  share: (student: string) => call<{ share: Share | null }>("share.get", { student }),
+  makeShare: (student: string) => call<{ share: Share }>("share.make", { student }),
+  removeShare: (student: string) => call<{ share: null }>("share.remove", { student }),
 };
+
+export type Share = { key: string; at: number };
+
+/** 학생 화면 주소(가게 붙여서) — 관리자가 학생에게 나눠 준다. */
+export const studentPageUrl = () => `${window.location.origin}${withTenantQuery("/learn")}`;
+/** 학부모 리포트 주소. */
+export const parentPageUrl = (key: string) => `${window.location.origin}${withTenantQuery(`/learn/report?k=${encodeURIComponent(key)}`)}`;
+
+// ── 학생(입장 코드) ─────────────────────────
+
+const STORE = () => `learn-key:${clientTenant() ?? "main"}`;
+/** 학생 열쇠: 이 기기 브라우저에만(막힌 환경이면 그 화면 동안만). */
+export const studentKey = {
+  read(): string | null {
+    try {
+      return window.localStorage.getItem(STORE());
+    } catch {
+      return null;
+    }
+  },
+  write(key: string | null) {
+    try {
+      if (key) window.localStorage.setItem(STORE(), key);
+      else window.localStorage.removeItem(STORE());
+    } catch {
+      /* 저장 못 하는 브라우저: 새로 열면 코드를 다시 넣는다 */
+    }
+  },
+};
+
+const play = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn/student", { action, ...body });
+
+export type HomeSheet = { id: string; title: string; at: number; total: number; done: number; correct: number; mine: boolean };
+export type StudentHome = { academy: string; name: string; className: string; sheets: HomeSheet[]; practiceLeft: number };
+export type ItemView = {
+  problem: string;
+  number: number;
+  level: number;
+  text: string;
+  choices: string[];
+  hintsTotal: number;
+  hints: string[];
+  canHint: boolean;
+  tries: number;
+  triesLeft: number;
+  given: string[];
+  done: boolean;
+  correct: boolean;
+  answer?: string;
+  steps?: string[];
+};
+export type PlaySheet = { id: string; title: string; mask: boolean; items: ItemView[] };
+
+export const studentApi = {
+  academy: () => play<{ academy: string }>("academy"),
+  login: (code: string) => play<{ key: string; name: string }>("login", { code }),
+  logout: (key: string) => play<{ ok: true }>("logout", { key }),
+  home: (key: string) => play<StudentHome>("home", { key }),
+  sheet: (key: string, id: string) => play<PlaySheet>("sheet", { key, id }),
+  hint: (key: string, sheet: string, problem: string) => play<{ item: ItemView }>("hint", { key, sheet, problem }),
+  answer: (key: string, sheet: string, problem: string, given: string, ms: number) => play<{ item: ItemView }>("answer", { key, sheet, problem, given, ms }),
+  practice: (key: string) => play<{ id: string }>("practice", { key }),
+};
+
+export type ParentView = {
+  academy: string;
+  name: string;
+  className: string;
+  concepts: ConceptRef[];
+  report: StudentReport;
+  scores: { session: string; right: number; total: number }[];
+};
+export const shareApi = { report: (key: string) => postAction<ParentView>("/api/learn/share", { action: "report", key }) };
 
 export type Mark = { student: string; problem: string; correct: boolean | null };
 export type GradeSheet = { session: string; students: Student[]; problems: Problem[]; marks: Record<string, Record<string, boolean>> };
@@ -47,5 +128,5 @@ export type ClassDetail = { students: Student[]; concepts: ConceptRef[]; report:
 export type RecordRow = Attempt & { number: number; text: string };
 export type StudentDetail = { student: Student; concepts: ConceptRef[]; report: StudentReport; records: RecordRow[] };
 
-export type Sheet = { id: string; title: string; student: string | null; classId: string | null; batch: string; ratio: Ratio; now: string[]; items: SheetItem[]; short: number; at: number };
+export type Sheet = { id: string; title: string; student: string | null; classId: string | null; batch: string; ratio: Ratio; now: string[]; items: SheetItem[]; short: number; at: number; hintsOpen?: boolean };
 export type SheetDetail = Sheet & { studentName: string; problems: Record<string, Problem & { number: number }> };

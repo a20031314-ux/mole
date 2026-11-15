@@ -144,6 +144,10 @@ const MESSAGES: Record<string, string> = {
   NO_MARKS: "채점한 칸이 없어요.",
   NO_STUDENTS: "이 반에 학생이 없어요.",
   NO_PROBLEMS: "문제은행에 문제가 없어요.",
+  BAD_CODE: "입장 코드가 맞지 않아요.",
+  HINT_LOCKED: "아직 힌트를 열 수 없어요.",
+  ALREADY_DONE: "이미 푼 문제예요.",
+  PRACTICE_LIMIT: "오늘 연습은 다 만들었어요.",
 };
 
 export function errorText(error: unknown): string {
