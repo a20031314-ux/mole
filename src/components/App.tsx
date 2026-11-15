@@ -92,7 +92,7 @@ export function App() {
     };
   }, [account]);
 
-  // 로그인 전에 매장 QR을 찍었으면(CheckinScreen) 시작 화면까지 끝낸 뒤 출석으로 돌려보낸다(30분 안).
+  // 로그인 전에 매장 QR을 찍었거나 결제 링크를 열었으면(CheckinScreen·PayScreen) 시작 화면까지 끝낸 뒤 출석으로 돌려보낸다(30분 안).
   useEffect(() => {
     if (!account || !profile || profile.photos.length === 0) return;
     try {
@@ -101,7 +101,7 @@ export function App() {
       localStorage.removeItem(PENDING_CHECKIN);
       const pending = JSON.parse(raw) as { href?: string; at?: number };
       const url = pending.href ? new URL(pending.href) : null;
-      if (url && url.origin === window.location.origin && url.pathname === "/checkin" && Date.now() - (pending.at ?? 0) < 30 * 60_000) {
+      if (url && url.origin === window.location.origin && (url.pathname === "/checkin" || url.pathname === "/pay") && Date.now() - (pending.at ?? 0) < 30 * 60_000) {
         window.location.replace(url.href);
       }
     } catch {}

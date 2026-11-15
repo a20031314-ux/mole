@@ -162,6 +162,19 @@ const MESSAGES: Record<string, string> = {
   HAS_BOOKINGS: "예약이 있는 수업이에요. 먼저 끄거나 예약을 취소해 주세요.",
   BAD_SLOT: "요일·시작 시각·길이·정원을 확인해 주세요.",
   BAD_PRODUCT: "이름·횟수·기간을 확인해 주세요.",
+  PAY_NOT_READY: "결제 준비 중이에요.",
+  NOT_OPEN: "이미 결제됐거나 취소된 청구예요.",
+  NOT_PAID: "결제가 아직 확인되지 않았어요.",
+  AMOUNT_MISMATCH: "결제 금액이 청구와 달라요. 가게에 문의해 주세요.",
+  BAD_TITLE: "항목 이름을 적어 주세요.",
+  BAD_AMOUNT: "금액은 100원부터 1,000만 원까지예요.",
+  NO_TARGET: "받을 사람을 찾지 못했어요.",
+  REFUND_FAILED: "환불하지 못했어요. 포트원 관리자 화면을 확인해 주세요.",
+  PAY_KEYS_SECRET_MISSING: "서버에 PAY_KEYS_SECRET이 없어요.",
+  BAD_KEYS: "상점 아이디·채널 키·비밀 키를 확인해 주세요.",
+  PAY_BUSY: "잠시 뒤 다시 눌러 주세요.",
+  CANCELED: "결제를 취소했어요.",
+  PAY_FAILED: "결제하지 못했어요. 다시 눌러 주세요.",
 };
 
 export function errorText(error: unknown): string {

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { deleteAccount, logout } from "@community/core/account/client.ts";
 import type { PublicAccount } from "@community/core/account/shared.ts";
 import { socialApi } from "@/lib/dating/client";
@@ -54,6 +56,7 @@ export function MyPage({
     <div className="flex-1 space-y-10 overflow-y-auto px-5 pb-10">
       {dating && <VerifyRow status={verify} busy={busy} onVerify={() => void verifyNow()} />}
       <PushRow onError={setError} />
+      <PayRow />
       <ErrorLine error={error} />
 
       <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} />
@@ -167,5 +170,18 @@ function PushRow({ onError }: { onError: (error: unknown) => void }) {
         </Button>
       )}
     </div>
+  );
+}
+
+/** 결제(회원 결제 모듈이 켜진 가게, 웹에서만) — /pay로. */
+function PayRow() {
+  const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
+  if (!tenant.config.modules.pay || Capacitor.isNativePlatform()) return null;
+  const t = clientTenant();
+  return (
+    <a className="flex items-center justify-between rounded-2xl border border-line px-4 py-4 text-[15px]" href={`/pay${t ? `?t=${encodeURIComponent(t)}` : ""}`}>
+      결제
+      <span className="text-[14px] text-muted">›</span>
+    </a>
   );
 }

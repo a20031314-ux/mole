@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { clientTenant } from "@community/core/tenantClient.ts";
+import { readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { bookApi, type BookHome } from "@/lib/book/client";
 import { dayLabel, passDetail, timeLabel, type SessionCard } from "@/lib/book/rules";
 import { Button, Chip, ErrorLine, Sheet } from "./ui";
@@ -10,6 +13,9 @@ import { Button, Chip, ErrorLine, Sheet } from "./ui";
  * 마감 뒤 취소는 횟수를 돌려받지 못한다고 한 번 묻는다.
  */
 export function Book() {
+  const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
+  const t = clientTenant();
+  const payLink = tenant.config.modules.pay && !Capacitor.isNativePlatform() ? `/pay${t ? `?t=${encodeURIComponent(t)}` : ""}` : null;
   const [home, setHome] = useState<BookHome | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +79,14 @@ export function Book() {
       <section className="space-y-2">
         {home.passes.length === 0 ? (
           <div className="rounded-2xl border border-line px-4 py-4">
-            <p className="text-[15px] text-muted">이용권 없음</p>
+            <div className="flex items-center justify-between">
+              <p className="text-[15px] text-muted">이용권 없음</p>
+              {payLink && (
+                <a className="text-[14px] text-marigold" href={payLink}>
+                  이용권 사기
+                </a>
+              )}
+            </div>
             {home.products.length > 0 && (
               <ul className="mt-3 space-y-1 text-[14px]">
                 {home.products.map((p) => (

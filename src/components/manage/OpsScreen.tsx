@@ -280,6 +280,61 @@ function TenantMoney({ opsKey, tenant, busy, run }: { opsKey: string; tenant: Te
       </form>
       <BillingSummary billing={tenant.billing} />
       {usage === null ? <p className="text-muted">…</p> : <UsageTable usage={usage} />}
+      <PayKeysForm opsKey={opsKey} tenant={tenant.id} busy={busy} run={run} />
+    </div>
+  );
+}
+
+type PayKeysStatus = { storeId: string; channelKey: string; hasSecret: boolean; at: number } | null;
+
+/** 회원 결제(가게 명의 PG) 키 — 가게 주인의 포트원 상점 아이디·채널 키·API 비밀 키. 비밀 키는 다시 보여 주지 않는다. */
+function PayKeysForm({ opsKey, tenant, busy, run }: { opsKey: string; tenant: string; busy: boolean; run: Run }) {
+  const [status, setStatus] = useState<PayKeysStatus | undefined>(undefined);
+  const [storeId, setStoreId] = useState("");
+  const [channelKey, setChannelKey] = useState("");
+  const [secret, setSecret] = useState("");
+  useEffect(() => {
+    let alive = true;
+    ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys", id: tenant }).then(
+      (r) => {
+        if (!alive) return;
+        setStatus(r.keys);
+        setStoreId(r.keys?.storeId ?? "");
+        setChannelKey(r.keys?.channelKey ?? "");
+      },
+      () => alive && setStatus(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [opsKey, tenant]);
+  if (status === undefined) return null;
+  const apply = (r: { keys: PayKeysStatus }) => {
+    setStatus(r.keys);
+    setSecret("");
+  };
+  return (
+    <div className="space-y-2 border-t border-line pt-4">
+      <p className="text-[13px] text-muted">회원 결제 PG {status ? `· 저장됨${status.hasSecret ? "" : "(비밀 키 없음)"}` : "· 없음"}</p>
+      <Field label="상점 아이디(store-…)">
+        <input className={inputClass} value={storeId} onChange={(e) => setStoreId(e.target.value.trim())} />
+      </Field>
+      <Field label="채널 키(channel-key-…)">
+        <input className={inputClass} value={channelKey} onChange={(e) => setChannelKey(e.target.value.trim())} />
+      </Field>
+      <Field label="API 비밀 키">
+        <input className={inputClass} type="password" autoComplete="off" placeholder={status?.hasSecret ? "그대로 두려면 비움" : ""} value={secret} onChange={(e) => setSecret(e.target.value)} />
+      </Field>
+      <div className="flex gap-2">
+        <Button tone="quiet" disabled={busy} onClick={() => void run(async () => apply(await ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys.save", id: tenant, storeId, channelKey, secret })))}>
+          저장
+        </Button>
+        {status && (
+          <Button tone="danger" disabled={busy} onClick={() => void run(async () => apply(await ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys.remove", id: tenant })))}>
+            지우기
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
