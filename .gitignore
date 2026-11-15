@@ -72,6 +72,8 @@ tmp/feature/
 /tmp/capture-failed-*.png
 /src/_capacitor_build_backup_door/
 /src/_capacitor_build_backup_ops/
+/src/_capacitor_build_backup_admin/
+/src/_capacitor_build_backup_install/
 /tmp/service-map/
 /tmp/shots/
 /tmp/phone-map/

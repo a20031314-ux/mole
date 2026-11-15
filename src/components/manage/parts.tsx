@@ -115,6 +115,80 @@ export function BrandForm({ brand, busy, onSave }: { brand: TenantBrand; busy: b
   );
 }
 
+/** 이미지 파일 → 가운데를 정사각형으로 잘라 512×512 PNG data URL(서버 제한 TENANT_ICON_MAX_CHARS 안으로). */
+async function squareIcon(file: File, size = 512): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("ICON_READ_FAILED");
+  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  const png = canvas.toDataURL("image/png");
+  // 사진처럼 무거운 이미지는 PNG가 너무 커서 JPEG로.
+  return png.length <= 190_000 ? png : canvas.toDataURL("image/jpeg", 0.85);
+}
+
+/** 홈 화면 아이콘 올리기·지우기 + 설치 안내 주소(네이버 플레이스·카톡·QR에 거는 주소) 복사. */
+export function InstallForm({
+  iconSrc,
+  hasIcon,
+  installUrl,
+  busy,
+  onIcon,
+}: {
+  iconSrc: string;
+  hasIcon: boolean;
+  installUrl: string;
+  busy: boolean;
+  onIcon: (icon: string | null) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element -- 가게마다 바뀌는 아이콘(서버가 만든 이미지) */}
+        <img src={iconSrc} alt="" width={64} height={64} className="rounded-[16px] border border-line" />
+        <label className={`cursor-pointer rounded-full border border-line px-4 py-2 text-[14px] ${busy ? "pointer-events-none opacity-40" : ""}`}>
+          아이콘 올리기
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onIcon(await squareIcon(file));
+            }}
+          />
+        </label>
+        {hasIcon && (
+          <button type="button" className="text-[14px] text-muted" disabled={busy} onClick={() => onIcon(null)}>
+            기본 아이콘으로
+          </button>
+        )}
+      </div>
+      <Field label="설치 주소">
+        <div className="flex gap-2">
+          <input className={inputClass} value={installUrl} readOnly onFocus={(e) => e.target.select()} />
+          <Button
+            type="button"
+            tone="quiet"
+            onClick={async () => {
+              await navigator.clipboard.writeText(installUrl).catch(() => {});
+              setCopied(true);
+            }}
+          >
+            {copied ? "복사됨" : "복사"}
+          </Button>
+        </div>
+      </Field>
+    </div>
+  );
+}
+
 const when = (ms: number) => new Date(ms).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
 const banLabel = (ban: Ban) => (ban.until === null ? "정지(무기한)" : `정지 ~${when(ban.until)}`);
 

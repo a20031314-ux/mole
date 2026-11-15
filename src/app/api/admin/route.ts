@@ -5,7 +5,7 @@ import { findAccountId } from "@community/core/server/accountStore.ts";
 import { liftTenantBan, setTenantBan } from "@community/core/server/banStore.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, listTenantMembers, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
+import { isTenantOwner, listTenantMembers, readTenant, setTenantIcon, updateTenant } from "@community/core/server/tenantStore.ts";
 import { billingConfigured, cancelBilling, publicBilling, readBilling, registerCard } from "@community/core/server/billing.ts";
 import { readUsage } from "@community/core/server/usageStore.ts";
 import { MODULES } from "@/lib/modules";
@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
  *
  *   me                          → { tenant, config, modules }     config = 화면에 입혀지는 값, modules = 모듈 이름표
  *   brand { brand }             → { tenant }                      이름·설명·첫 화면 문구·상단 막대 색·색 토큰
+ *   icon { icon | null }        → { tenant }                      홈 화면 아이콘(png·jpeg·webp data URL, 화면에서 512px로 줄임). null이면 지움 → 기본 아이콘
  *   members                     → { members }                     이 가게를 쓴 사람(최근 순), 정지 여부
  *   reports                     → { reports }                     이 가게 신고(새것부터)
  *   suspend { target, days | "forever", note } / unsuspend { target }   이 가게에서만 정지
@@ -58,6 +59,12 @@ async function handlePOST(request: NextRequest) {
   if (action === "brand") {
     const next = await updateTenant(id, { brand: body.brand });
     return next ? jsonWithCors(request, { tenant: next }) : bad(request, "NOT_FOUND", 404);
+  }
+
+  if (action === "icon") {
+    const result = await setTenantIcon(id, body.icon === null ? null : typeof body.icon === "string" ? body.icon : "");
+    if (result.ok) return jsonWithCors(request, { tenant: result.tenant });
+    return bad(request, result.error, result.error === "NOT_FOUND" ? 404 : 400);
   }
 
   if (action === "members") {

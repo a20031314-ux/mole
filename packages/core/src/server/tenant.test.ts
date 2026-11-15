@@ -165,3 +165,28 @@ test("사용량: 가게·달마다 따로 세고, 이번 달 활동 회원을 �
   // 한국 시간 기준: 11월 1일 새벽 1시(KST)는 11월.
   assert.equal(monthOf(Date.UTC(2026, 9, 31, 16)), "2026-11");
 });
+
+test("가게 아이콘: 모양 검사, 올리기·지우기, 설정의 iconAt", async () => {
+  const { cleanIcon, decodeIcon, readTenantIcon, setTenantIcon, TENANT_ICON_MAX_CHARS } = await import("./tenantStore.ts");
+  const png = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
+  assert.equal(cleanIcon(png), png);
+  assert.equal(cleanIcon("data:image/svg+xml;base64,PHN2Zz4="), null);
+  assert.equal(cleanIcon("https://example.com/a.png"), null);
+  assert.equal(cleanIcon("data:image/png;base64," + "A".repeat(TENANT_ICON_MAX_CHARS)), null);
+  assert.deepEqual(decodeIcon(png), { type: "image/png", bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]) });
+
+  assert.deepEqual(await setTenantIcon("no-such-shop", png), { ok: false, error: "NOT_FOUND" });
+  await createTenant({ id: "icon-shop", brand: { name: "아이콘 가게" }, now: 1 });
+  assert.deepEqual(await setTenantIcon("icon-shop", "nope"), { ok: false, error: "BAD_ICON" });
+
+  const set = await setTenantIcon("icon-shop", png, 50);
+  assert.ok(set.ok && set.tenant.iconAt === 50);
+  assert.equal(await readTenantIcon("icon-shop"), png);
+  // 브랜드를 고쳐도 아이콘 버전은 남는다.
+  const renamed = await updateTenant("icon-shop", { brand: { name: "새 이름" } }, 60);
+  assert.equal(renamed?.iconAt, 50);
+
+  const cleared = await setTenantIcon("icon-shop", null, 70);
+  assert.ok(cleared.ok && cleared.tenant.iconAt === undefined);
+  assert.equal(await readTenantIcon("icon-shop"), null);
+});

@@ -68,7 +68,7 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 |---|---|
 | `server/tenant.ts` | 가게 id 규칙, 지금 요청의 가게(AsyncLocalStorage), 키 접두어 규칙(`scopeKey`), 요청에서 가게 읽기 |
 | `server/kv.ts` | 모든 읽기·쓰기가 `scopeKey`를 거침 — 각 저장소 코드는 가게를 몰라도 됨. `kvScanKeys`만 접두어 없이 전체를 훑음(운영자 작업용) |
-| `server/tenantStore.ts` | 가게 목록·설정(브랜드·모듈·관리자·멈춤), 계정이 쓴 가게 |
+| `server/tenantStore.ts` | 가게 목록·설정(브랜드·모듈·관리자·멈춤), 홈 화면 아이콘, 계정이 쓴 가게 |
 | `server/tenantRoute.ts` | `withTenant(handlers)` — 라우트를 그 가게 안에서 돌게 감쌈 |
 | `server/opsAuth.ts` | 운영자 확인(헤더 `x-ops-key` = 환경 변수 `OPS_KEY`) |
 | `server/banStore.ts` | 서비스 전체 정지(`ops:v1:ban`) + 가게 안 정지(`tban:v1`, 가게별) — `suspension.ts`가 둘 다 봄 |
