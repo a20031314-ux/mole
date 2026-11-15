@@ -131,3 +131,128 @@ test("반·학생: 명단 붙여넣기, 없는 반은 만들고, 코드로 찾�
     assert.equal((await learnOutline()).students.length, 1);
   });
 });
+
+test("채점: 같은 회차·같은 문제는 바꿔 쓰고, 비우면 지우고, 리포트에 반영된다", async () => {
+  const { saveMarks, gradeSheet, studentReportFor, classReportFor, readAttempts } = await import("./learnStore.ts");
+  await runWithTenant("aca-grade", async () => {
+    const unit = ok(await addUnit("2단원"));
+    const concept = ok(await addConcept(unit.id, "기울기")).concepts[0];
+    const p1 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "1", answer: "1" }, 1000));
+    const p2 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "2", answer: "2" }, 2000));
+    const klass = ok(await addClass("중2-A"));
+    const [kim, lee] = ok(await addStudents("김\n이", klass.id));
+
+    const first = ok(
+      await saveMarks("1회", [
+        { student: kim.id, problem: p1.id, correct: false },
+        { student: kim.id, problem: p2.id, correct: false },
+        { student: lee.id, problem: p1.id, correct: true },
+        { student: "nobody", problem: p1.id, correct: true },
+      ]),
+    );
+    assert.equal(first.saved, 3);
+    // 다시 채점: 바꿔 쓰기(두 번 세지 않음) + 한 칸 지우기.
+    ok(
+      await saveMarks("1회", [
+        { student: kim.id, problem: p1.id, correct: true },
+        { student: kim.id, problem: p2.id, correct: null },
+      ]),
+    );
+    assert.equal((await readAttempts(kim.id)).length, 1);
+    ok(await saveMarks("2회", [{ student: kim.id, problem: p2.id, correct: false }]));
+
+    const sheet = await gradeSheet(klass.id, concept.id, "1회");
+    assert.deepEqual(
+      sheet.problems.map((p) => p.text),
+      ["1", "2"],
+    );
+    assert.deepEqual(sheet.marks[kim.id], { [p1.id]: true });
+
+    const report = ok(await studentReportFor(kim.id)).report;
+    assert.deepEqual(report.sessions, ["1회", "2회"]);
+    assert.equal(report.attempts, 2);
+    const cls = await classReportFor(klass.id);
+    assert.equal(cls.report.rows.length, 2);
+    assert.ok(cls.report.avg[concept.id] > 0);
+
+    // 학생을 지우면 기록도 지운다.
+    ok(await removeStudent(kim.id));
+    assert.equal((await readAttempts(kim.id)).length, 0);
+  });
+});
+
+test("반 카드·학생 요약·채점 기록(문제 번호)", async () => {
+  const { saveMarks, classOverview, classReportFor, studentReportFor } = await import("./learnStore.ts");
+  await runWithTenant("aca-cards", async () => {
+    const unit = ok(await addUnit("1단원"));
+    const concept = ok(await addConcept(unit.id, "가")).concepts[0];
+    const p1 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "첫 문제", answer: "1" }, 1));
+    const p2 = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "둘째 문제", answer: "2" }, 2));
+    const klass = ok(await addClass("A반"));
+    const [kim] = ok(await addStudents("김\n박", klass.id));
+    ok(await addStudents("반없음", null));
+    ok(await saveMarks("1회", [{ student: kim.id, problem: p1.id, correct: true }, { student: kim.id, problem: p2.id, correct: false }]));
+
+    const { classes } = await classOverview();
+    assert.deepEqual(
+      classes.map((c) => [c.id === klass.id ? "A" : c.id, c.students, c.graded]),
+      [
+        ["A", 2, 1],
+        ["none", 1, 0],
+      ],
+    );
+    assert.equal(classes[0].weakest?.concept, concept.id);
+    const detail = await classReportFor(klass.id);
+    assert.equal(detail.summaries[kim.id].lastSession, "1회");
+    const records = ok(await studentReportFor(kim.id)).records;
+    assert.deepEqual(
+      records.map((r) => [r.number, r.text, r.correct]).sort(),
+      [
+        [1, "첫 문제", true],
+        [2, "둘째 문제", false],
+      ],
+    );
+  });
+});
+
+test("시험지: 학생 한 명·반 학생마다·반 공통, 묶음, 읽기·지우기", async () => {
+  const { saveMarks, makeSheets, readSheets, listSheets, batchIds, removeSheet } = await import("./learnStore.ts");
+  await runWithTenant("aca-sheet", async () => {
+    const unit = ok(await addUnit("2단원"));
+    ok(await addConcept(unit.id, "기울기"));
+    const both = ok(await addConcept(unit.id, "y절편"));
+    const [slope, yint] = both.concepts;
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push(ok(await saveProblem({ unit: unit.id, concept: slope.id, text: `기울기${i}`, answer: "1", level: (i % 3) + 1 }, 100 + i)).id);
+    for (let i = 0; i < 6; i++) ok(await saveProblem({ unit: unit.id, concept: yint.id, text: `y${i}`, answer: "1", level: (i % 3) + 1 }, 200 + i));
+    const klass = ok(await addClass("A반"));
+    const [kim, lee] = ok(await addStudents("김\n이", klass.id));
+    ok(await saveMarks("1회", ids.slice(0, 3).map((problem) => ({ student: kim.id, problem, correct: false }))));
+
+    const one = ok(await makeSheets({ mode: "student", student: kim.id, title: "맞춤 1", count: 6, now: [yint.id], seed: 1 }));
+    assert.equal(one.length, 1);
+    assert.equal(one[0].items.length, 6);
+    assert.equal(one[0].title, "맞춤 1");
+    // 틀린 기울기가 취약 몫으로 들어간다.
+    assert.ok(one[0].items.some((i) => i.kind === "weak" && i.concept === slope.id));
+
+    const each = ok(await makeSheets({ mode: "each", classId: klass.id, count: 5, seed: 2 }));
+    assert.deepEqual(each.map((s) => s.student).sort(), [kim.id, lee.id].sort());
+    assert.equal(new Set(each.map((s) => s.batch)).size, 1);
+    assert.deepEqual((await batchIds(each[0].batch)).sort(), each.map((s) => s.id).sort());
+
+    const common = ok(await makeSheets({ mode: "common", classId: klass.id, count: 5 }));
+    assert.equal(common[0].student, null);
+
+    const detail = await readSheets([one[0].id]);
+    assert.equal(detail[0].studentName, "김");
+    assert.equal(Object.keys(detail[0].problems).length, 6);
+    assert.ok(detail[0].problems[detail[0].items[0].problem].number >= 1);
+
+    assert.equal((await listSheets({ student: kim.id })).length, 2);
+    assert.equal((await listSheets({ classId: klass.id })).length, 4);
+    ok(await removeSheet(one[0].id));
+    assert.equal((await listSheets({ student: kim.id })).length, 1);
+    assert.deepEqual(await makeSheets({ mode: "each", classId: "000000000000" }), { ok: false, error: "NO_CLASS" });
+  });
+});

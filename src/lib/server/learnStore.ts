@@ -26,6 +26,8 @@ import {
   type Student,
   type Unit,
 } from "../learn/rules.ts";
+import { compose, cleanRatio, COUNT_MAX, COUNT_MIN, type PoolProblem, type Ratio, type SheetItem } from "../learn/compose.ts";
+import { classReport, cleanSession, masteryByConcept, studentReport, summarize, type Attempt, type ClassReport, type ConceptRef, type StudentReport, type StudentSummary } from "../learn/diagnose.ts";
 
 /**
  * 학습(학원) 저장소 — 가게마다 따로(tenant.ts TENANT_SCOPED "learn").
@@ -37,6 +39,9 @@ import {
  *   learn:v1:classes        LearnClass[]
  *   learn:v1:students       Student[]
  *   learn:v1:code:<코드>    학생 아이디(입장 코드 → 학생)
+ *   learn:v1:a:<학생>       Attempt[] 풀이 기록(시각 순, 최근 3,000개)
+ *   learn:v1:sheets         시험지 목록(점수 = 만든 시각, 최근 2,000개)
+ *   learn:v1:sheet:<시험지> Sheet(학생별 또는 반 공통, 문항 = 문제 + 몫 + 고른 이유)
  *
  * 명단·단원은 한 덩어리 JSON(작고, 관리자만 고친다). 문제는 한 줄씩.
  */
@@ -48,6 +53,8 @@ const STUDENTS = "learn:v1:students";
 const problemKey = (id: string) => `learn:v1:q:${id}`;
 const conceptList = (id: string) => `learn:v1:c:${id}`;
 const codeKey = (code: string) => `learn:v1:code:${code}`;
+const attemptsKey = (student: string) => `learn:v1:a:${student}`;
+const ATTEMPTS_KEEP = 3000;
 
 const newId = () => randomBytes(6).toString("hex");
 const isId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{12}$/.test(value);
@@ -365,7 +372,7 @@ export async function removeStudent(id: unknown): Promise<LearnResult<true>> {
   const students = await readStudents();
   const student = students.find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
-  await kvDelete([codeKey(student.code)]);
+  await kvDelete([codeKey(student.code), attemptsKey(student.id)]);
   await kvSetJson(
     STUDENTS,
     students.filter((s) => s.id !== student.id),
@@ -390,4 +397,314 @@ export async function learnOutline(): Promise<LearnOutline> {
     students,
     problemCount: Object.values(counts).reduce((sum, n) => sum + Math.max(0, n), 0),
   };
+}
+
+// ── 풀이 기록·진단(M2) ─────────────────────────
+
+export async function readAttempts(student: string): Promise<Attempt[]> {
+  return (await kvGetJson<Attempt[]>(attemptsKey(student))) ?? [];
+}
+
+/** 학원 안 모든 개념(단원 이름 붙여서, 단원 순서대로). */
+export async function conceptRefs(): Promise<ConceptRef[]> {
+  return (await readUnits()).flatMap((unit) => unit.concepts.map((c) => ({ id: c.id, name: c.name, unit: unit.name })));
+}
+
+type Mark = { student: string; problem: string; correct: boolean | null; hint?: number; ms?: number };
+
+/**
+ * 채점 넣기: 같은 회차·같은 문제는 새 값으로 바꾼다(다시 채점해도 두 번 세지 않게). correct가 null이면 그 칸을 지운다.
+ * 학생·문제가 없으면 그 칸은 건너뛴다.
+ */
+export async function saveMarks(sessionInput: unknown, marks: unknown, now = Date.now()): Promise<LearnResult<{ saved: number; session: string }>> {
+  if (!Array.isArray(marks) || marks.length === 0) return fail("NO_MARKS");
+  if (marks.length > 5000) return fail("TOO_MANY");
+  const session = cleanSession(sessionInput, now);
+  const students = new Set((await readStudents()).map((s) => s.id));
+  const problemIds = [...new Set(marks.map((m: Mark) => m?.problem).filter(isId))];
+  const problems = new Map((await kvGetJsonMany<Problem>(problemIds.map(problemKey))).filter((p): p is Problem => p !== null).map((p) => [p.id, p]));
+  const byStudent = new Map<string, Mark[]>();
+  for (const raw of marks as Mark[]) {
+    if (!raw || !students.has(raw.student) || !problems.has(raw.problem)) continue;
+    if (raw.correct !== true && raw.correct !== false && raw.correct !== null) continue;
+    const list = byStudent.get(raw.student) ?? [];
+    list.push(raw);
+    byStudent.set(raw.student, list);
+  }
+  let saved = 0;
+  for (const [student, list] of byStudent) {
+    const touched = new Set(list.map((m) => m.problem));
+    const kept = (await readAttempts(student)).filter((a) => !(a.session === session && touched.has(a.problem)));
+    list.forEach((m, index) => {
+      if (m.correct === null) return;
+      const problem = problems.get(m.problem)!;
+      kept.push({
+        problem: problem.id,
+        concept: problem.concept,
+        correct: m.correct,
+        hint: Number.isInteger(m.hint) ? Math.max(0, Math.min(5, m.hint as number)) : 0,
+        ms: typeof m.ms === "number" && m.ms > 0 ? Math.min(Math.round(m.ms), 3_600_000) : 0,
+        session,
+        at: now + index,
+      });
+      saved++;
+    });
+    kept.sort((a, b) => a.at - b.at);
+    await kvSetJson(attemptsKey(student), kept.slice(-ATTEMPTS_KEEP));
+  }
+  return done({ saved, session });
+}
+
+/** 채점표: 반(또는 전체·반 없음) 학생 × 그 개념 문제, 그 회차에 이미 넣은 칸. 문제는 넣은 순서(1번부터). */
+export async function gradeSheet(classId: unknown, conceptId: unknown, sessionInput: unknown, now = Date.now()) {
+  const session = cleanSession(sessionInput, now);
+  const students = (await readStudents()).filter((s) => classId === "all" || (classId === "none" ? s.classId === null : s.classId === classId));
+  const problems = (await listProblems(conceptId, 500)).reverse();
+  const ids = new Set(problems.map((p) => p.id));
+  const marks: Record<string, Record<string, boolean>> = {};
+  for (const student of students) {
+    for (const a of await readAttempts(student.id)) {
+      if (a.session === session && ids.has(a.problem)) (marks[student.id] ??= {})[a.problem] = a.correct;
+    }
+  }
+  return { session, students, problems, marks };
+}
+
+async function classmates(classId: string | null | "all"): Promise<Student[]> {
+  const students = await readStudents();
+  return classId === "all" ? students : students.filter((s) => s.classId === classId);
+}
+
+export async function classReportFor(
+  classId: unknown,
+): Promise<{ students: Student[]; concepts: ConceptRef[]; report: ClassReport; summaries: Record<string, StudentSummary> }> {
+  const target = classId === "all" ? "all" : classId === "none" ? null : typeof classId === "string" ? classId : "all";
+  const students = await classmates(target);
+  const byStudent = await Promise.all(students.map(async (s) => ({ student: s.id, attempts: await readAttempts(s.id) })));
+  return {
+    students,
+    concepts: await conceptRefs(),
+    report: classReport(byStudent),
+    summaries: Object.fromEntries(byStudent.map((b) => [b.student, summarize(b.attempts)])),
+  };
+}
+
+export type ClassCard = {
+  /** 반 id, 반 없는 학생 묶음은 "none". */
+  id: string;
+  name: string;
+  students: number;
+  /** 채점 기록이 있는 학생 수. */
+  graded: number;
+  avg: number | null;
+  weakest: { concept: string; mastery: number } | null;
+};
+
+/** 반 목록 카드: 학생 수, 반 평균 숙달도, 반에서 가장 낮은 개념(반 평균 기준). */
+export async function classOverview(): Promise<{ classes: ClassCard[]; concepts: ConceptRef[] }> {
+  const [classes, students, concepts] = await Promise.all([readClasses(), readStudents(), conceptRefs()]);
+  const attempts = new Map(await Promise.all(students.map(async (s) => [s.id, await readAttempts(s.id)] as const)));
+  const card = (id: string, name: string, members: Student[]): ClassCard => {
+    const report = classReport(members.map((m) => ({ student: m.id, attempts: attempts.get(m.id) ?? [] })));
+    const graded = report.rows.filter((r) => r.attempts > 0);
+    const avgs = graded.map((r) => Object.values(r.now)).map((v) => v.reduce((a, b) => a + b, 0) / v.length);
+    const low = Object.entries(report.avg).sort((a, b) => a[1] - b[1])[0];
+    return {
+      id,
+      name,
+      students: members.length,
+      graded: graded.length,
+      avg: avgs.length ? Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null,
+      weakest: low ? { concept: low[0], mastery: low[1] } : null,
+    };
+  };
+  const cards = classes.map((c) => card(c.id, c.name, students.filter((s) => s.classId === c.id)));
+  const loose = students.filter((s) => s.classId === null);
+  if (loose.length) cards.push(card("none", "", loose));
+  return { classes: cards, concepts };
+}
+
+export type RecordRow = Attempt & { number: number; text: string };
+
+/** 학생 채점 기록(새 회차부터): 문제 번호(그 개념에서 넣은 순서)·본문 붙여서. */
+async function recordsOf(attempts: Attempt[]): Promise<RecordRow[]> {
+  const concepts = [...new Set(attempts.map((a) => a.concept))];
+  const numbers = new Map<string, { number: number; text: string }>();
+  for (const concept of concepts) {
+    const list = (await listProblems(concept, 500)).reverse();
+    list.forEach((p, i) => numbers.set(p.id, { number: i + 1, text: p.text }));
+  }
+  return attempts
+    .filter((a) => numbers.has(a.problem))
+    .map((a) => ({ ...a, ...numbers.get(a.problem)! }))
+    .sort((a, b) => b.at - a.at);
+}
+
+export async function studentReportFor(
+  id: unknown,
+): Promise<LearnResult<{ student: Student; concepts: ConceptRef[]; report: StudentReport; records: RecordRow[] }>> {
+  const student = (await readStudents()).find((s) => s.id === id);
+  if (!student) return fail("NOT_FOUND");
+  const mates = await classmates(student.classId ?? "all");
+  const byStudent = await Promise.all(mates.map(async (s) => ({ student: s.id, attempts: await readAttempts(s.id) })));
+  const avg = classReport(byStudent).avg;
+  const concepts = await conceptRefs();
+  const mine = byStudent.find((b) => b.student === student.id)?.attempts ?? (await readAttempts(student.id));
+  return done({ student, concepts, report: studentReport(student.name, concepts, mine, avg), records: await recordsOf(mine.slice(-500)) });
+}
+
+// ── 시험지(M3) ─────────────────────────
+
+const SHEETS = "learn:v1:sheets";
+const sheetKey = (id: string) => `learn:v1:sheet:${id}`;
+const SHEETS_KEEP = 2000;
+const RECENT_MS = 14 * 86_400_000;
+
+export type Sheet = {
+  id: string;
+  /** 시험지 이름 = 채점 회차 이름(이 시험지를 채점하면 이 회차로 들어간다). */
+  title: string;
+  /** 학생별이면 학생, 반 공통이면 null. */
+  student: string | null;
+  classId: string | null;
+  /** 한 번에 만든 묶음(반 전체 학생별 → 같은 batch). */
+  batch: string;
+  ratio: Ratio;
+  now: string[];
+  items: SheetItem[];
+  short: number;
+  at: number;
+};
+
+/** 시험지 + 문제 내용(인쇄·풀기·채점 화면용). */
+export type SheetDetail = Sheet & {
+  studentName: string;
+  problems: Record<string, Problem & { number: number }>;
+};
+
+/** 문제은행 전부(개념별 넣은 순서 번호 붙여서). */
+async function allProblems(): Promise<Map<string, Problem & { number: number }>> {
+  const out = new Map<string, Problem & { number: number }>();
+  for (const c of await conceptRefs()) {
+    (await listProblems(c.id, 500)).reverse().forEach((p, i) => out.set(p.id, { ...p, number: i + 1 }));
+  }
+  return out;
+}
+
+function lastSeenOf(attempts: Attempt[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const a of attempts) out[a.concept] = Math.max(out[a.concept] ?? 0, a.at);
+  return out;
+}
+
+export type MakeSheetsInput = {
+  /** "student" 한 명 / "each" 반 학생마다 / "common" 반 공통 한 장. */
+  mode?: unknown;
+  student?: unknown;
+  classId?: unknown;
+  title?: unknown;
+  ratio?: unknown;
+  count?: unknown;
+  now?: unknown;
+  seed?: unknown;
+};
+
+export async function makeSheets(input: MakeSheetsInput, now = Date.now()): Promise<LearnResult<Sheet[]>> {
+  const mode = input.mode === "each" || input.mode === "common" ? input.mode : "student";
+  const students = await readStudents();
+  const classes = await readClasses();
+  let targets: Student[] = [];
+  let classId: string | null = null;
+  if (mode === "student") {
+    const one = students.find((s) => s.id === input.student);
+    if (!one) return fail("NOT_FOUND");
+    targets = [one];
+    classId = one.classId;
+  } else {
+    classId = input.classId === "none" ? null : classes.some((c) => c.id === input.classId) ? (input.classId as string) : null;
+    if (input.classId !== "none" && classId === null) return fail("NO_CLASS");
+    targets = students.filter((s) => s.classId === classId);
+    if (targets.length === 0) return fail("NO_STUDENTS");
+  }
+  const problems = await allProblems();
+  if (problems.size === 0) return fail("NO_PROBLEMS");
+  const pool: PoolProblem[] = [...problems.values()].map((p) => ({ id: p.id, concept: p.concept, level: p.level }));
+  const conceptIds = new Set(pool.map((p) => p.concept));
+  const nowConcepts = (Array.isArray(input.now) ? input.now : []).filter((c): c is string => typeof c === "string" && conceptIds.has(c)).slice(0, 10);
+  const ratio = cleanRatio(input.ratio);
+  const count = Math.max(COUNT_MIN, Math.min(COUNT_MAX, Math.round(Number(input.count) || 10)));
+  const title = cleanSession(input.title, now);
+  const baseSeed = Number.isInteger(input.seed) ? (input.seed as number) : now % 2_147_483_647;
+  const batch = newId();
+  const attemptsOf = new Map(await Promise.all(targets.map(async (s) => [s.id, await readAttempts(s.id)] as const)));
+
+  const build = (student: string | null, attempts: Attempt[], seed: number, mastery: Record<string, number>, lastSeen: Record<string, number>): Sheet => {
+    const recent = new Set(attempts.filter((a) => now - a.at < RECENT_MS).map((a) => a.problem));
+    const result = compose({ count, ratio, mastery, lastSeen, now: nowConcepts, pool, recent, seed, at: now });
+    return { id: newId(), title, student, classId, batch, ratio, now: nowConcepts, items: result.items, short: result.short, at: now };
+  };
+
+  let sheets: Sheet[];
+  if (mode === "common") {
+    // 반 공통: 반 평균 숙달도, 개념별 가장 최근에 본 시각, 최근 문제는 반 전체 기준.
+    const all = targets.flatMap((s) => attemptsOf.get(s.id) ?? []);
+    const avg = classReport(targets.map((s) => ({ student: s.id, attempts: attemptsOf.get(s.id) ?? [] }))).avg;
+    sheets = [build(null, all, baseSeed, avg, lastSeenOf(all))];
+  } else {
+    sheets = targets.map((s, i) => {
+      const attempts = attemptsOf.get(s.id) ?? [];
+      return build(s.id, attempts, baseSeed + i * 7919, masteryByConcept(attempts), lastSeenOf(attempts));
+    });
+  }
+  for (const sheet of sheets) {
+    await kvSetJson(sheetKey(sheet.id), sheet);
+    await kvZAdd(SHEETS, sheet.at, sheet.id);
+  }
+  await trimSheets();
+  return done(sheets);
+}
+
+async function trimSheets() {
+  const extra = await kvZRevRange(SHEETS, SHEETS_KEEP, SHEETS_KEEP + 200);
+  if (extra.length === 0) return;
+  await kvDelete(extra.map((row) => sheetKey(row.member)));
+  for (const row of extra) await kvZRem(SHEETS, row.member);
+}
+
+/** 시험지 목록(새것부터). student나 classId로 거른다. */
+export async function listSheets(filter: { student?: unknown; classId?: unknown }, limit = 30): Promise<Sheet[]> {
+  const rows = await kvZRevRange(SHEETS, 0, 400);
+  const sheets = (await kvGetJsonMany<Sheet>(rows.map((r) => sheetKey(r.member)))).filter((s): s is Sheet => s !== null);
+  return sheets
+    .filter((s) => (filter.student ? s.student === filter.student : true))
+    .filter((s) => (filter.classId ? (filter.classId === "none" ? s.classId === null : s.classId === filter.classId) : true))
+    .slice(0, limit);
+}
+
+/** 시험지 여러 장(인쇄·채점용) — 문제 내용·학생 이름 붙여서. 없는 것은 뺀다. */
+export async function readSheets(ids: unknown): Promise<SheetDetail[]> {
+  const list = (Array.isArray(ids) ? ids : []).filter(isId).slice(0, 200);
+  const sheets = (await kvGetJsonMany<Sheet>(list.map(sheetKey))).filter((s): s is Sheet => s !== null);
+  if (sheets.length === 0) return [];
+  const problems = await allProblems();
+  const names = new Map((await readStudents()).map((s) => [s.id, s.name]));
+  return sheets.map((sheet) => ({
+    ...sheet,
+    items: sheet.items.filter((item) => problems.has(item.problem)),
+    studentName: sheet.student ? (names.get(sheet.student) ?? "") : "",
+    problems: Object.fromEntries(sheet.items.filter((i) => problems.has(i.problem)).map((i) => [i.problem, problems.get(i.problem)!])),
+  }));
+}
+
+/** 묶음(batch) 하나의 시험지 아이디들(반 전체 인쇄). */
+export async function batchIds(batch: unknown): Promise<string[]> {
+  if (!isId(batch)) return [];
+  return (await listSheets({}, 400)).filter((s) => s.batch === batch).map((s) => s.id).reverse();
+}
+
+export async function removeSheet(id: unknown): Promise<LearnResult<true>> {
+  if (!isId(id) || !(await kvGetJson<Sheet>(sheetKey(id)))) return fail("NOT_FOUND");
+  await kvDelete([sheetKey(id)]);
+  await kvZRem(SHEETS, id);
+  return done(true);
 }

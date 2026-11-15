@@ -53,7 +53,11 @@ export function AdminScreen() {
         if (!alive) return;
         // 관리자 화면도 가게 색으로(brand.css 토큰).
         for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
-        setMe(next);
+        setMe((before) => {
+          // 처음 들어올 때만: 학습 모듈이 켜진 가게(학원)는 학습 탭부터.
+          if (!before && next.config.modules.learn) setTab("learn");
+          return next;
+        });
         setError(null);
       },
       (caught) => alive && setError(caught),
@@ -125,7 +129,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
+    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" ? "max-w-5xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
         <p className="text-[13px] text-muted">{me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
