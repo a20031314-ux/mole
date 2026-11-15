@@ -5,10 +5,16 @@ import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { isTenantOwner, readTenant } from "@community/core/server/tenantStore.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { brand } from "../../../../brand.config";
 import {
   addClass,
   addConcept,
+  batchIds,
   classOverview,
+  listSheets,
+  makeSheets,
+  readSheets,
+  removeSheet,
   classReportFor,
   gradeSheet,
   saveMarks,
@@ -55,6 +61,12 @@ export const dynamic = "force-dynamic";
  *   report.class { classId | "all" | "none" } → { students, concepts, report, summaries }  학생 × 개념 숙달도, 개념별 반 평균, 학생 카드 요약
  *   classes                                  → { classes, concepts }   반 카드(학생 수·채점한 학생·반 평균·가장 낮은 개념), 반 없는 학생은 id "none"
  *   (report.student는 채점 기록 records도 준다 — 문제 번호·본문, 새것부터)
+ *
+ *   sheet.make { mode: "student"|"each"|"common", student?, classId?, title?, ratio?, count?, now?, seed? } → { sheets }
+ *                                            학생 한 명 / 반 학생마다 각자 / 반 공통 한 장. 시험지 이름 = 채점 회차(비우면 오늘 날짜)
+ *   sheets { student? , classId? }           → { sheets }   새것부터 30장(문항 목록만)
+ *   sheet.get { ids?: [], batch? }           → { academy, sheets }   문제 내용·학생 이름 붙여서(인쇄·채점), academy = 가게 이름(시험지 머리말)
+ *   sheet.remove { id }
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -134,6 +146,14 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, await classReportFor(body.classId));
     case "classes":
       return jsonWithCors(request, await classOverview());
+    case "sheet.make":
+      return answer(request, await makeSheets(body), (sheets) => ({ sheets }));
+    case "sheets":
+      return jsonWithCors(request, { sheets: await listSheets({ student: body.student, classId: body.classId }) });
+    case "sheet.get":
+      return jsonWithCors(request, { academy: tenant.brand.name ?? brand.name, sheets: await readSheets(body.batch !== undefined ? await batchIds(body.batch) : body.ids) });
+    case "sheet.remove":
+      return answer(request, await removeSheet(body.id), () => ok);
     default:
       return bad(request, "UNKNOWN_ACTION");
   }

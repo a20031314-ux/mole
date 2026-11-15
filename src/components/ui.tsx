@@ -142,6 +142,8 @@ const MESSAGES: Record<string, string> = {
   NO_CLASS: "반을 다시 골라 주세요.",
   TOO_BIG: "한 번에 넣기엔 너무 커요.",
   NO_MARKS: "채점한 칸이 없어요.",
+  NO_STUDENTS: "이 반에 학생이 없어요.",
+  NO_PROBLEMS: "문제은행에 문제가 없어요.",
 };
 
 export function errorText(error: unknown): string {

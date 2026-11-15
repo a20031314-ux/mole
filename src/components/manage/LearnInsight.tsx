@@ -6,13 +6,22 @@ import type { ConceptRef } from "@/lib/learn/diagnose";
 import type { LearnOutline } from "@/lib/learn/rules";
 import { Button, Chip, inputClass } from "../ui";
 import { Section } from "./parts";
+import { BatchView, SheetList, SheetMaker, SheetView } from "./LearnSheets";
+import type { Sheet } from "@/lib/learn/client";
 
 /**
  * 학습 탭의 "반" 화면: 반 카드 → 반(학생 프로필 카드·숙달도 표·채점하기) → 학생(리포트·회차별 채점 기록을 바로 고치기).
  * 학생이 앱에서 직접 푼 기록(M5)도 같은 풀이 기록으로 들어와 여기 그대로 보인다.
  */
 type Run = (work: () => Promise<unknown>, after?: () => Promise<void>) => Promise<void>;
-type View = { kind: "list" } | { kind: "class"; id: string } | { kind: "grade"; id: string } | { kind: "student"; id: string; from: string };
+type View =
+  | { kind: "list" }
+  | { kind: "class"; id: string }
+  | { kind: "grade"; id: string }
+  | { kind: "student"; id: string; from: string }
+  | { kind: "make"; target: { student: string; name: string } | { classId: string; name: string }; back: View }
+  | { kind: "batch"; sheets: Sheet[]; back: View }
+  | { kind: "sheet"; id: string; back: View; label: string };
 
 /** 숙달도 칸 색: 부족할수록 강조색이 진하다(토큰만 씀). */
 function cellStyle(value: number | null | undefined): React.CSSProperties {
@@ -26,18 +35,61 @@ const className = (outline: LearnOutline, id: string) => (id === "none" ? "반 �
 
 export function Classes({ outline, busy, run }: { outline: LearnOutline; busy: boolean; run: Run }) {
   const [view, setView] = useState<View>({ kind: "list" });
-  if (view.kind === "class")
+  const names = Object.fromEntries(outline.students.map((s) => [s.id, s.name]));
+  const openSheet = (id: string, back: View, label: string) => setView({ kind: "sheet", id, back, label });
+
+  if (view.kind === "class") {
+    const label = className(outline, view.id);
     return (
       <ClassView
         outline={outline}
         id={view.id}
+        busy={busy}
+        run={run}
         onBack={() => setView({ kind: "list" })}
         onGrade={() => setView({ kind: "grade", id: view.id })}
+        onMake={() => setView({ kind: "make", target: { classId: view.id, name: label }, back: view })}
+        onSheet={(id) => openSheet(id, view, label)}
         onStudent={(id) => setView({ kind: "student", id, from: view.id })}
       />
     );
+  }
   if (view.kind === "grade") return <Grading outline={outline} classId={view.id} busy={busy} run={run} onBack={() => setView({ kind: "class", id: view.id })} />;
-  if (view.kind === "student") return <StudentView outline={outline} id={view.id} busy={busy} run={run} onBack={() => setView({ kind: "class", id: view.from })} />;
+  if (view.kind === "student")
+    return (
+      <StudentView
+        outline={outline}
+        id={view.id}
+        busy={busy}
+        run={run}
+        onBack={() => setView({ kind: "class", id: view.from })}
+        onMake={() => setView({ kind: "make", target: { student: view.id, name: names[view.id] ?? "" }, back: view })}
+        onSheet={(id) => openSheet(id, view, names[view.id] ?? "")}
+      />
+    );
+  if (view.kind === "make")
+    return (
+      <SheetMaker
+        outline={outline}
+        target={view.target}
+        busy={busy}
+        run={run}
+        onCancel={() => setView(view.back)}
+        onMade={(sheets) =>
+          sheets.length === 1 ? openSheet(sheets[0].id, view.back, view.target.name) : setView({ kind: "batch", sheets, back: view.back })
+        }
+      />
+    );
+  if (view.kind === "batch")
+    return (
+      <div className="space-y-4">
+        <button className="text-[14px] text-marigold" onClick={() => setView(view.back)}>
+          ← 돌아가기
+        </button>
+        <BatchView sheets={view.sheets} names={names} onOpen={(id) => openSheet(id, view, "시험지 묶음")} />
+      </div>
+    );
+  if (view.kind === "sheet") return <SheetView id={view.id} busy={busy} run={run} onBack={() => setView(view.back)} backLabel={view.label} />;
   return <ClassList outline={outline} onOpen={(id) => setView({ kind: "class", id })} />;
 }
 
@@ -79,7 +131,27 @@ function ClassList({ outline, onOpen }: { outline: LearnOutline; onOpen: (id: st
 
 // ── 반 ─────────────────────────
 
-function ClassView({ outline, id, onBack, onGrade, onStudent }: { outline: LearnOutline; id: string; onBack: () => void; onGrade: () => void; onStudent: (id: string) => void }) {
+function ClassView({
+  outline,
+  id,
+  busy,
+  run,
+  onBack,
+  onGrade,
+  onMake,
+  onSheet,
+  onStudent,
+}: {
+  outline: LearnOutline;
+  id: string;
+  busy: boolean;
+  run: Run;
+  onBack: () => void;
+  onGrade: () => void;
+  onMake: () => void;
+  onSheet: (id: string) => void;
+  onStudent: (id: string) => void;
+}) {
   const [data, setData] = useState<ClassDetail | null>(null);
   const [table, setTable] = useState(false);
   useEffect(() => {
@@ -105,8 +177,11 @@ function ClassView({ outline, id, onBack, onGrade, onStudent }: { outline: Learn
         <Chip on={table} onClick={() => setTable(!table)}>
           표
         </Chip>
-        <Button className="h-10" onClick={onGrade}>
+        <Button tone="quiet" className="h-10" onClick={onGrade}>
           채점하기
+        </Button>
+        <Button className="h-10" onClick={onMake}>
+          시험지 만들기
         </Button>
       </div>
       {data === null ? (
@@ -186,13 +261,32 @@ function ClassView({ outline, id, onBack, onGrade, onStudent }: { outline: Learn
           })}
         </div>
       )}
+      <Section title="시험지">
+        <SheetList filter={{ classId: id }} busy={busy} run={run} onOpen={onSheet} />
+      </Section>
     </div>
   );
 }
 
 // ── 학생 ─────────────────────────
 
-function StudentView({ outline, id, busy, run, onBack }: { outline: LearnOutline; id: string; busy: boolean; run: Run; onBack: () => void }) {
+function StudentView({
+  outline,
+  id,
+  busy,
+  run,
+  onBack,
+  onMake,
+  onSheet,
+}: {
+  outline: LearnOutline;
+  id: string;
+  busy: boolean;
+  run: Run;
+  onBack: () => void;
+  onMake: () => void;
+  onSheet: (id: string) => void;
+}) {
   const [data, setData] = useState<StudentDetail | null>(null);
   const load = useCallback(async () => setData(await learnApi.studentReport(id)), [id]);
   useEffect(() => {
@@ -219,6 +313,9 @@ function StudentView({ outline, id, busy, run, onBack }: { outline: LearnOutline
         </button>
         <h2 className="mr-auto font-serif text-[24px]">{student.name}</h2>
         <code className="rounded bg-surface px-2 py-1 text-[14px] tracking-widest">{student.code}</code>
+        <Button className="h-10" onClick={onMake}>
+          맞춤 시험지
+        </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -281,7 +378,12 @@ function StudentView({ outline, id, busy, run, onBack }: { outline: LearnOutline
         </Section>
       </div>
 
-      <Records records={records} concepts={concepts} studentId={student.id} busy={busy} run={run} reload={load} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Records records={records} concepts={concepts} studentId={student.id} busy={busy} run={run} reload={load} />
+        <Section title="시험지">
+          <SheetList filter={{ student: student.id }} busy={busy} run={run} onOpen={onSheet} />
+        </Section>
+      </div>
     </div>
   );
 }

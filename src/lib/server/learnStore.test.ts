@@ -214,3 +214,45 @@ test("반 카드·학생 요약·채점 기록(문제 번호)", async () => {
     );
   });
 });
+
+test("시험지: 학생 한 명·반 학생마다·반 공통, 묶음, 읽기·지우기", async () => {
+  const { saveMarks, makeSheets, readSheets, listSheets, batchIds, removeSheet } = await import("./learnStore.ts");
+  await runWithTenant("aca-sheet", async () => {
+    const unit = ok(await addUnit("2단원"));
+    ok(await addConcept(unit.id, "기울기"));
+    const both = ok(await addConcept(unit.id, "y절편"));
+    const [slope, yint] = both.concepts;
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push(ok(await saveProblem({ unit: unit.id, concept: slope.id, text: `기울기${i}`, answer: "1", level: (i % 3) + 1 }, 100 + i)).id);
+    for (let i = 0; i < 6; i++) ok(await saveProblem({ unit: unit.id, concept: yint.id, text: `y${i}`, answer: "1", level: (i % 3) + 1 }, 200 + i));
+    const klass = ok(await addClass("A반"));
+    const [kim, lee] = ok(await addStudents("김\n이", klass.id));
+    ok(await saveMarks("1회", ids.slice(0, 3).map((problem) => ({ student: kim.id, problem, correct: false }))));
+
+    const one = ok(await makeSheets({ mode: "student", student: kim.id, title: "맞춤 1", count: 6, now: [yint.id], seed: 1 }));
+    assert.equal(one.length, 1);
+    assert.equal(one[0].items.length, 6);
+    assert.equal(one[0].title, "맞춤 1");
+    // 틀린 기울기가 취약 몫으로 들어간다.
+    assert.ok(one[0].items.some((i) => i.kind === "weak" && i.concept === slope.id));
+
+    const each = ok(await makeSheets({ mode: "each", classId: klass.id, count: 5, seed: 2 }));
+    assert.deepEqual(each.map((s) => s.student).sort(), [kim.id, lee.id].sort());
+    assert.equal(new Set(each.map((s) => s.batch)).size, 1);
+    assert.deepEqual((await batchIds(each[0].batch)).sort(), each.map((s) => s.id).sort());
+
+    const common = ok(await makeSheets({ mode: "common", classId: klass.id, count: 5 }));
+    assert.equal(common[0].student, null);
+
+    const detail = await readSheets([one[0].id]);
+    assert.equal(detail[0].studentName, "김");
+    assert.equal(Object.keys(detail[0].problems).length, 6);
+    assert.ok(detail[0].problems[detail[0].items[0].problem].number >= 1);
+
+    assert.equal((await listSheets({ student: kim.id })).length, 2);
+    assert.equal((await listSheets({ classId: klass.id })).length, 4);
+    ok(await removeSheet(one[0].id));
+    assert.equal((await listSheets({ student: kim.id })).length, 1);
+    assert.deepEqual(await makeSheets({ mode: "each", classId: "000000000000" }), { ok: false, error: "NO_CLASS" });
+  });
+});
