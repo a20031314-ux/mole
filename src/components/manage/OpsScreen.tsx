@@ -88,14 +88,17 @@ export function OpsScreen() {
     };
   }, [key, version]);
 
-  async function run(work: () => Promise<unknown>) {
+  /** 작업 → 목록 다시 읽기. 성공하면 true(실패하면 오류 줄을 띄우고 false — 입력 칸은 그대로 둔다). */
+  async function run(work: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       await work();
       await load();
+      return true;
     } catch (caught) {
       setError(caught);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -176,7 +179,7 @@ export function OpsScreen() {
   );
 }
 
-type Run = (work: () => Promise<unknown>) => Promise<void>;
+type Run = (work: () => Promise<unknown>) => Promise<unknown>;
 
 function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; tenant: TenantRow; modules: ModuleDef[]; busy: boolean; run: Run }) {
   const [tab, setTab] = useState<"settings" | "people" | "money">("settings");
@@ -328,7 +331,7 @@ function TenantPeople({ opsKey, tenant, busy, run }: { opsKey: string; tenant: s
   );
 }
 
-function CreateTenant({ modules, templates, busy, onCreate }: { modules: ModuleDef[]; templates: TenantTemplate[]; busy: boolean; onCreate: (input: Record<string, unknown>) => Promise<void> }) {
+function CreateTenant({ modules, templates, busy, onCreate }: { modules: ModuleDef[]; templates: TenantTemplate[]; busy: boolean; onCreate: (input: Record<string, unknown>) => Promise<boolean> }) {
   const [template, setTemplate] = useState<string | null>(null);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
@@ -348,7 +351,8 @@ function CreateTenant({ modules, templates, busy, onCreate }: { modules: ModuleD
             // 고르지 않은 모듈은 꺼짐으로 분명히 보낸다(안 보내면 앱 기본값이 켬).
             modules: Object.fromEntries(modules.map((def) => [def.id, Boolean(flags[def.id])])),
             owners: owners.split(",").map((v) => v.trim()).filter(Boolean),
-          }).then(() => {
+          }).then((created) => {
+            if (!created) return;
             setId("");
             setName("");
             setOwners("");
