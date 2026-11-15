@@ -1,0 +1,119 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { isTenantOwner, readTenant } from "@community/core/server/tenantStore.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import {
+  addClass,
+  addConcept,
+  addStudents,
+  addUnit,
+  importProblems,
+  learnOutline,
+  listProblems,
+  moveUnit,
+  removeClass,
+  removeConcept,
+  removeProblem,
+  removeStudent,
+  removeUnit,
+  renameConcept,
+  renameUnit,
+  resetCode,
+  saveProblem,
+  updateStudent,
+  type LearnResult,
+} from "@/lib/server/learnStore";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 학습(학원) 관리 — 로그인 + 그 가게 관리자(owners). 화면은 /admin?t=<가게> "학습" 탭.
+ * 학생 화면(입장 코드로 풀기)은 M5에서 따로 연다.
+ *
+ *   outline                                  → LearnOutline   단원·개념(개념별 문제 수)·반·학생
+ *   unit.add { name } / unit.rename { id, name } / unit.move { id, by: -1|1 } / unit.remove { id }
+ *   concept.add { unit, name } / concept.rename { id, name } / concept.remove { id }   (문제가 남으면 HAS_PROBLEMS)
+ *   problems { concept }                     → { problems }   새것부터
+ *   problem.save { problem }                 → { problem }    id 있으면 고치기
+ *   problem.remove { id }
+ *   import { text, dryRun }                  → ImportReport   붙여넣기·CSV. 오류 줄은 건너뜀
+ *   class.add { name } / class.remove { id }
+ *   students.add { text, classId }           → { students }   줄마다 "이름" 또는 "이름, 반"
+ *   student.update { id, name?, classId? } / student.code { id } / student.remove { id }
+ */
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+
+function answer<T>(request: NextRequest, result: LearnResult<T>, wrap: (value: T) => unknown) {
+  if (result.ok) return jsonWithCors(request, wrap(result.value));
+  return bad(request, result.error, result.error === "NOT_FOUND" ? 404 : result.error === "HAS_PROBLEMS" || result.error === "SAME_NAME" ? 409 : 400);
+}
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const auth = requestAuth(request);
+  if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "learn");
+  if (off) return off;
+  const tenant = await readTenant(currentTenant());
+  if (!tenant || !isTenantOwner(tenant, auth.accountId)) return bad(request, "NOT_OWNER", 403);
+  const action = typeof body.action === "string" ? body.action : "";
+  const ok = { ok: true };
+
+  switch (action) {
+    case "outline":
+      return jsonWithCors(request, await learnOutline());
+    case "unit.add":
+      return answer(request, await addUnit(body.name), (unit) => ({ unit }));
+    case "unit.rename":
+      return answer(request, await renameUnit(body.id, body.name), (unit) => ({ unit }));
+    case "unit.move":
+      return answer(request, await moveUnit(body.id, body.by), (units) => ({ units }));
+    case "unit.remove":
+      return answer(request, await removeUnit(body.id), () => ok);
+    case "concept.add":
+      return answer(request, await addConcept(body.unit, body.name), (unit) => ({ unit }));
+    case "concept.rename":
+      return answer(request, await renameConcept(body.id, body.name), (unit) => ({ unit }));
+    case "concept.remove":
+      return answer(request, await removeConcept(body.id), () => ok);
+    case "problems":
+      return jsonWithCors(request, { problems: await listProblems(body.concept) });
+    case "problem.save": {
+      const problem = body.problem && typeof body.problem === "object" ? (body.problem as Record<string, unknown>) : null;
+      if (!problem) return bad(request, "NO_PROBLEM");
+      return answer(request, await saveProblem(problem), (saved) => ({ problem: saved }));
+    }
+    case "problem.remove":
+      return answer(request, await removeProblem(body.id), () => ok);
+    case "import":
+      return answer(request, await importProblems(body.text, body.dryRun !== false), (report) => report);
+    case "class.add":
+      return answer(request, await addClass(body.name), (klass) => ({ class: klass }));
+    case "class.remove":
+      return answer(request, await removeClass(body.id), () => ok);
+    case "students.add":
+      return answer(request, await addStudents(body.text, body.classId), (students) => ({ students }));
+    case "student.update":
+      return answer(request, await updateStudent(body.id, { name: body.name, classId: body.classId }), (student) => ({ student }));
+    case "student.code":
+      return answer(request, await resetCode(body.id), (student) => ({ student }));
+    case "student.remove":
+      return answer(request, await removeStudent(body.id), () => ok);
+    default:
+      return bad(request, "UNKNOWN_ACTION");
+  }
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

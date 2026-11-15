@@ -39,6 +39,13 @@ export const TEMPLATES: TenantTemplate[] = [
     settings: { club: { joinMode: "open" } },
   },
   {
+    id: "academy",
+    label: "학원",
+    modules: { club: true, learn: true, meet: false, dating: false },
+    brand: { name: "우리 학원", description: "학생마다 다른 시험지", headline: ["부족한 곳부터,", "한 문제씩"], colors: BLUE, themeColor: BLUE.night },
+    settings: { club: { joinMode: "approval" } },
+  },
+  {
     id: "local",
     label: "지역 번개",
     modules: { club: false, meet: true, dating: false },

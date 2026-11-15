@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runWithTenant } from "@community/core/server/tenant.ts";
+import {
+  addClass,
+  addConcept,
+  addStudents,
+  addUnit,
+  importProblems,
+  learnOutline,
+  listProblems,
+  moveUnit,
+  readStudents,
+  removeClass,
+  removeConcept,
+  removeProblem,
+  removeStudent,
+  removeUnit,
+  resetCode,
+  saveProblem,
+  studentByCode,
+} from "./learnStore.ts";
+
+// KV 접속 정보 없이 메모리로.
+delete process.env.KV_REST_API_URL;
+delete process.env.UPSTASH_REDIS_REST_URL;
+
+const ok = <T,>(result: { ok: true; value: T } | { ok: false; error: string }): T => {
+  if (!result.ok) throw new Error(result.error);
+  return result.value;
+};
+
+test("단원·개념 만들고, 문제가 있으면 지우지 않는다", async () => {
+  await runWithTenant("aca-a", async () => {
+    const unit = ok(await addUnit("2단원 일차함수"));
+    assert.deepEqual(await addUnit(" 2단원  일차함수 "), { ok: false, error: "SAME_NAME" });
+    const withConcept = ok(await addConcept(unit.id, "기울기"));
+    const concept = withConcept.concepts[0];
+    const problem = ok(await saveProblem({ unit: unit.id, concept: concept.id, text: "기울기?", answer: "2", level: 1 }));
+    assert.deepEqual(await removeConcept(concept.id), { ok: false, error: "HAS_PROBLEMS" });
+    assert.deepEqual(await removeUnit(unit.id), { ok: false, error: "HAS_PROBLEMS" });
+    ok(await removeProblem(problem.id));
+    ok(await removeConcept(concept.id));
+    ok(await removeUnit(unit.id));
+    assert.equal((await learnOutline()).units.length, 0);
+  });
+});
+
+test("문제 고치기: 개념을 옮기면 목록·개수도 옮겨 간다", async () => {
+  await runWithTenant("aca-b", async () => {
+    const unit = ok(await addUnit("1단원"));
+    ok(await addConcept(unit.id, "가"));
+    const both = ok(await addConcept(unit.id, "나"));
+    const [a, b] = both.concepts;
+    const p = ok(await saveProblem({ unit: unit.id, concept: a.id, text: "문제", answer: "1" }));
+    ok(await saveProblem({ id: p.id, unit: unit.id, concept: b.id, text: "문제 고침", answer: "1" }));
+    assert.equal((await listProblems(a.id)).length, 0);
+    assert.equal((await listProblems(b.id))[0].text, "문제 고침");
+    const outline = await learnOutline();
+    assert.equal(outline.problemCount, 1);
+    assert.deepEqual(outline.units[0].counts, { [a.id]: 0, [b.id]: 1 });
+    assert.deepEqual(await saveProblem({ unit: unit.id, concept: "000000000000", text: "x", answer: "1" }), { ok: false, error: "NO_CONCEPT" });
+  });
+});
+
+test("단원 순서 옮기기", async () => {
+  await runWithTenant("aca-move", async () => {
+    const one = ok(await addUnit("1단원"));
+    ok(await addUnit("2단원"));
+    const moved = ok(await moveUnit(one.id, 1));
+    assert.deepEqual(
+      moved.map((u) => u.name),
+      ["2단원", "1단원"],
+    );
+  });
+});
+
+test("가져오기: 미리 보기는 저장하지 않고, 넣으면 단원·개념을 만들고 오류 줄만 건너뛴다", async () => {
+  await runWithTenant("aca-c", async () => {
+    const text = "단원,개념,난이도,문제,정답\n2단원,기울기,기본,문제1,2\n2단원,기울기,심화,문제2,3\n2단원,y절편,,문제3,\n";
+    const preview = ok(await importProblems(text, true));
+    assert.equal(preview.added, 2);
+    assert.deepEqual(preview.newConcepts, ["2단원 > 기울기"]);
+    assert.equal((await learnOutline()).problemCount, 0);
+
+    const report = ok(await importProblems(text, false));
+    assert.equal(report.added, 2);
+    assert.deepEqual(report.errors, [{ line: 4, error: "NO_ANSWER" }]);
+    const outline = await learnOutline();
+    assert.equal(outline.units.length, 1);
+    assert.deepEqual(
+      outline.units[0].concepts.map((c) => c.name),
+      ["기울기"],
+    );
+    const list = await listProblems(outline.units[0].concepts[0].id);
+    assert.deepEqual(
+      list.map((p) => [p.text, p.level]),
+      [
+        ["문제2", 3],
+        ["문제1", 1],
+      ],
+    );
+    // 다시 가져오면 같은 단원·개념에 붙는다.
+    ok(await importProblems("단원,개념,문제,정답\n 2단원 ,기울기,문제4,5", false));
+    assert.equal((await learnOutline()).units[0].counts[outline.units[0].concepts[0].id], 3);
+  });
+  // 다른 가게에는 없다.
+  assert.equal((await runWithTenant("aca-other", () => learnOutline())).problemCount, 0);
+});
+
+test("반·학생: 명단 붙여넣기, 없는 반은 만들고, 코드로 찾고, 코드 바꾸면 옛 코드는 못 쓴다", async () => {
+  await runWithTenant("aca-d", async () => {
+    const klass = ok(await addClass("중2-A"));
+    const added = ok(await addStudents("학생1\n학생2, 중2-B\n", klass.id));
+    assert.equal(added.length, 2);
+    assert.equal(added[0].classId, klass.id);
+    assert.notEqual(added[1].classId, klass.id);
+    assert.equal(new Set(added.map((s) => s.code)).size, 2);
+    assert.equal((await studentByCode(added[0].code))?.name, "학생1");
+
+    const old = added[0].code;
+    const changed = ok(await resetCode(added[0].id));
+    assert.notEqual(changed.code, old);
+    assert.equal(await studentByCode(old), null);
+    assert.equal((await studentByCode(changed.code))?.id, added[0].id);
+
+    ok(await removeClass(klass.id));
+    assert.equal((await readStudents())[0].classId, null);
+    ok(await removeStudent(added[1].id));
+    assert.equal(await studentByCode(added[1].code), null);
+    assert.equal((await learnOutline()).students.length, 1);
+  });
+});

@@ -12,9 +12,10 @@ import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
+import { LearnAdmin } from "./LearnAdmin";
 
 /**
- * 가게 관리자 화면(/admin?t=<가게>): 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
+ * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[] };
@@ -27,7 +28,7 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"brand" | "people" | "reports" | "usage" | "billing">("brand");
+  const [tab, setTab] = useState<"learn" | "brand" | "people" | "reports" | "usage" | "billing">("brand");
   const [usage, setUsage] = useState<UsageMonth[] | null>(null);
   const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
@@ -131,6 +132,7 @@ export function AdminScreen() {
       </header>
       <Tabs
         tabs={[
+          ...(me.config.modules.learn ? [{ id: "learn" as const, label: "학습" }] : []),
           { id: "brand", label: "가게 꾸미기" },
           { id: "people", label: "회원" },
           { id: "reports", label: "신고" },
@@ -142,6 +144,7 @@ export function AdminScreen() {
       />
       <ErrorLine error={error} />
 
+      {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">
           <BrandForm
