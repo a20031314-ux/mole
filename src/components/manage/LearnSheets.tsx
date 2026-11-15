@@ -7,6 +7,7 @@ import { KINDS, PRESETS, type Kind, type Ratio } from "@/lib/learn/compose";
 import type { LearnOutline } from "@/lib/learn/rules";
 import { Button, Chip, Field, inputClass } from "../ui";
 import { Section } from "./parts";
+import { SheetHints } from "./LearnPlaySettings";
 
 /**
  * 시험지(M3): 만들기(유형·비율·문항 수·이번 진도), 보기(문항마다 고른 이유), 그 자리 채점(O/X → 회차 = 시험지 이름), 인쇄(/learn/print).
@@ -235,6 +236,7 @@ export function SheetView({ id, busy, run, onBack, backLabel }: { id: string; bu
         <a className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[14px]" href={printUrl({ ids: [sheet.id] }, true)} target="_blank" rel="noopener">
           정답지 포함
         </a>
+        <SheetHints id={sheet.id} open={sheet.hintsOpen === true} busy={busy} run={run} />
         {sheet.student && (
           <Chip on={grading} onClick={() => setGrading(!grading)}>
             채점

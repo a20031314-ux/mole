@@ -35,14 +35,16 @@ import {
   resetCode,
   saveProblem,
   updateStudent,
+  setSheetHints,
   type LearnResult,
 } from "@/lib/server/learnStore";
+import { makeShare, readReveal, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 
 export const dynamic = "force-dynamic";
 
 /**
  * 학습(학원) 관리 — 로그인 + 그 가게 관리자(owners). 화면은 /admin?t=<가게> "학습" 탭.
- * 학생 화면(입장 코드로 풀기)은 M5에서 따로 연다.
+ * 학생 풀기(입장 코드)는 /api/learn/student, 학부모 리포트(링크)는 /api/learn/share.
  *
  *   outline                                  → LearnOutline   단원·개념(개념별 문제 수)·반·학생
  *   unit.add { name } / unit.rename { id, name } / unit.move { id, by: -1|1 } / unit.remove { id }
@@ -67,6 +69,10 @@ export const dynamic = "force-dynamic";
  *   sheets { student? , classId? }           → { sheets }   새것부터 30장(문항 목록만)
  *   sheet.get { ids?: [], batch? }           → { academy, sheets }   문제 내용·학생 이름 붙여서(인쇄·채점), academy = 가게 이름(시험지 머리말)
  *   sheet.remove { id }
+ *   sheet.hints { id, open }                 → { sheet }    공개 설정이 "강사 허용"일 때 이 시험지 힌트 열기/닫기
+ *
+ *   reveal / reveal.save { settings }        → { settings } 힌트·해설 공개 설정(solve.ts RevealSettings)
+ *   share.get { student } / share.make { student } / share.remove { student }   → { share: { key, at } | null }   학부모 링크(다시 만들면 옛 링크는 끊김)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -154,6 +160,19 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, { academy: tenant.brand.name ?? brand.name, sheets: await readSheets(body.batch !== undefined ? await batchIds(body.batch) : body.ids) });
     case "sheet.remove":
       return answer(request, await removeSheet(body.id), () => ok);
+    case "sheet.hints":
+      return answer(request, await setSheetHints(body.id, body.open), (sheet) => ({ sheet }));
+    case "reveal":
+      return jsonWithCors(request, { settings: await readReveal() });
+    case "reveal.save":
+      return jsonWithCors(request, { settings: await saveReveal(body.settings) });
+    case "share.get":
+      return jsonWithCors(request, { share: await shareFor(body.student) });
+    case "share.make":
+      return answer(request, await makeShare(body.student), (share) => ({ share }));
+    case "share.remove":
+      await removeShare(body.student);
+      return jsonWithCors(request, { share: null });
     default:
       return bad(request, "UNKNOWN_ACTION");
   }
