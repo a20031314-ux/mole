@@ -17,13 +17,14 @@ import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
 import { RecordAdmin } from "./RecordAdmin";
+import { BookAdmin } from "./BookAdmin";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
-type Tab = "learn" | "record" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
+type Tab = "learn" | "record" | "book" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
 
 const noSubscribe = () => () => {};
 
@@ -139,7 +140,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" ? "max-w-5xl" : "max-w-2xl"}`}>
+    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
         <p className="text-[13px] text-muted">{ROLE_LABELS[me.role]} · {me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
@@ -149,6 +150,7 @@ export function AdminScreen() {
 
       {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "record" && me.config.modules.record && <RecordAdmin />}
+      {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} manage={can(me.role, "book.manage")} />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">
           <BrandForm
@@ -294,6 +296,7 @@ function Center({ text, children }: { text: string; children?: React.ReactNode }
 const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "learn", label: "학습", area: "learn", module: "learn" },
   { id: "record", label: "기록", area: "record", module: "record" },
+  { id: "book", label: "예약", area: "book.desk", module: "book" },
   { id: "brand", label: "가게 꾸미기", area: "brand" },
   { id: "people", label: "회원", area: "members" },
   { id: "staff", label: "직원", area: "staff" },

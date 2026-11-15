@@ -479,7 +479,7 @@ export function StaffForm({
         <Field label="아이디 또는 이메일">
           <input className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)} />
         </Field>
-        <select aria-label="역할" className={`${inputClass} w-auto`} value={role} onChange={(e) => setRole(e.target.value as StaffView["role"])}>
+        <select aria-label="역할" className="rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink" value={role} onChange={(e) => setRole(e.target.value as StaffView["role"])}>
           {STAFF_ROLES.map((r) => (
             <option key={r.id} value={r.id}>
               {r.label}

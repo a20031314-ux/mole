@@ -100,7 +100,7 @@
 - **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
-- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
 - **홈 화면 설치(웹앱)**: 화면이 가게 설정을 받으면 `<link rel="manifest">`·`apple-touch-icon`을 그 가게 주소로 걸고 `public/sw.js`(캐시 없는 최소 서비스 워커, 운영 빌드에서만)를 등록 → 안드로이드 크롬은 "앱 설치", 아이폰은 홈 화면에 추가하면 가게 이름·아이콘으로 설치(`src/lib/install.ts`). **`/install?t=<가게>`**는 네이버 플레이스·카톡·매장 QR에 거는 설치 안내: 앱 안 브라우저(네이버·카톡 등)면 바깥 브라우저로 다시 열기(안드로이드 크롬 intent·카톡 openExternal, iOS 네이버는 링크 복사 + Safari로 열기 단계), 크롬은 설치 버튼, Safari는 공유 → 홈 화면에 추가 단계. 앱(Capacitor) 안에서는 하지 않고, `/install`은 앱 빌드에서 뺌.
 - **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
 
@@ -131,11 +131,18 @@
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `push:v1:subs:<계정>` (가게별) | 알림 받는 기기(웹 푸시 구독: 주소·키, 최근 5대). 보내다가 끊긴(404·410) 구독은 지움 | 계정 삭제까지 |
 | `push:v1:log` · `push:v1:day:<YYYYMMDD>` (가게별) | 관리자가 직접 보낸 알림(최근 30개), 하루 보낸 횟수(한국 날짜, 20번) | 400일 / 2일 |
+| `book:v1:products` · `book:v1:slots` · `book:v1:settings` (가게별) | 이용권 종류(횟수권 N회·D일 / 기간권 D일, 가격 표시), 주간 시간표(요일·시작·길이·정원·강사·켜짐), 취소 마감 시간·예약 받는 날·대기 | 지울 때까지 |
+| `book:v1:passes:<계정>` · `book:v1:holders` (가게별) | 회원 이용권(최근 30개: 남은 횟수·시작·끝·발급한 사람·메모), 이용권을 받은 계정(점수 = 마지막 발급) | 계정 삭제까지 |
+| `book:v1:s:<시간표>.<YYYYMMDD>` · `book:v1:mine:<계정>` (가게별) | 회차 예약(계정·시각·쓴 이용권·출석 시각)·대기(순서대로), 내가 예약·대기한 회차(점수 = 시작) | 회차 뒤 120일 / 계정 삭제까지 |
+| `book:v1:visits:<YYYYMM>` · `book:v1:in:<계정>:<날>` · `book:v1:desk` · `book:v1:lock` (가게별) | 출석 기록(계정·시각·회차 또는 자유 이용·이용권·QR/직접), 그날 출석했는지, 매장 출석 QR 키, 예약·취소·출석을 하나씩 처리하는 잠금 | 400일 / 2일 / 바꿀 때까지 / 5초 |
+| `role:v1:staff` (가게별) | 직원 역할 `{id, role: manager \| staff, at, by}` 최대 100명(관리자는 가게 설정 `owners`) | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
 **가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 학습(학습 모듈이 켜진 가게), 가게 꾸미기(이름·문구·색, 홈 화면 아이콘, 설치 주소 복사), 회원·가게 안 정지, 알림 보내기, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
 **알림(웹 푸시)**(`core/server/webPush.ts`·`pushStore.ts`, 의존성 없음): 내 정보 화면 "알림 켜기" → 브라우저 허락 → 기기 구독을 그 가게·계정에 저장(`/api/push`). 아이폰·아이패드는 홈 화면에 추가한 앱에서만 되므로 Safari에서는 "설치 안내"(`/install`)로 보냄. 앱(Capacitor) 안·서버 키가 없으면 줄을 숨김. 보내는 때: 동호회 공지(회원 전체), 가입 신청(관리자), 가입 승인(그 사람), 모임 참가 신청(방장), 모임 참가 확정(그 사람), 가게 관리자 "알림" 탭에서 직접(이 가게를 쓴 사람 최근 2,000명, 하루 20번). 앱 사건 알림은 응답 뒤(`after`) 보내서 실패해도 원래 동작은 그대로(`src/lib/server/notify.ts`). 누르면 그 가게 앱이 열림(`public/sw.js`). 로그아웃하면 그 기기 구독을 끊음. 푸시 주소는 브라우저 회사 서버(FCM·모질라·WNS·애플)만 받음.
+**예약·이용권·출석 모듈(`book`, 헬스장·PT·필라테스·클래스)**: 회원 "예약" 탭 — 내 이용권(남은 횟수·끝 날짜), 내 예약, 날짜 → 그날 수업(남은 자리, 예약 / 자리 없으면 대기 / 취소). 예약하면 횟수권 1회 차감(기간권은 그대로), 취소 마감(기본 시작 3시간 전) 전에 취소하면 돌려받고 그 뒤면 묻고 안 돌려줌, 노쇼는 그대로. 빈자리가 나면 대기 앞 사람부터 쓸 수 있는 이용권으로 자동 예약 + 알림. 예약은 오늘부터 정한 날 수(기본 7일)까지. 출석: 매장에 붙인 QR(`/checkin?t=<가게>&k=<키>`)을 휴대폰 카메라로 → 지금(시작 1시간 전~끝) 내 예약 수업이면 그 수업 출석, 아니면 자유 이용으로 1회 차감(기간권은 그대로), 하루 한 번. 로그인 전에 찍으면 로그인·시작 화면 뒤 30분 안에 다시 출석 화면으로. 가게 관리자 "예약" 탭: 오늘(날짜 넘기기, 수업별 예약·대기 명단, 출석 표시, 관리자 취소 = 늘 1회 돌려줌 + 알림, 그날 출석 기록), 회원 이용권(이름 찾기, 발급 → 알림, 남은 횟수·끝 날짜 고치기, 지우기), 시간표(요일·시작·길이·정원·강사, 켜기/끄기 — 앞으로 예약이 있으면 못 지움), 이용권 종류(판매 중/꺼짐), 출석 QR(인쇄·주소 복사·QR 바꾸기 = 옛 QR 무효), 설정. 결제는 이 모듈이 하지 않음(이용권은 관리자가 발급). 예약·취소·출석은 가게 단위 잠금으로 하나씩 처리해 마지막 자리가 겹쳐 빠지지 않음. 규칙 `src/lib/book/rules.ts`, 저장 `src/lib/server/bookStore.ts`.
+**역할·권한**(`core/server/staffStore.ts` 누가 무슨 역할, `src/lib/roles.ts` 무엇을 할 수 있는지): 관리자(가게 `owners`, 운영자가 정함) · 매니저 · 강사·코치. 관리자가 `/admin` "직원" 탭에서 아이디·이메일로 매니저·강사를 정함. 매니저 = 직원 정하기·결제·가게 꾸미기 빼고 전부(회원 정지·신고·사용량·알림·학습·기록·예약 관리), 동호회 운영진(공지·가입 승인)도 됨. 강사·코치 = 학습·기록 전부, 예약은 오늘 명단·출석 표시·회원 이용권 보기·출석 QR 보기, 회원 목록 보기(정지 못 함). 관리자 화면은 역할에 맞는 탭만 보이고, 서버도 동작마다 막음(403 `NOT_ALLOWED`). 지점 구분은 아직 없음(지점마다 가게).
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
@@ -143,7 +150,7 @@
 **기록 모듈(`record`, 체대입시·유소년 스포츠·태권도)**: 관리자 화면 "기록" 탭(기록 모듈이 켜진 가게는 이 탭부터, PC에서 넓게) — ① 반(처음 화면): 반 카드(학생 수·기록 있는 학생·마지막 회차·종목별 반 평균) → 학생 카드(목표 기준표 점수·가장 많이 좋아진 종목·마지막 회차), "표"로 학생 × 종목 최근 값(반 평균보다 좋으면 강조색)과 평균 줄 → 학생: 문장 한 줄, 목표 점수(종목별 점수 막대, 다음 점수 줄까지 남은 값, 집중 종목 2개 = 잃은 점수가 크고 다음 줄에 가까운 것), 종목별 추이(좋은 방향이 위 — 작을수록 좋은 종목은 축을 뒤집음, 반 평균·목표 점선), 목표 고르기, 코치 한 줄, 학부모 링크(`/record/report?t=<가게>&k=<열쇠>`, 로그인 없음, 다른 학생 이름·기준표 원본은 안 보냄), 회차별 기록 표. ② 기록 입력: 반 × 종목 표에 회차(비우면 오늘 "11/15", 최근 회차 칩)를 골라 숫자 입력, 바꾼 칸만 저장(빈칸 = 지우기, 숫자가 아니면 하나도 저장 안 함). ③ 종목·기준표: 종목(단위·클수록/작을수록 좋음·소수 자리, 순서·지우기 — 지워도 기록은 남음), 기준표(이름 + 종목마다 "값 점수" 줄). ④ 명단: 학습 모듈과 같은 반·학생 명단(`learn:v1:classes`·`students`, 입장 코드는 안 보임). 학생을 지우면(학습·기록 어느 쪽에서든) 기록·목표·메모·링크도 같이 지움. 규칙은 `src/lib/record/rules.ts`, 저장은 `src/lib/server/recordStore.ts`. 업종 템플릿 "체대입시·유소년 스포츠"(`sports`: 동호회 공지 + 기록).
 데이팅이 꺼진 가게(동호회·모임만)에서는 프로필에 "만나고 싶은 사람"·추천 보이기·본인인증 줄을 숨깁니다(성별·태어난 해·지역은 모임 자리·목록에 써서 남김).
 
-**업종 템플릿**(`src/lib/templates.ts`): 동호회·러닝 크루·스터디·학원(동호회 공지 + 학습)·체대입시·유소년 스포츠(동호회 공지 + 기록)·지역 번개·소개팅. `/ops`에서 새 가게를 만들 때 고르면 모듈·이름·설명·문구·색·설정이 채워짐(직접 적은 칸이 우선).
+**업종 템플릿**(`src/lib/templates.ts`): 동호회·러닝 크루·스터디·학원(동호회 공지 + 학습)·체대입시·유소년 스포츠(동호회 공지 + 기록)·헬스장·PT(동호회 공지 + 예약, 바로 가입)·지역 번개·소개팅. `/ops`에서 새 가게를 만들 때 고르면 모듈·이름·설명·문구·색·설정이 채워짐(직접 적은 칸이 우선).
 
 **가게 안 프로필**: 데이팅 프로필(성별·지역·사진)도 가게마다 따로입니다 — 같은 계정이라도 가게에 처음 들어오면 프로필부터 만듭니다(가게끼리 사진·나이가 새지 않게).
 
@@ -168,6 +175,7 @@
 | `/api/dm` | `inbox` · `open` · `poll` · `send` · `unsend` · `hide` |
 | `/api/social` | `blocked` · `block` · `unblock` · `report` |
 | `/api/verify` | `status` · `verify` |
+| `/api/book` | 회원: `home` · `book` · `cancel` · `checkin` · `visits` / 가게 관리자: `board` · `slots` · `slot.save/remove` · `products` · `product.save/remove` · `people` · `passes` · `pass.issue/adjust/remove` · `attend` · `kick` · `settings`/`settings.save` · `desk`/`desk.rotate` · `visits.all` (예약 모듈) |
 | `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
@@ -177,7 +185,7 @@
 | `/api/learn/share` | 로그인 없음, 링크 열쇠: `report` |
 | `/api/record` | 가게 관리자만(기록 모듈): `outline` · `event.save/move/remove` · `standard.save/remove` · `class.add/remove` · `students.add` · `student.update/code/remove`(명단은 학습과 같은 것) · `entry.sheet` · `entry.save` · `classes` · `class` · `student` · `target.set` · `note.set` · `share.get/make/remove` |
 | `/api/record/share` | 로그인 없음, 링크 열쇠: `report` |
-| `/api/admin` | `me` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/admin` | `me`(내 역할 포함) · `staff` · `staff.set` · `staff.remove` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
 | `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
@@ -195,7 +203,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test          # 단위 테스트 153개
+npm test          # 단위 테스트 169개
 npm run typecheck
 npm run lint
 npm run build     # 웹·API (Vercel이 쓰는 빌드)
