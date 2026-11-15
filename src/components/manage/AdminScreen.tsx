@@ -13,9 +13,10 @@ import { BillingSummary, BrandForm, InstallForm, MemberList, ReportList, Section
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
+import { LearnAdmin } from "./LearnAdmin";
 
 /**
- * 가게 관리자 화면(/admin?t=<가게>): 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
+ * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[] };
@@ -28,7 +29,7 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"brand" | "people" | "reports" | "usage" | "billing">("brand");
+  const [tab, setTab] = useState<"learn" | "brand" | "people" | "reports" | "usage" | "billing">("brand");
   const [usage, setUsage] = useState<UsageMonth[] | null>(null);
   const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
@@ -53,7 +54,11 @@ export function AdminScreen() {
         if (!alive) return;
         // 관리자 화면도 가게 색으로(brand.css 토큰).
         for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
-        setMe(next);
+        setMe((before) => {
+          // 처음 들어올 때만: 학습 모듈이 켜진 가게(학원)는 학습 탭부터.
+          if (!before && next.config.modules.learn) setTab("learn");
+          return next;
+        });
         setError(null);
       },
       (caught) => alive && setError(caught),
@@ -125,13 +130,14 @@ export function AdminScreen() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
+    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" ? "max-w-5xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
         <p className="text-[13px] text-muted">{me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
       </header>
       <Tabs
         tabs={[
+          ...(me.config.modules.learn ? [{ id: "learn" as const, label: "학습" }] : []),
           { id: "brand", label: "가게 꾸미기" },
           { id: "people", label: "회원" },
           { id: "reports", label: "신고" },
@@ -143,6 +149,7 @@ export function AdminScreen() {
       />
       <ErrorLine error={error} />
 
+      {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">
           <BrandForm

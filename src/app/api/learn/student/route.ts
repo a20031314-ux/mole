@@ -1,0 +1,83 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { readTenant } from "@community/core/server/tenantStore.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
+import { brand } from "../../../../../brand.config";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 학생 풀기 — 계정 없이 입장 코드로. 화면은 /learn?t=<가게>.
+ * 로그인 뒤에는 body.key(열쇠)로 학생을 알아본다. 열쇠가 틀리거나 코드를 다시 만들었으면 401 SIGNED_OUT.
+ *
+ *   login { code }                              → { key, name }   같은 곳에서 한 시간 20번(TOO_MANY_TRIES)
+ *   academy                                     → { academy }     입장 화면 머리말(가게 이름)
+ *   home { key }                                → { academy, name, className, sheets, practiceLeft }   내 시험지 + 반 공통(진행 수)
+ *   sheet { key, id }                           → { id, title, mask, items }   문항: 연 힌트만, 답·해설은 다 푼 뒤에만
+ *   hint { key, sheet, problem }                → { item }   다음 힌트(공개 설정에 막히면 HINT_LOCKED)
+ *   answer { key, sheet, problem, given, ms? }  → { item }   다 풀면 채점 기록(회차 = 시험지 이름)
+ *   practice { key }                            → { id }     보충형 10문제 연습(하루 3장, PRACTICE_LIMIT)
+ *   ask { key, sheet, problem, step?, text }    → { ask }    문제(또는 해설 step번째 단계)에 질문 달기(하루 20개, ASK_LIMIT)
+ *   logout { key }
+ */
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_TRIES" || error === "PRACTICE_LIMIT" || error === "ASK_LIMIT" ? 429 : 400);
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const off = await moduleOffResponse(request, "learn");
+  if (off) return off;
+  const action = typeof body.action === "string" ? body.action : "";
+  const academy = async () => (await readTenant(currentTenant()))?.brand.name ?? brand.name;
+
+  if (action === "academy") return jsonWithCors(request, { academy: await academy() });
+  if (action === "login") {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip") ?? "";
+    const result = await studentLogin(body.code, ip);
+    return result.ok ? jsonWithCors(request, result.value) : bad(request, result.error, statusOf(result.error));
+  }
+  if (action === "logout") {
+    await studentLogout(body.key);
+    return jsonWithCors(request, { ok: true });
+  }
+
+  const student = await studentFromKey(body.key);
+  if (!student) return bad(request, "SIGNED_OUT", 401);
+  switch (action) {
+    case "home":
+      return jsonWithCors(request, { academy: await academy(), ...(await studentHome(student)) });
+    case "sheet": {
+      const result = await openSheet(student, body.id);
+      return result.ok ? jsonWithCors(request, result.value) : bad(request, result.error, statusOf(result.error));
+    }
+    case "hint":
+    case "answer": {
+      const result = await playStep(student, { sheet: body.sheet, problem: body.problem, given: body.given, ms: body.ms, hint: action === "hint" });
+      return result.ok ? jsonWithCors(request, { item: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
+    case "ask": {
+      const result = await addAsk(student, { sheet: body.sheet, problem: body.problem, step: body.step, text: body.text });
+      return result.ok ? jsonWithCors(request, { ask: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
+    case "practice": {
+      const result = await makePractice(student);
+      return result.ok ? jsonWithCors(request, result.value) : bad(request, result.error, statusOf(result.error));
+    }
+    default:
+      return bad(request, "UNKNOWN_ACTION");
+  }
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });
