@@ -9,6 +9,7 @@ import { brand } from "../../brand.config.ts";
  * - club:   동호회(가입·승인, 공지, 게시판, 회원 목록). 가게 하나 = 동호회 하나.
  * - book:   예약·이용권·출석(헬스장·PT·필라테스·클래스) — 이용권 종류·발급, 주간 시간표·정원·대기, 매장 QR 출석.
  * - learn:  학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.
+ * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  *
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
  */
@@ -17,10 +18,11 @@ export const MODULES: readonly ModuleDef[] = [
   { id: "meet", label: "지역 모임", billing: "monthly" },
   { id: "club", label: "동호회(가입·공지·게시판)", billing: "monthly" },
   { id: "learn", label: "학습(문제은행·반·학생)", billing: "monthly" },
+  { id: "record", label: "기록(종목·회차·목표 점수)", billing: "monthly" },
   { id: "book", label: "예약·이용권·출석", billing: "monthly" },
 ] as const;
 
-export type ModuleId = "dating" | "meet" | "club" | "learn" | "book";
+export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book";
 
-/** 기본 가게(main)는 brand.config 그대로, 동호회·학습은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, book: false, ...brand.features };
+/** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
+export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, ...brand.features };

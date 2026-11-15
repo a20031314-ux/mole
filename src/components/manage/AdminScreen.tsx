@@ -14,10 +14,11 @@ import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@co
 import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
+import { RecordAdmin } from "./RecordAdmin";
 import { BookAdmin } from "./BookAdmin";
 
 /**
- * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
+ * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[] };
@@ -30,7 +31,7 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"learn" | "book" | "brand" | "people" | "push" | "reports" | "usage" | "billing">("brand");
+  const [tab, setTab] = useState<"learn" | "record" | "book" | "brand" | "people" | "push" | "reports" | "usage" | "billing">("brand");
   const [usage, setUsage] = useState<UsageMonth[] | null>(null);
   const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
@@ -58,8 +59,9 @@ export function AdminScreen() {
         // 관리자 화면도 가게 색으로(brand.css 토큰).
         for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
         setMe((before) => {
-          // 처음 들어올 때만: 학습 모듈이 켜진 가게(학원)는 학습 탭부터.
+          // 처음 들어올 때만: 학습 모듈이 켜진 가게(학원)는 학습 탭부터, 기록 모듈(체대입시·스포츠)은 기록 탭부터.
           if (!before && next.config.modules.learn) setTab("learn");
+          else if (!before && next.config.modules.record) setTab("record");
           else if (!before && next.config.modules.book) setTab("book");
           return next;
         });
@@ -135,7 +137,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
+    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
         <p className="text-[13px] text-muted">{me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
@@ -143,6 +145,7 @@ export function AdminScreen() {
       <Tabs
         tabs={[
           ...(me.config.modules.learn ? [{ id: "learn" as const, label: "학습" }] : []),
+          ...(me.config.modules.record ? [{ id: "record" as const, label: "기록" }] : []),
           ...(me.config.modules.book ? [{ id: "book" as const, label: "예약" }] : []),
           { id: "brand", label: "가게 꾸미기" },
           { id: "people", label: "회원" },
@@ -157,6 +160,7 @@ export function AdminScreen() {
       <ErrorLine error={error} />
 
       {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
+      {tab === "record" && me.config.modules.record && <RecordAdmin />}
       {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">

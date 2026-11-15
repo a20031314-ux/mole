@@ -127,6 +127,8 @@ const MESSAGES: Record<string, string> = {
   BAD_BILLING_KEY: "카드 등록을 확인하지 못했어요. 다시 해 주세요.",
   BAD_PRICE: "요금을 다시 적어 주세요.",
   NO_NAME: "이름을 적어 주세요.",
+  BAD_VALUE: "숫자가 아닌 칸이 있어요.",
+  NO_ROWS: "바꾼 칸이 없어요.",
   SAME_NAME: "같은 이름이 이미 있어요.",
   TOO_MANY: "더 넣을 수 없어요.",
   TOO_MANY_UNITS: "단원이 너무 많아요.",
