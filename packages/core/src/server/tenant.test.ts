@@ -37,6 +37,7 @@ test("가게마다 나뉘는 키만 접두어가 붙고, 기본 가게는 그대
   assert.equal(scopeKey("meet:v1:m:1", "club"), "t:club:meet:v1:m:1");
   assert.equal(scopeKey("social:v1:reports", "club"), "t:club:social:v1:reports");
   assert.equal(scopeKey("learn:v1:units", "club"), "t:club:learn:v1:units");
+  assert.equal(scopeKey("record:v1:events", "club"), "t:club:record:v1:events");
   // 계정·차단·인증·가게 목록은 서비스 전체에 하나.
   assert.equal(scopeKey("account:v1:x", "club"), "account:v1:x");
   assert.equal(scopeKey("social:v1:block:x", "club"), "social:v1:block:x");
