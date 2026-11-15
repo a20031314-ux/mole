@@ -125,10 +125,13 @@
 | `learn:v1:share:<열쇠>` · `learn:v1:shareOf:<학생>` (가게별) | 학부모 리포트 링크 → 학생, 학생의 지금 링크(새로 만들거나 끊으면 옛 링크는 안 열림, 학생을 지우면 같이 지움) | 180일 |
 | `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
+| `push:v1:subs:<계정>` (가게별) | 알림 받는 기기(웹 푸시 구독: 주소·키, 최근 5대). 보내다가 끊긴(404·410) 구독은 지움 | 계정 삭제까지 |
+| `push:v1:log` · `push:v1:day:<YYYYMMDD>` (가게별) | 관리자가 직접 보낸 알림(최근 30개), 하루 보낸 횟수(한국 날짜, 20번) | 400일 / 2일 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
-**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 학습(학습 모듈이 켜진 가게), 가게 꾸미기(이름·문구·색, 홈 화면 아이콘, 설치 주소 복사), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
+**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 학습(학습 모듈이 켜진 가게), 가게 꾸미기(이름·문구·색, 홈 화면 아이콘, 설치 주소 복사), 회원·가게 안 정지, 알림 보내기, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
+**알림(웹 푸시)**(`core/server/webPush.ts`·`pushStore.ts`, 의존성 없음): 내 정보 화면 "알림 켜기" → 브라우저 허락 → 기기 구독을 그 가게·계정에 저장(`/api/push`). 아이폰·아이패드는 홈 화면에 추가한 앱에서만 되므로 Safari에서는 "설치 안내"(`/install`)로 보냄. 앱(Capacitor) 안·서버 키가 없으면 줄을 숨김. 보내는 때: 동호회 공지(회원 전체), 가입 신청(관리자), 가입 승인(그 사람), 모임 참가 신청(방장), 모임 참가 확정(그 사람), 가게 관리자 "알림" 탭에서 직접(이 가게를 쓴 사람 최근 2,000명, 하루 20번). 앱 사건 알림은 응답 뒤(`after`) 보내서 실패해도 원래 동작은 그대로(`src/lib/server/notify.ts`). 누르면 그 가게 앱이 열림(`public/sw.js`). 로그아웃하면 그 기기 구독을 끊음. 푸시 주소는 브라우저 회사 서버(FCM·모질라·WNS·애플)만 받음.
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
@@ -158,13 +161,14 @@
 | `/api/dm` | `inbox` · `open` · `poll` · `send` · `unsend` · `hide` |
 | `/api/social` | `blocked` · `block` · `unblock` · `report` |
 | `/api/verify` | `status` · `verify` |
+| `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
 | `/api/club` | `home` · `join` · `leave` · `post` · `remove` · `members` · `approve` · `reject` · `kick` · `mode` (동호회 모듈) |
 | `/api/learn` | 가게 관리자만(학습 모듈): `outline` · `unit.add/rename/move/remove` · `concept.add/rename/remove` · `problems` · `problem.save/remove` · `import`(`dryRun` 기본 참) · `class.add/remove` · `students.add` · `student.update/code/remove` · `grade.sheet` · `grade.save` · `report.student`(채점 기록 포함) · `report.class`(학생 카드 요약 포함) · `classes`(반 카드) · `sheet.make` · `sheets` · `sheet.get`(가게 이름 포함) · `sheet.remove` · `sheet.hints` · `reveal`/`reveal.save` · `share.get/make/remove` · `asks` · `asks.settle` |
 | `/api/learn/student` | 로그인 없음, 입장 코드(학습 모듈): `academy` · `login`(한 시간 20번) · `home` · `sheet` · `hint` · `answer` · `practice`(하루 3장) · `ask`(하루 20개) · `logout` — 로그인 뒤 `key` |
 | `/api/learn/share` | 로그인 없음, 링크 열쇠: `report` |
-| `/api/admin` | `me` · `brand` · `icon` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/admin` | `me` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
 | `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
@@ -182,7 +186,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test          # 단위 테스트 73개 (코어 54 + 데이팅 10 + 모임 9)
+npm test          # 단위 테스트 153개
 npm run typecheck
 npm run lint
 npm run build     # 웹·API (Vercel이 쓰는 빌드)
@@ -208,6 +212,7 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `ADULT_VERIFY_REQUIRED` | 출시 때 `1` | 본인인증한 사람끼리만 |
 | `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 알림 | 웹 푸시 키(`node scripts/vapid-keys.mjs`로 만들어 직접 넣음, 비밀 키는 서버에만), 연락처 `mailto:…`. 없으면 알림 줄·보내기가 숨음. 키를 바꾸면 기존 구독은 다시 켜야 함 |
 | `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
 | `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |

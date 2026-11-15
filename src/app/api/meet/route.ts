@@ -1,5 +1,6 @@
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { notifyLater } from "@/lib/server/notify";
 import { countUsage } from "@community/core/server/usageStore.ts";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
@@ -160,6 +161,7 @@ async function handlePOST(request: NextRequest) {
     const result = await apply(me, profile.gender, meet.id);
     if ("error" in result) return bad(request, result.error, 409);
     await countUsage({ apply: 1 });
+    notifyLater([meet.host], { body: `${meet.area} 모임에 참가 신청이 왔어요`, tag: `meet-${meet.id}` }, me);
     return jsonWithCors(request, { meet: await viewOf(meet, me) });
   }
   if (action === "cancel") {
@@ -178,7 +180,9 @@ async function handlePOST(request: NextRequest) {
     }
     if (action === "approve" && (await blockedEitherWay(me, body.target))) return bad(request, "BLOCKED", 403);
     const result = await decide(me, meet.id, body.target, action === "approve");
-    return "error" in result ? bad(request, result.error, 409) : jsonWithCors(request, { ok: true });
+    if ("error" in result) return bad(request, result.error, 409);
+    if (action === "approve") notifyLater([body.target], { body: `${meet.area} 모임 참가가 확정됐어요`, tag: `meet-${meet.id}` });
+    return jsonWithCors(request, { ok: true });
   }
 
   // 단체방 채팅 — 원본 groupStore가 들어온 사람인지 본다.
