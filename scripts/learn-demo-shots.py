@@ -51,7 +51,7 @@ with sync_playwright() as p:
     mj.locator("nav button").first.click(); mj.wait_for_timeout(600)
     mj.locator("text=질문 남기기").click(); mj.wait_for_timeout(300)
     if mj.locator("button:has-text('해설 1')").count(): mj.locator("button:has-text('해설 1')").click()
-    mj.fill("textarea[aria-label='질문']", "왜 이 단계에서 부호가 바뀌는지 모르겠어요")
+    mj.fill("textarea[aria-label='질문']", "이 식으로 왜 바꾸는지 모르겠어요")
     mj.locator("textarea[aria-label='질문']").scroll_into_view_if_needed(); shot(mj, "ask-1")
 
     sy = phone(d["students"]["서연"]["code"])
@@ -70,7 +70,7 @@ with sync_playwright() as p:
         ad.goto(f"{B}/admin?t={T}"); ad.wait_for_selector("text=문제은행"); ad.wait_for_timeout(1500)
 
     admin(); shot(ad, "diag-1")                                   # 반 카드
-    ad.locator("button:has-text('중2 A반')").first.click(); ad.wait_for_selector("text=시험지 만들기"); ad.wait_for_timeout(1500)
+    ad.locator("button:has-text('고1 A반')").first.click(); ad.wait_for_selector("text=시험지 만들기"); ad.wait_for_timeout(1500)
     shot(ad, "manage-2")                                          # 학생 프로필 카드
     ad.locator("button[aria-pressed]:has-text('표')").click(); ad.wait_for_timeout(800); shot(ad, "diag-2")   # 숙달도 표
     ad.locator("button[aria-pressed]:has-text('표')").click(); ad.wait_for_timeout(500)
