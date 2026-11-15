@@ -46,6 +46,13 @@ export const TEMPLATES: TenantTemplate[] = [
     settings: { club: { joinMode: "approval" } },
   },
   {
+    id: "gym",
+    label: "헬스장·PT",
+    modules: { club: true, book: true, meet: false, dating: false },
+    brand: { name: "우리 짐", description: "예약하고, QR로 출석하세요", headline: ["오늘 운동,", "예약부터"], colors: GREEN, themeColor: GREEN.night },
+    settings: { club: { joinMode: "open" } },
+  },
+  {
     id: "local",
     label: "지역 번개",
     modules: { club: false, meet: true, dating: false },

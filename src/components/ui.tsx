@@ -150,6 +150,16 @@ const MESSAGES: Record<string, string> = {
   PRACTICE_LIMIT: "오늘 연습은 다 만들었어요.",
   ASK_LIMIT: "오늘 질문은 다 남겼어요.",
   BAD_STATUS: "처리 방법을 다시 골라 주세요.",
+  NO_PASS: "쓸 수 있는 이용권이 없어요.",
+  SESSION_FULL: "자리가 다 찼어요.",
+  BOOK_CLOSED: "예약할 수 없는 시간이에요.",
+  NO_SESSION: "없는 수업이에요.",
+  NOT_BOOKED: "예약 내역이 없어요.",
+  BAD_KEY: "출석 QR이 바뀌었어요. 매장의 새 QR을 찍어 주세요.",
+  BOOK_BUSY: "잠시 뒤 다시 눌러 주세요.",
+  HAS_BOOKINGS: "예약이 있는 수업이에요. 먼저 끄거나 예약을 취소해 주세요.",
+  BAD_SLOT: "요일·시작 시각·길이·정원을 확인해 주세요.",
+  BAD_PRODUCT: "이름·횟수·기간을 확인해 주세요.",
 };
 
 export function errorText(error: unknown): string {
@@ -250,6 +260,13 @@ export const Icon = {
       <path d="M8 12.4V19M5.5 19h5" />
       <path d="M13 6h6l-.6 6.2a2.4 2.4 0 0 1-2.4 2.2 2.4 2.4 0 0 1-2.4-2.2L13 6Z" />
       <path d="M16 14.4V20M13.5 20h5" />
+    </svg>
+  ),
+  calendar: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+      <path d="m9.5 14.6 1.8 1.8 3.4-3.4" />
     </svg>
   ),
   shield: ({ className }: IconProps) => (
