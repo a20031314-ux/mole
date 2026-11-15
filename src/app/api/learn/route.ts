@@ -39,6 +39,7 @@ import {
   type LearnResult,
 } from "@/lib/server/learnStore";
 import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
+import { removeStudentRecords } from "@/lib/server/recordStore";
 
 export const dynamic = "force-dynamic";
 
@@ -142,8 +143,12 @@ async function handlePOST(request: NextRequest) {
       return answer(request, await updateStudent(body.id, { name: body.name, classId: body.classId }), (student) => ({ student }));
     case "student.code":
       return answer(request, await resetCode(body.id), (student) => ({ student }));
-    case "student.remove":
-      return answer(request, await removeStudent(body.id), () => ok);
+    case "student.remove": {
+      // 명단은 기록 모듈과 같이 쓴다 — 기록·목표·링크도 같이 지운다.
+      const removed = await removeStudent(body.id);
+      if (removed.ok) await removeStudentRecords(body.id as string);
+      return answer(request, removed, () => ok);
+    }
     case "grade.sheet":
       return jsonWithCors(request, await gradeSheet(body.classId, body.concept, body.session));
     case "grade.save":
