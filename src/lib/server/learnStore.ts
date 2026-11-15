@@ -374,6 +374,9 @@ export async function removeStudent(id: unknown): Promise<LearnResult<true>> {
   const student = students.find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
   const share = await kvGetJson<{ key: string }>(`learn:v1:shareOf:${student.id}`);
+  // 그 학생 질문도 지운다(학생 개인 기록).
+  const asks = await kvGetJson<{ student: string }[]>("learn:v1:asks");
+  if (asks?.some((x) => x.student === student.id)) await kvSetJson("learn:v1:asks", asks.filter((x) => x.student !== student.id));
   await kvDelete([codeKey(student.code), attemptsKey(student.id), `learn:v1:shareOf:${student.id}`, ...(share ? [`learn:v1:share:${share.key}`] : [])]);
   await kvSetJson(
     STUDENTS,
@@ -500,12 +503,15 @@ export type ClassCard = {
   graded: number;
   avg: number | null;
   weakest: { concept: string; mastery: number } | null;
+  /** 처리 안 한 학생 질문 수(learnPlay.ts). */
+  asks: number;
 };
 
 /** 반 목록 카드: 학생 수, 반 평균 숙달도, 반에서 가장 낮은 개념(반 평균 기준). */
 export async function classOverview(): Promise<{ classes: ClassCard[]; concepts: ConceptRef[] }> {
   const [classes, students, concepts] = await Promise.all([readClasses(), readStudents(), conceptRefs()]);
   const attempts = new Map(await Promise.all(students.map(async (s) => [s.id, await readAttempts(s.id)] as const)));
+  const openAsks = ((await kvGetJson<{ student: string; status: string }[]>("learn:v1:asks")) ?? []).filter((a) => a.status === "open");
   const card = (id: string, name: string, members: Student[]): ClassCard => {
     const report = classReport(members.map((m) => ({ student: m.id, attempts: attempts.get(m.id) ?? [] })));
     const graded = report.rows.filter((r) => r.attempts > 0);
@@ -518,6 +524,7 @@ export async function classOverview(): Promise<{ classes: ClassCard[]; concepts:
       graded: graded.length,
       avg: avgs.length ? Math.round(avgs.reduce((a, b) => a + b, 0) / avgs.length) : null,
       weakest: low ? { concept: low[0], mastery: low[1] } : null,
+      asks: openAsks.filter((a) => members.some((m) => m.id === a.student)).length,
     };
   };
   const cards = classes.map((c) => card(c.id, c.name, students.filter((s) => s.classId === c.id)));

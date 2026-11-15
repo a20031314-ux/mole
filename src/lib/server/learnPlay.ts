@@ -3,9 +3,11 @@ import { kvDelete, kvGetJson, kvGetNumber, kvIncrBy, kvSetJson } from "@communit
 import { isCode, sameAnswer, type Problem, type Student } from "../learn/rules.ts";
 import { classReport, studentReport, type Attempt, type ConceptRef, type StudentReport } from "../learn/diagnose.ts";
 import { PRESETS } from "../learn/compose.ts";
+import { ASK_LIMITS, cleanAskText, groupAsks, type Ask, type AskGroup, type AskStatus } from "../learn/ask.ts";
 import { afterAnswer, canHint, cleanReveal, EMPTY_ITEM, hintValue, sheetProgress, type ItemState, type RevealSettings } from "../learn/solve.ts";
 import {
   conceptRefs,
+  listProblems,
   listSheets,
   makeSheets,
   readAttempts,
@@ -28,6 +30,8 @@ import {
  *   learn:v1:practice:<학생>:<날>  스스로 만든 연습 수(하루 3장)
  *   learn:v1:share:<열쇠>          학생 아이디(학부모 리포트 링크, 180일)
  *   learn:v1:shareOf:<학생>        { key, at } 그 학생의 지금 링크(다시 만들면 옛 링크는 끊긴다)
+ *   learn:v1:asks                  Ask[] 학생 질문(문제·해설 단계 주석, 최근 3,000개)
+ *   learn:v1:askday:<학생>:<날>    그 학생이 오늘 단 질문 수(하루 20개)
  *
  * 풀이가 끝난 문제는 시험지 이름을 회차로 해서 채점 기록(learn:v1:a:<학생>)에 들어간다 — 종이 채점과 같은 곳.
  */
@@ -143,9 +147,13 @@ export type ItemView = {
   answer?: string;
   /** 다 풀었고 해설 공개가 켜졌을 때만. */
   steps?: string[];
+  /** 이 학생이 이 문제에 단 질문(강사 답 포함). */
+  asks: MyAsk[];
 };
 
-function viewOf(problem: Problem, number: number, state: ItemState, rule: RevealSettings, sheet: Sheet): ItemView {
+export type MyAsk = { id: string; step: number | null; text: string; status: AskStatus; reply: string; at: number };
+
+function viewOf(problem: Problem, number: number, state: ItemState, rule: RevealSettings, sheet: Sheet, mine: Ask[] = []): ItemView {
   return {
     problem: problem.id,
     number,
@@ -162,6 +170,7 @@ function viewOf(problem: Problem, number: number, state: ItemState, rule: Reveal
     correct: state.correct,
     ...(state.done ? { answer: problem.answer } : {}),
     ...(state.done && rule.steps === "after" ? { steps: problem.steps } : {}),
+    asks: mine.filter((a) => a.problem === problem.id).map((a) => ({ id: a.id, step: a.step, text: a.text, status: a.status, reply: a.reply, at: a.at })),
   };
 }
 
@@ -177,7 +186,8 @@ export async function openSheet(student: Student, sheetId: unknown): Promise<Lea
   if (!sheet) return fail("NOT_FOUND");
   const rule = await readReveal();
   const progress = await readProgress(student.id, sheet.id);
-  const items = sheet.items.map((item, i) => viewOf(sheet.problems[item.problem], i + 1, progress[item.problem] ?? EMPTY_ITEM, rule, sheet));
+  const mine = (await readAsks()).filter((a) => a.student === student.id);
+  const items = sheet.items.map((item, i) => viewOf(sheet.problems[item.problem], i + 1, progress[item.problem] ?? EMPTY_ITEM, rule, sheet, mine));
   return done({ id: sheet.id, title: sheet.title, mask: rule.mask, items });
 }
 
@@ -211,7 +221,8 @@ export async function playStep(
     const ms = typeof input.ms === "number" ? input.ms : 0;
     await saveMarks(sheet.title, [{ student: student.id, problem: problem.id, correct: next.correct, hint: hintValue(next), ms }], now);
   }
-  return done(viewOf(problem, index + 1, next, rule, sheet));
+  const mine = (await readAsks()).filter((a) => a.student === student.id);
+  return done(viewOf(problem, index + 1, next, rule, sheet, mine));
 }
 
 /** 스스로 연습 한 장(보충형 10문제, 하루 3장). */
@@ -270,4 +281,73 @@ export async function parentReport(key: unknown): Promise<ParentReport | null> {
   });
   const className = student.classId ? ((await readClasses()).find((c) => c.id === student.classId)?.name ?? "") : "";
   return { name: student.name, className, concepts, report, scores: scores.slice(-12).reverse() };
+}
+
+// ── 학생 질문(문제 주석) ─────────────────────────
+
+const ASKS = "learn:v1:asks";
+
+export async function readAsks(): Promise<Ask[]> {
+  return (await kvGetJson<Ask[]>(ASKS)) ?? [];
+}
+
+/** 학생이 문제(또는 해설 한 단계)에 질문 달기. 자기 시험지 문제에만, 하루 20개. */
+export async function addAsk(
+  student: Student,
+  input: { sheet: unknown; problem: unknown; step?: unknown; text: unknown },
+  now = Date.now(),
+): Promise<LearnResult<MyAsk>> {
+  const text = cleanAskText(input.text, ASK_LIMITS.text);
+  if (!text) return fail("NO_TEXT");
+  const sheet = await sheetForStudent(student, input.sheet);
+  const problem = sheet?.items.some((i) => i.problem === input.problem) ? sheet.problems[input.problem as string] : undefined;
+  if (!sheet || !problem) return fail("NOT_FOUND");
+  const step = Number.isInteger(input.step) && (input.step as number) >= 0 && (input.step as number) < problem.steps.length ? (input.step as number) : null;
+  const counter = `learn:v1:askday:${student.id}:${dayOf(now)}`;
+  if ((await kvIncrBy(counter, 1, 2 * DAY)) > ASK_LIMITS.perDay) return fail("ASK_LIMIT");
+  const ask: Ask = { id: randomBytes(6).toString("hex"), student: student.id, problem: problem.id, concept: problem.concept, step, text, status: "open", reply: "", at: now, doneAt: null };
+  await kvSetJson(ASKS, [...(await readAsks()), ask].slice(-ASK_LIMITS.keep));
+  return done({ id: ask.id, step, text, status: ask.status, reply: "", at: now });
+}
+
+export type AskBoard = {
+  groups: (AskGroup & { number: number; text: string; steps: string[]; names: Record<string, string> })[];
+  open: number;
+};
+
+/** 강사: 반(또는 "all"·"none")의 질문을 문제별로 — 문제 번호·본문·학생 이름 붙여서. */
+export async function askBoard(classId: unknown): Promise<AskBoard> {
+  const students = (await readStudents()).filter((s) => classId === "all" || (classId === "none" ? s.classId === null : s.classId === classId));
+  const ids = new Set(students.map((s) => s.id));
+  const names = Object.fromEntries(students.map((s) => [s.id, s.name]));
+  const asks = (await readAsks()).filter((a) => ids.has(a.student));
+  const groups = groupAsks(asks);
+  const problems = new Map<string, { number: number; text: string; steps: string[] }>();
+  for (const concept of new Set(groups.map((g) => g.concept))) {
+    (await listProblems(concept, 500)).reverse().forEach((p, i) => problems.set(p.id, { number: i + 1, text: p.text, steps: p.steps }));
+  }
+  return {
+    groups: groups.filter((g) => problems.has(g.problem)).map((g) => ({ ...g, ...problems.get(g.problem)!, names })),
+    open: asks.filter((a) => a.status === "open").length,
+  };
+}
+
+/** 강사: 질문들을 "수업에서 다룸"(class) 또는 "답장"(answered)으로, 답 글과 함께. "open"이면 되돌림. */
+export async function settleAsks(idsInput: unknown, statusInput: unknown, replyInput: unknown, now = Date.now()): Promise<LearnResult<{ changed: number }>> {
+  const ids = new Set((Array.isArray(idsInput) ? idsInput : []).filter((v): v is string => typeof v === "string").slice(0, 500));
+  const status: AskStatus | null = statusInput === "class" || statusInput === "answered" || statusInput === "open" ? statusInput : null;
+  if (!status || ids.size === 0) return fail("BAD_STATUS");
+  const reply = cleanAskText(replyInput, ASK_LIMITS.reply);
+  if (status === "answered" && !reply) return fail("NO_TEXT");
+  const asks = await readAsks();
+  let changed = 0;
+  for (const ask of asks) {
+    if (!ids.has(ask.id)) continue;
+    ask.status = status;
+    ask.reply = status === "open" ? "" : reply;
+    ask.doneAt = status === "open" ? null : now;
+    changed++;
+  }
+  if (changed) await kvSetJson(ASKS, asks);
+  return done({ changed });
 }
