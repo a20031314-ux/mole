@@ -5,6 +5,8 @@ import { brand } from "../../brand.config";
 export const metadata: Metadata = {
   title: brand.name,
   description: brand.description,
+  // 홈 화면에 추가하면 주소창 없이 앱처럼. 가게별 이름·아이콘·설치 설정은 화면이 가게 설정을 받고 건다(lib/tenant/client.ts).
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: brand.themeColor, viewportFit: "cover" };

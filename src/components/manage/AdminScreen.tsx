@@ -9,9 +9,10 @@ import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
-import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
+import { BillingSummary, BrandForm, InstallForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
+import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
 
 /**
@@ -156,6 +157,17 @@ export function AdminScreen() {
             brand={me.tenant.brand}
             busy={busy}
             onSave={(brand: TenantBrand) => run(() => admin({ action: "brand", brand }), load)}
+          />
+        </Section>
+      )}
+      {tab === "brand" && (
+        <Section title="홈 화면 앱">
+          <InstallForm
+            iconSrc={iconPath(tenant, me.config.iconAt, 192)}
+            hasIcon={me.config.iconAt !== null}
+            installUrl={`${window.location.origin}${installPath(tenant)}`}
+            busy={busy}
+            onIcon={(icon) => run(() => admin({ action: "icon", icon }), load)}
           />
         </Section>
       )}

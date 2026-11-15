@@ -101,6 +101,7 @@
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
 - **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **홈 화면 설치(웹앱)**: 화면이 가게 설정을 받으면 `<link rel="manifest">`·`apple-touch-icon`을 그 가게 주소로 걸고 `public/sw.js`(캐시 없는 최소 서비스 워커, 운영 빌드에서만)를 등록 → 안드로이드 크롬은 "앱 설치", 아이폰은 홈 화면에 추가하면 가게 이름·아이콘으로 설치(`src/lib/install.ts`). **`/install?t=<가게>`**는 네이버 플레이스·카톡·매장 QR에 거는 설치 안내: 앱 안 브라우저(네이버·카톡 등)면 바깥 브라우저로 다시 열기(안드로이드 크롬 intent·카톡 openExternal, iOS 네이버는 링크 복사 + Safari로 열기 단계), 크롬은 설치 버튼, Safari는 공유 → 홈 화면에 추가 단계. 앱(Capacitor) 안에서는 하지 않고, `/install`은 앱 빌드에서 뺌.
 - **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
 
 | 키 | 내용 | 수명 |
@@ -109,6 +110,7 @@
 | `tenant:v1:index` | 가게 목록(점수 = 만든 시각) | — |
 | `tenant:v1:member:<계정>` | 이 계정이 쓴 가게(계정 삭제 때 가게마다 정리) | 계정 삭제까지 |
 | `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
+| `tenant:v1:icon:<가게>` | 홈 화면 앱 아이콘(png·jpeg·webp data URL, 약 150KB 이하). 버전은 가게 설정의 `iconAt` | 지울 때까지 |
 | `club:v1:members` · `club:v1:pending` (가게별) | 동호회 회원·가입 신청(점수 = 시각). 관리자(가게 owners)는 늘 회원 | 계정 삭제까지 |
 | `club:v1:posts` · `club:v1:notices` · `club:v1:p:<글>` (가게별) | 게시판·공지 목록과 글 한 줄(게시판은 최근 500개) | 지울 때까지 |
 | `learn:v1:units` (가게별) | 학습 단원 → 개념(순서 그대로, 한 덩어리) | 지울 때까지 |
@@ -126,7 +128,7 @@
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
-**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 학습(학습 모듈이 켜진 가게), 가게 꾸미기(이름·문구·색), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
+**가게 관리자 화면 `/admin?t=<가게>`**(그 가게 `owners`로 로그인): 학습(학습 모듈이 켜진 가게), 가게 꾸미기(이름·문구·색, 홈 화면 아이콘, 설치 주소 복사), 회원·가게 안 정지, 신고 보기. 모듈은 요금과 묶여 운영자만 바꿈.
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
@@ -162,10 +164,12 @@
 | `/api/learn` | 가게 관리자만(학습 모듈): `outline` · `unit.add/rename/move/remove` · `concept.add/rename/remove` · `problems` · `problem.save/remove` · `import`(`dryRun` 기본 참) · `class.add/remove` · `students.add` · `student.update/code/remove` · `grade.sheet` · `grade.save` · `report.student`(채점 기록 포함) · `report.class`(학생 카드 요약 포함) · `classes`(반 카드) · `sheet.make` · `sheets` · `sheet.get`(가게 이름 포함) · `sheet.remove` · `sheet.hints` · `reveal`/`reveal.save` · `share.get/make/remove` · `asks` · `asks.settle` |
 | `/api/learn/student` | 로그인 없음, 입장 코드(학습 모듈): `academy` · `login`(한 시간 20번) · `home` · `sheet` · `hint` · `answer` · `practice`(하루 3장) · `ask`(하루 20개) · `logout` — 로그인 뒤 `key` |
 | `/api/learn/share` | 로그인 없음, 링크 열쇠: `report` |
-| `/api/admin` | `me` · `brand` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/admin` | `me` · `brand` · `icon` · `members` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
 | `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
-| `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈), 로그인 없이 |
+| `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
+| `GET /api/tenant/manifest` | 홈 화면 설치 설정(웹 앱 manifest: 가게 이름·색·시작 주소 `/?t=<가게>`·아이콘), 로그인 없이 |
+| `GET /api/tenant/icon?s=192\|512\|180` | 가게 아이콘 — 올린 것, 없으면 가게 색 바탕 + 영문 첫 글자(한글 이름이면 동그라미) |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
 

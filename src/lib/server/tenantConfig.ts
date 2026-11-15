@@ -13,6 +13,8 @@ export type PublicTenantConfig = {
   themeColor: string;
   colors: Record<string, string>;
   modules: Record<string, boolean>;
+  /** 가게 아이콘 버전(올린 시각). null이면 기본 아이콘(가게 색 + 첫 글자). */
+  iconAt: number | null;
 };
 
 export function publicConfigOf(id: string, record: TenantRecord | null): PublicTenantConfig {
@@ -25,6 +27,7 @@ export function publicConfigOf(id: string, record: TenantRecord | null): PublicT
     themeColor: custom.themeColor ?? brand.themeColor,
     colors: { ...(custom.colors ?? {}) },
     modules: resolveModules(MODULES, MODULE_DEFAULTS, record?.modules),
+    iconAt: record?.iconAt ?? null,
   };
 }
 

@@ -36,6 +36,8 @@ const MOVED_FOR_BUILD = [
   // 운영자·가게 관리자 화면은 웹에서만 — 앱(APK)에 싣지 않는다.
   { dir: "ops", backup: "_capacitor_build_backup_ops" },
   { dir: "admin", backup: "_capacitor_build_backup_admin" },
+  // 홈 화면 설치 안내는 웹에서만 — 앱은 이미 설치된 것.
+  { dir: "install", backup: "_capacitor_build_backup_install" },
 ].map(({ dir, backup }) => ({
   name: dir,
   from: path.join(root, "src", "app", dir),
