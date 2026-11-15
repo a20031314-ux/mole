@@ -389,3 +389,62 @@ export function BillingSummary({ billing }: { billing: PublicBilling }) {
     </div>
   );
 }
+
+export type PushPanel = {
+  ready: boolean;
+  perDay: number;
+  log: { at: number; title: string; body: string; sent: number; accounts: number }[];
+};
+
+/** 알림 보내기 — 이 가게에서 알림을 켠 회원에게. 서버 키가 없으면 보내기 칸 대신 상태만. */
+export function PushForm({
+  panel,
+  busy,
+  result,
+  onSend,
+}: {
+  panel: PushPanel;
+  busy: boolean;
+  result: { accounts: number; sent: number } | null;
+  onSend: (title: string, body: string) => Promise<boolean>;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  if (!panel.ready) return <p className="text-[14px] text-muted">알림 준비 중</p>;
+  return (
+    <div className="space-y-4">
+      <Field label="제목">
+        <input className={inputClass} value={title} maxLength={60} placeholder="가게 이름" onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="내용">
+        <textarea className={`${inputClass} min-h-24`} value={body} maxLength={200} onChange={(e) => setBody(e.target.value)} />
+      </Field>
+      <div className="flex items-center gap-3">
+        <Button
+          type="button"
+          disabled={busy || !body.trim()}
+          onClick={async () => {
+            if (await onSend(title, body)) setBody("");
+          }}
+        >
+          보내기
+        </Button>
+        {result && <span className="text-[14px] text-muted">{result.accounts}명 · 기기 {result.sent}대에 보냄</span>}
+        <span className="ml-auto text-[13px] text-muted">하루 {panel.perDay}번</span>
+      </div>
+      {panel.log.length > 0 && (
+        <ul className="divide-y divide-line border-t border-line">
+          {panel.log.map((row) => (
+            <li key={row.at} className="space-y-0.5 py-3 text-[14px]">
+              <div className="flex justify-between gap-3">
+                <span className="truncate">{row.title}</span>
+                <span className="shrink-0 text-muted">{when(row.at)} · {row.accounts}명</span>
+              </div>
+              <p className="text-muted">{row.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -8,11 +8,16 @@ import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { isTenantOwner, listTenantMembers, readTenant, setTenantIcon, updateTenant } from "@community/core/server/tenantStore.ts";
 import { billingConfigured, cancelBilling, publicBilling, readBilling, registerCard } from "@community/core/server/billing.ts";
 import { readUsage } from "@community/core/server/usageStore.ts";
+import { BROADCAST_PER_DAY, logBroadcast, notifyAccounts, pushReady, readBroadcasts, takeBroadcastSlot } from "@community/core/server/pushStore.ts";
+import { DEFAULT_TENANT } from "@community/core/server/tenant.ts";
+import { appPath, iconPath } from "@/lib/install";
 import { MODULES } from "@/lib/modules";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
 import { publicConfigOf } from "@/lib/server/tenantConfig";
 
 export const dynamic = "force-dynamic";
+// 알림 직접 보내기(push.send)는 회원이 많으면 오래 걸린다.
+export const maxDuration = 60;
 
 /**
  * 가게 관리자(사장님) — 로그인 + 그 가게 관리자 목록(owners)에 있어야 한다. 화면은 /admin?t=<가게>.
@@ -29,6 +34,9 @@ export const dynamic = "force-dynamic";
  *   billing                     → { billing, ready }              월 요금·상태·카드·다음 결제일·최근 결제
  *   card { billingKey }         → { billing }                     카드 등록·바꾸기(포트원 빌링키). 처음·밀린 상태면 바로 결제
  *   cancel                      → { billing }                     해지(다음 결제부터 안 함)
+ *
+ *   push                        → { ready, perDay, log }          알림 보내기 준비(서버 키)·하루 횟수·최근 보낸 것
+ *   push.send { title?, body }  → { report, log }                 이 가게를 쓴 사람(최근 2,000명) 중 알림을 켠 기기에 보냄. 하루 20번
  *
  * 모듈 켜기·끄기와 월 요금은 운영자만 한다(/api/ops).
  */
@@ -86,6 +94,27 @@ async function handlePOST(request: NextRequest) {
   }
 
   if (action === "cancel") return jsonWithCors(request, { billing: publicBilling(await cancelBilling(id)) });
+
+  if (action === "push") {
+    return jsonWithCors(request, { ready: pushReady(), perDay: BROADCAST_PER_DAY, log: await readBroadcasts() });
+  }
+
+  if (action === "push.send") {
+    if (!pushReady()) return bad(request, "PUSH_NOT_READY", 503);
+    const text = typeof body.body === "string" ? body.body.trim().slice(0, 200) : "";
+    const title = typeof body.title === "string" ? body.title.trim().slice(0, 60) : "";
+    if (!text) return bad(request, "NO_TEXT");
+    if (!(await takeBroadcastSlot())) return bad(request, "TOO_MANY_TODAY", 429);
+    const config = publicConfigOf(id, tenant);
+    const shown = id === DEFAULT_TENANT ? null : id;
+    const members = await listTenantMembers(id, 2000);
+    const report = await notifyAccounts(
+      members.map((m) => m.id),
+      { title: title || config.name, body: text, url: appPath(shown), icon: iconPath(shown, config.iconAt, 192), tag: `admin-${Date.now()}` },
+    );
+    await logBroadcast({ at: Date.now(), by: auth.accountId, title: title || config.name, body: text, sent: report.sent, accounts: report.accounts });
+    return jsonWithCors(request, { report, log: await readBroadcasts() });
+  }
 
   if (action === "suspend" || action === "unsuspend") {
     const target = typeof body.target === "string" ? await findAccountId(body.target) : null;

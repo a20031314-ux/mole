@@ -9,7 +9,7 @@ import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
-import { BillingSummary, BrandForm, InstallForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
+import { BillingSummary, BrandForm, InstallForm, MemberList, PushForm, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type PushPanel, type UsageMonth } from "./parts";
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
@@ -29,10 +29,12 @@ export function AdminScreen() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
-  const [tab, setTab] = useState<"learn" | "brand" | "people" | "reports" | "usage" | "billing">("brand");
+  const [tab, setTab] = useState<"learn" | "brand" | "people" | "push" | "reports" | "usage" | "billing">("brand");
   const [usage, setUsage] = useState<UsageMonth[] | null>(null);
   const [billing, setBilling] = useState<{ billing: PublicBilling; ready: boolean } | null>(null);
   const [members, setMembers] = useState<MemberRow[] | null>(null);
+  const [push, setPush] = useState<PushPanel | null>(null);
+  const [pushResult, setPushResult] = useState<{ accounts: number; sent: number } | null>(null);
   const [reports, setReports] = useState<ReportView[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +73,7 @@ export function AdminScreen() {
   useEffect(() => {
     if (!me) return;
     if (tab === "people") void admin<{ members: MemberRow[] }>({ action: "members" }).then((r) => setMembers(r.members), setError);
+    if (tab === "push") void admin<PushPanel>({ action: "push" }).then(setPush, setError);
     if (tab === "reports") void admin<{ reports: ReportView[] }>({ action: "reports" }).then((r) => setReports(r.reports), setError);
     if (tab === "usage") void admin<{ usage: UsageMonth[] }>({ action: "usage" }).then((r) => setUsage(r.usage), setError);
     if (tab === "billing") void admin<{ billing: PublicBilling; ready: boolean }>({ action: "billing" }).then(setBilling, setError);
@@ -140,6 +143,7 @@ export function AdminScreen() {
           ...(me.config.modules.learn ? [{ id: "learn" as const, label: "학습" }] : []),
           { id: "brand", label: "가게 꾸미기" },
           { id: "people", label: "회원" },
+          { id: "push", label: "알림" },
           { id: "reports", label: "신고" },
           { id: "usage", label: "사용량" },
           { id: "billing", label: "결제" },
@@ -183,6 +187,29 @@ export function AdminScreen() {
               busy={busy}
               onSuspend={(id, days) => run(() => admin({ action: "suspend", target: id, days }), reloadMembers)}
               onLift={(id) => run(() => admin({ action: "unsuspend", target: id }), reloadMembers)}
+            />
+          )}
+        </Section>
+      )}
+      {tab === "push" && (
+        <Section title="알림 보내기">
+          {push === null ? (
+            <p className="text-muted">…</p>
+          ) : (
+            <PushForm
+              panel={push}
+              busy={busy}
+              result={pushResult}
+              onSend={async (title, body) => {
+                let ok = false;
+                await run(async () => {
+                  const r = await admin<{ report: { accounts: number; sent: number }; log: PushPanel["log"] }>({ action: "push.send", title, body });
+                  setPushResult(r.report);
+                  setPush((before) => (before ? { ...before, log: r.log } : before));
+                  ok = true;
+                });
+                return ok;
+              }}
             />
           )}
         </Section>

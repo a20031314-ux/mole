@@ -11,6 +11,7 @@ import { countUsage } from "@community/core/server/usageStore.ts";
 import { photoPath } from "@/lib/dating/photoPath";
 import { cardsFor } from "@/lib/server/datingCards";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { notifyLater } from "@/lib/server/notify";
 import { cleanPostText, isJoinMode, type ClubHome, type ClubJoinMode, type ClubPerson, type ClubPost, type ClubPostView } from "@/lib/club/rules";
 import { clubMembers, clubPending, clubRole, decideJoin, joinClub, leaveClub, readNotices, readPosts, removePost, writePost } from "@/lib/server/clubStore";
 
@@ -21,10 +22,10 @@ export const dynamic = "force-dynamic";
  *
  *   home                         → ClubHome   (공지는 누구나, 글·가입 신청은 회원·관리자에게만)
  *   join / leave                 → { role }
- *   post { text, notice? }       → { post }   (공지는 관리자만)
+ *   post { text, notice? }       → { post }   (공지는 관리자만, 공지는 회원에게 알림)
  *   remove { id }                → { ok }     (쓴 사람·관리자)
  *   members                      → { members: ClubPerson[] }   (회원·관리자)
- *   approve / reject / kick { target }   (관리자)
+ *   approve / reject / kick { target }   (관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림)
  *   mode { joinMode }            (관리자) 바로 가입 open / 승인제 approval
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -108,6 +109,7 @@ async function handlePOST(request: NextRequest) {
   if (action === "join") {
     if (inside) return jsonWithCors(request, { role });
     const next = await joinClub(me, joinMode);
+    if (next === "pending") notifyLater(owners, { body: "가입 신청이 왔어요", tag: "club-pending" });
     return jsonWithCors(request, { role: next });
   }
 
@@ -126,6 +128,10 @@ async function handlePOST(request: NextRequest) {
     if (notice && !isOwner) return bad(request, "NOT_OWNER", 403);
     const post = await writePost({ author: me, text, notice });
     await countUsage({ post: 1 });
+    if (notice) {
+      const members = await clubMembers();
+      notifyLater([...owners, ...members.map((m) => m.id)], { body: `공지 · ${text.slice(0, 120)}`, tag: "club-notice" }, me);
+    }
     return jsonWithCors(request, { post: (await views([post], me))[0] });
   }
 
@@ -148,7 +154,9 @@ async function handlePOST(request: NextRequest) {
   if (action === "approve" || action === "reject") {
     const target = typeof body.target === "string" ? await findAccountId(body.target) : null;
     if (!target) return bad(request, "NOT_FOUND", 404);
-    return (await decideJoin(target, action === "approve")) ? jsonWithCors(request, { ok: true }) : bad(request, "NOT_FOUND", 404);
+    if (!(await decideJoin(target, action === "approve"))) return bad(request, "NOT_FOUND", 404);
+    if (action === "approve") notifyLater([target], { body: "가입이 승인됐어요", tag: "club-join" });
+    return jsonWithCors(request, { ok: true });
   }
 
   if (action === "kick") {

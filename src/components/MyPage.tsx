@@ -6,6 +6,9 @@ import type { PublicAccount } from "@community/core/account/shared.ts";
 import { socialApi } from "@/lib/dating/client";
 import type { DatingCard, DatingProfile } from "@/lib/dating/rules";
 import { openAdultVerification, portoneClientReady, submitVerification, type VerifyStatus } from "@community/core/verify/client.ts";
+import { readPushState, turnPushOff, turnPushOn, type PushState } from "@/lib/push/client";
+import { installPath } from "@/lib/install";
+import { clientTenant } from "@community/core/tenantClient.ts";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon, Sheet } from "./ui";
 
@@ -50,6 +53,7 @@ export function MyPage({
   return (
     <div className="flex-1 space-y-10 overflow-y-auto px-5 pb-10">
       {dating && <VerifyRow status={verify} busy={busy} onVerify={() => void verifyNow()} />}
+      <PushRow onError={setError} />
       <ErrorLine error={error} />
 
       <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} />
@@ -74,7 +78,7 @@ export function MyPage({
       )}
 
       <section className="flex flex-col gap-3 border-t border-line pt-6">
-        <Button tone="quiet" onClick={() => void logout()}>
+        <Button tone="quiet" onClick={() => void turnPushOff().catch(() => undefined).then(() => logout())}>
           로그아웃
         </Button>
         <button className="py-2 text-[14px] text-muted hover:text-rose" onClick={() => setConfirmDelete(true)}>
@@ -119,6 +123,49 @@ function VerifyRow({ status, busy, onVerify }: { status: VerifyStatus | null; bu
       <Button className="h-10 px-4 text-[14px]" disabled={!canOpen || busy} onClick={onVerify}>
         {canOpen ? "인증하기" : "준비 중"}
       </Button>
+    </div>
+  );
+}
+
+/** 알림 받기 — 이 기기를 이 가게·계정에 묶거나 끊는다. 서버에 키가 없거나 앱(APK)이면 숨김. */
+function PushRow({ onError }: { onError: (error: unknown) => void }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void readPushState().then(setState).catch(() => setState("unsupported"));
+  }, []);
+
+  if (!state || state === "unsupported") return null;
+
+  async function toggle() {
+    setBusy(true);
+    onError(null);
+    try {
+      setState(state === "on" ? await turnPushOff() : await turnPushOn());
+    } catch (caught) {
+      onError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-2xl border border-line px-4 py-4">
+      <span className="flex flex-col text-[15px]">
+        알림
+        {state === "denied" && <span className="text-[13px] text-muted">브라우저 설정에서 알림이 막혀 있어요</span>}
+        {state === "install" && <span className="text-[13px] text-muted">홈 화면에 추가한 앱에서 켤 수 있어요</span>}
+      </span>
+      {state === "install" ? (
+        <a className="text-[14px] text-marigold" href={installPath(clientTenant())}>
+          설치 안내
+        </a>
+      ) : (
+        <Button className="h-10 px-4 text-[14px]" tone={state === "on" ? "quiet" : "primary"} disabled={busy || state === "denied"} onClick={() => void toggle()}>
+          {state === "on" ? "끄기" : "켜기"}
+        </Button>
+      )}
     </div>
   );
 }
