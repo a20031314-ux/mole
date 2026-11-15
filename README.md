@@ -116,7 +116,7 @@
 | `learn:v1:classes` · `learn:v1:students` · `learn:v1:code:<코드>` (가게별) | 반, 학생 명단(이름 대신 번호·별명 가능), 입장 코드 → 학생 | 지울 때까지 |
 | `learn:v1:a:<학생>` (가게별) | 풀이 기록(문제·개념·맞음·힌트 단계·걸린 시간·회차·시각, 최근 3,000개) | 학생을 지울 때까지 |
 | `learn:v1:sheets` · `learn:v1:sheet:<시험지>` (가게별) | 시험지 목록(최근 2,000장)과 한 장(이름=채점 회차, 학생 또는 반 공통, 묶음, 비율, 진도, 문항 = 문제·몫·난이도·고른 이유) | 지울 때까지 / 2,000장 넘으면 오래된 것부터 |
-| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
+| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 

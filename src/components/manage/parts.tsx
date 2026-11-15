@@ -223,6 +223,7 @@ const USAGE_LABELS: Record<string, string> = {
   apply: "모임 신청",
   like: "좋아요",
   match: "매칭",
+  post: "게시글",
   report: "신고",
 };
 
