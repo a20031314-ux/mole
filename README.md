@@ -111,7 +111,7 @@
 | `tenant:v1:members:<가게>` | 이 가게를 쓴 계정(가게 관리자 회원 목록, 점수 = 마지막 사용) | 계정 삭제까지 |
 | `club:v1:members` · `club:v1:pending` (가게별) | 동호회 회원·가입 신청(점수 = 시각). 관리자(가게 owners)는 늘 회원 | 계정 삭제까지 |
 | `club:v1:posts` · `club:v1:notices` · `club:v1:p:<글>` (가게별) | 게시판·공지 목록과 글 한 줄(게시판은 최근 500개) | 지울 때까지 |
-| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
+| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
