@@ -2,6 +2,7 @@ import type { CommunityHooks } from "@community/core/hooks.ts";
 import { forgetDating, isMatched, pass, unmatch } from "./datingStore.ts";
 import { forgetMeets } from "./meetStore.ts";
 import { forgetClub } from "./clubStore.ts";
+import { forgetBook } from "./bookStore.ts";
 import { cardsFor } from "./datingCards.ts";
 
 /**
@@ -16,11 +17,12 @@ export const hooks: CommunityHooks = {
     await unmatch(me, target);
     await pass(me, target);
   },
-  // 데이팅 프로필·사진·좋아요·매칭, 연 모임 닫기·신청 지우기(그 뒤 코어가 단체방에서 나감).
+  // 데이팅 프로필·사진·좋아요·매칭, 연 모임 닫기·신청 지우기, 이용권(그 뒤 코어가 단체방에서 나감).
   onAccountDelete: async (id) => {
     await forgetDating(id);
     await forgetMeets(id);
     await forgetClub(id);
+    await forgetBook(id);
   },
   // 차단 목록에 사진·나이가 있는 카드로.
   people: cardsFor,

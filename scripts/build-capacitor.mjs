@@ -38,6 +38,8 @@ const MOVED_FOR_BUILD = [
   { dir: "admin", backup: "_capacitor_build_backup_admin" },
   // 홈 화면 설치 안내는 웹에서만 — 앱은 이미 설치된 것.
   { dir: "install", backup: "_capacitor_build_backup_install" },
+  // 매장 QR 출석은 휴대폰 카메라 → 웹 주소로 열린다.
+  { dir: "checkin", backup: "_capacitor_build_backup_checkin" },
 ].map(({ dir, backup }) => ({
   name: dir,
   from: path.join(root, "src", "app", dir),

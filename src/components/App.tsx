@@ -11,16 +11,19 @@ import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
 import { Meetups } from "./Meetups";
 import { Club } from "./Club";
+import { Book } from "./Book";
+import { PENDING_CHECKIN } from "./CheckinScreen";
 import { MyPage } from "./MyPage";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import type { ModuleId } from "@/lib/modules";
 
-type Tab = "club" | "discover" | "likes" | "meet" | "chats" | "me";
+type Tab = "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
 const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
   { id: "club", label: "홈", icon: () => <Icon.home />, feature: "club" },
+  { id: "book", label: "예약", icon: () => <Icon.calendar />, feature: "book" },
   { id: "discover", label: "추천", icon: () => <Icon.cards />, feature: "dating" },
   { id: "likes", label: "받은 좋아요", icon: (on) => <Icon.heart filled={on} />, feature: "dating" },
   { id: "meet", label: "모임", icon: () => <Icon.glasses />, feature: "meet" },
@@ -89,6 +92,21 @@ export function App() {
     };
   }, [account]);
 
+  // 로그인 전에 매장 QR을 찍었으면(CheckinScreen) 시작 화면까지 끝낸 뒤 출석으로 돌려보낸다(30분 안).
+  useEffect(() => {
+    if (!account || !profile || profile.photos.length === 0) return;
+    try {
+      const raw = localStorage.getItem(PENDING_CHECKIN);
+      if (!raw) return;
+      localStorage.removeItem(PENDING_CHECKIN);
+      const pending = JSON.parse(raw) as { href?: string; at?: number };
+      const url = pending.href ? new URL(pending.href) : null;
+      if (url && url.origin === window.location.origin && url.pathname === "/checkin" && Date.now() - (pending.at ?? 0) < 30 * 60_000) {
+        window.location.replace(url.href);
+      }
+    } catch {}
+  }, [account, profile]);
+
   if (tenant.state === "missing") return <Splash text="없는 주소예요" />;
   if (!ready || tenant.state === "loading") return <Splash />;
   if (!account) return <LoginScreen headline={tenant.config.headline} />;
@@ -126,6 +144,7 @@ export function App() {
       ) : (
         <>
           {tab === "club" && <Club description={tenant.config.description} />}
+          {tab === "book" && <Book />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}

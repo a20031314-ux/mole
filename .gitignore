@@ -74,6 +74,7 @@ tmp/feature/
 /src/_capacitor_build_backup_ops/
 /src/_capacitor_build_backup_admin/
 /src/_capacitor_build_backup_install/
+/src/_capacitor_build_backup_checkin/
 /tmp/service-map/
 /tmp/shots/
 /tmp/phone-map/
