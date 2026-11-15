@@ -34,6 +34,12 @@ with sync_playwright() as p:
         return pg
     st = phone(d["students"]["준호"]["code"]); shot(st, "solve-1")
     st.locator("button:has-text('11/15 맞춤 숙제')").click(); st.wait_for_selector("text=제출"); st.wait_for_timeout(600)
+    # 그래프가 있는 문제를 찾아 연다(없으면 첫 문제)
+    for i in range(st.locator("nav button").count()):
+        st.locator("nav button").nth(i).click(); st.wait_for_timeout(400)
+        if st.locator("svg[aria-label='그래프']").count(): break
+    else:
+        st.locator("nav button").first.click(); st.wait_for_timeout(400)
     if st.locator("button:has-text('힌트 1/')").count(): st.locator("button:has-text('힌트 1/')").click(); st.wait_for_timeout(800)
     shot(st, "solve-2")
     if st.locator("input[aria-label='답']").count(): st.fill("input[aria-label='답']", "99")

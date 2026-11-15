@@ -6,6 +6,8 @@
  * 반·학생: 학생은 계정이 아니라 학원이 만든 명단. 이름 대신 번호·별명을 써도 된다(개인정보를 덜 받게). 입장 코드로 들어온다(M5).
  */
 
+import { parseGraph } from "./graph.ts";
+
 export const LEARN_LIMITS = {
   units: 200,
   conceptsPerUnit: 100,
@@ -19,6 +21,7 @@ export const LEARN_LIMITS = {
   hint: 500,
   step: 500,
   steps: 10,
+  graph: 2000,
   classes: 100,
   students: 2000,
 } as const;
@@ -43,6 +46,8 @@ export type Problem = {
   steps: string[];
   /** 출처(학원 교재 이름 등) — 다른 학원에 쓰지 않게 표시용. */
   source: string;
+  /** 그래프(글로 적은 그림 설명, `graph.ts`). 없으면 "" 또는 없음(예전 문제). */
+  graph?: string;
   /** 연결된 언어 데이터 열쇠(예: "en:w:abandon", "en:g:e2:3"). 없으면 "". */
   ref: string;
   at: number;
@@ -106,6 +111,8 @@ export function checkProblem(input: Record<string, unknown>): { ok: true; proble
   const choices = [...new Set(list(input.choices, LEARN_LIMITS.choices, LEARN_LIMITS.choice))];
   if (choices.length === 1) return { ok: false, error: "ONE_CHOICE" };
   if (choices.length > 1 && !choices.some((choice) => sameAnswer(choice, answer))) return { ok: false, error: "ANSWER_NOT_IN_CHOICES" };
+  const graph = cleanText(input.graph, LEARN_LIMITS.graph);
+  if (graph && parseGraph(graph).errors.length) return { ok: false, error: "BAD_GRAPH" };
   return {
     ok: true,
     problem: {
@@ -117,6 +124,7 @@ export function checkProblem(input: Record<string, unknown>): { ok: true; proble
       steps: list(input.steps, LEARN_LIMITS.steps, LEARN_LIMITS.step),
       source: cleanLine(input.source, LEARN_LIMITS.name),
       ref: cleanLine(input.ref, 80),
+      graph,
     },
   };
 }
@@ -185,8 +193,9 @@ const COLUMNS: Record<string, string[]> = {
   steps: ["해설", "풀이", "steps", "solution"],
   source: ["출처", "source"],
   ref: ["연결", "ref"],
+  graph: ["그래프", "graph", "그림"],
 };
-export const IMPORT_HEADER = ["단원", "개념", "난이도", "문제", "정답", "보기", "힌트1", "힌트2", "힌트3", "해설", "출처"];
+export const IMPORT_HEADER = ["단원", "개념", "난이도", "문제", "정답", "보기", "힌트1", "힌트2", "힌트3", "해설", "출처", "그래프"];
 /** 보기·해설 안에서 칸을 나누는 기호. */
 const SPLIT = /\s*\|\s*/;
 
@@ -234,6 +243,7 @@ export function planImport(text: string, units: Unit[]): ImportPlan {
       steps: get("steps") ? get("steps").split(SPLIT) : [],
       source: get("source"),
       ref: get("ref"),
+      graph: get("graph"),
     });
     if (!checked.ok) return plan.errors.push({ line, error: checked.error });
     const known = knownUnits.get(nameKey(unit));
@@ -254,7 +264,7 @@ export function planImport(text: string, units: Unit[]): ImportPlan {
 
 /** 양식 파일(머리줄 + 예시 한 줄). */
 export function importTemplate(): string {
-  const example = ["2단원 일차함수", "기울기", "기본", "두 점 (1, 2), (3, 6)을 지나는 직선의 기울기를 구하시오.", "2", "", "기울기 = y의 증가량 ÷ x의 증가량", "x의 증가량: 3 − 1 = 2", "y의 증가량: 6 − 2 = 4", "기울기 = (6 − 2) ÷ (3 − 1) | = 4 ÷ 2 | = 2", "자체 교재"];
+  const example = ["2단원 일차함수", "기울기", "기본", "두 점 (1, 2), (3, 6)을 지나는 직선의 기울기를 구하시오.", "2", "", "기울기 = y의 증가량 ÷ x의 증가량", "x의 증가량: 3 − 1 = 2", "y의 증가량: 6 − 2 = 4", "기울기 = (6 − 2) ÷ (3 − 1) | = 4 ÷ 2 | = 2", "자체 교재", "범위 x -1~5, y -1~7\n직선 y = 2x\n점 A(1, 2) B(3, 6)"];
   const quote = (cell: string) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell);
   return "﻿" + [IMPORT_HEADER, example].map((row) => row.map(quote).join(",")).join("\n") + "\n";
 }

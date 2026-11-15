@@ -141,6 +141,7 @@ const MESSAGES: Record<string, string> = {
   BAD_LEVEL: "난이도를 다시 골라 주세요.",
   ONE_CHOICE: "보기는 두 개 이상이에요.",
   ANSWER_NOT_IN_CHOICES: "정답이 보기에 없어요.",
+  BAD_GRAPH: "그래프 줄을 읽지 못했어요.",
   NO_CLASS: "반을 다시 골라 주세요.",
   TOO_BIG: "한 번에 넣기엔 너무 커요.",
   NO_MARKS: "채점한 칸이 없어요.",

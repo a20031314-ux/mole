@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { learnApi, type SheetDetail } from "@/lib/learn/client";
 import { errorText } from "../ui";
+import { GraphView } from "./GraphView";
 
 /**
  * 시험지 인쇄 화면. 한 장 = 한 쪽(학생마다 쪽 나눔), answers=1이면 시험지마다 정답·해설 쪽을 붙인다.
@@ -74,6 +75,7 @@ export function PrintSheets() {
                     <span className="w-7 shrink-0 text-[16px] font-semibold">{i + 1}.</span>
                     <div className="flex-1 space-y-2">
                       <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{p.text}</p>
+                      <GraphView source={p.graph} width={260} />
                       {p.choices.length > 0 ? (
                         <p className="flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
                           {p.choices.map((c, j) => (

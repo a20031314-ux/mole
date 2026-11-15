@@ -8,6 +8,8 @@ import { Section, Tabs } from "./parts";
 import { AddRow, MiniButton, People } from "./Roster";
 import { Classes } from "./LearnInsight";
 import { PlaySettings } from "./LearnPlaySettings";
+import { GraphView } from "../learn/GraphView";
+import { parseGraph } from "@/lib/learn/graph";
 
 /**
  * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 반(반 카드 → 학생 프로필 → 학생 리포트·채점 기록, 반에서 채점하기),
@@ -222,7 +224,10 @@ function Bank({ outline, busy, run }: { outline: LearnOutline; busy: boolean; ru
                 <li key={p.id} className="rounded-xl bg-surface px-3 py-2.5">
                   <div className="flex gap-2">
                     <span className="w-6 shrink-0 text-[13px] text-muted">{problems.length - i}</span>
-                    <p className="flex-1 whitespace-pre-wrap text-[15px]">{p.text}</p>
+                    <div className="flex-1 space-y-2">
+                      <p className="whitespace-pre-wrap text-[15px]">{p.text}</p>
+                      <GraphView source={p.graph} width={220} />
+                    </div>
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-8 text-[13px] text-muted">
                     <span>{LEVELS[p.level - 1].label}</span>
@@ -286,13 +291,15 @@ function ProblemForm({
   const [hints, setHints] = useState<string[]>([0, 1, 2].map((i) => initial?.hints[i] ?? ""));
   const [steps, setSteps] = useState((initial?.steps ?? []).join("\n"));
   const [source, setSource] = useState(initial?.source ?? "");
+  const [graph, setGraph] = useState(initial?.graph ?? "");
+  const graphErrors = graph.trim() ? parseGraph(graph).errors : [];
 
   return (
     <form
       className="space-y-3 rounded-xl border border-marigold/40 p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave({ level, text, answer, choices: lines(choices), hints: hints.filter((h) => h.trim()), steps: lines(steps), source, ref: initial?.ref ?? "" });
+        onSave({ level, text, answer, choices: lines(choices), hints: hints.filter((h) => h.trim()), steps: lines(steps), source, ref: initial?.ref ?? "", graph });
       }}
     >
       <div className="flex gap-2">
@@ -305,6 +312,20 @@ function ProblemForm({
       <Field label="문제">
         <textarea className={`${inputClass} min-h-24`} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} required />
       </Field>
+      <Field label="그래프 (줄마다 하나, 비우면 없음)">
+        <textarea
+          className={`${inputClass} min-h-20 font-mono text-[13px]`}
+          value={graph}
+          onChange={(e) => setGraph(e.target.value)}
+          maxLength={2000}
+          placeholder={"범위 x -1~5, y -4~4\n곡선 y = x² - 4x + 1\n점 P(2, -3)"}
+        />
+      </Field>
+      {graphErrors.length > 0 ? (
+        <p className="text-[13px] text-rose">{graphErrors.map((e) => `${e.line}줄`).join(", ")}: {errorText(new Error("BAD_GRAPH"))}</p>
+      ) : (
+        <GraphView source={graph} width={260} />
+      )}
       <Field label="정답">
         <input className={inputClass} value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={200} required />
       </Field>
@@ -323,7 +344,7 @@ function ProblemForm({
         <input className={inputClass} value={source} onChange={(e) => setSource(e.target.value)} maxLength={60} />
       </Field>
       <div className="flex gap-2">
-        <Button className="flex-1" disabled={busy || !text.trim() || !answer.trim()}>
+        <Button className="flex-1" disabled={busy || !text.trim() || !answer.trim() || graphErrors.length > 0}>
           저장
         </Button>
         <Button type="button" tone="quiet" onClick={onCancel}>
@@ -375,7 +396,7 @@ function Import({ busy, run }: { busy: boolean; run: Run }) {
       </div>
       <textarea
         className={`${inputClass} min-h-48 font-mono text-[13px]`}
-        placeholder={"단원\t개념\t난이도\t문제\t정답\t보기\t힌트1\t힌트2\t힌트3\t해설\t출처"}
+        placeholder={"단원\t개념\t난이도\t문제\t정답\t보기\t힌트1\t힌트2\t힌트3\t해설\t출처\t그래프"}
         value={text}
         onChange={(e) => {
           setText(e.target.value);

@@ -85,3 +85,12 @@ test("입장 코드·명단", () => {
     { name: "학생2", className: "" },
   ]);
 });
+
+test("그래프 칸: 가져오기에서 읽고, 못 읽는 줄은 BAD_GRAPH", () => {
+  const ok = planImport("단원,개념,문제,정답,그래프\n2단원,꼭짓점,꼭짓점의 y좌표는?,-3,\"곡선 y = x² - 4x + 1\n점 P(2, -3)\"", []);
+  assert.deepEqual(ok.errors, []);
+  assert.equal(ok.rows[0].problem.graph, "곡선 y = x² - 4x + 1\n점 P(2, -3)");
+  const bad = planImport("단원,개념,문제,정답,그래프\n2단원,꼭짓점,꼭짓점의 y좌표는?,-3,예쁘게 그려줘", []);
+  assert.deepEqual(bad.errors, [{ line: 2, error: "BAD_GRAPH" }]);
+  assert.equal(checkProblem({ text: "q", answer: "1" }).ok, true);
+});

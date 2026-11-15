@@ -8,6 +8,7 @@ import type { LearnOutline } from "@/lib/learn/rules";
 import { Button, Chip, Field, inputClass } from "../ui";
 import { Section } from "./parts";
 import { SheetHints } from "./LearnPlaySettings";
+import { GraphView } from "../learn/GraphView";
 
 /**
  * 시험지(M3): 만들기(유형·비율·문항 수·이번 진도), 보기(문항마다 고른 이유), 그 자리 채점(O/X → 회차 = 시험지 이름), 인쇄(/learn/print).
@@ -263,6 +264,7 @@ export function SheetView({ id, busy, run, onBack, backLabel }: { id: string; bu
                 <span className="w-6 shrink-0 text-[15px] font-semibold text-muted">{i + 1}</span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="whitespace-pre-wrap text-[15px]">{p.text}</p>
+                  <GraphView source={p.graph} width={220} />
                   {p.choices.length > 0 && (
                     <p className="text-[14px] text-muted">
                       {p.choices.map((c, j) => `${"①②③④⑤⑥⑦⑧"[j]} ${c}`).join("   ")}
