@@ -193,6 +193,7 @@ const MESSAGES: Record<string, string> = {
   SOLO_LIMIT: "오늘은 더 찍을 수 없어요.",
   SOLO_BUSY: "지금은 사진 읽기가 많아요. 내일 다시 해 주세요.",
   NO_SERVICE: "없는 서비스예요.",
+  INK_TOO_BIG: "필기가 너무 커요. 조금 지우고 저장해 주세요.",
   PDF_LOCKED: "잠긴 PDF는 열 수 없어요.",
   PDF_UNREADABLE: "PDF를 열 수 없어요.",
   BAD_PART: "묶음 번호를 다시 적어 주세요.",

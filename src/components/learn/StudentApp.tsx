@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { studentApi, studentKey, type BookView, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
+import { clientTenant } from "@community/core/tenantClient.ts";
 import { loadTenantConfig } from "@/lib/tenant/client";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { GraphTool } from "./GraphTool";
 import { SnapDetail, SnapHome } from "./SnapParts";
+import { InkPad } from "./InkPad";
 import { BookDetail, BookHome, studentBookApi } from "./BookParts";
 
 /**
@@ -274,6 +276,7 @@ function Solve({ studentKey: key, sheet, error, onError, onBack }: { studentKey:
       <ErrorLine error={error} />
       {item && (
         <Problem
+          scratch={`${sheet.id}:${item.problem}`}
           key={item.problem}
           item={item}
           mask={sheet.mask}
@@ -305,6 +308,7 @@ function Solve({ studentKey: key, sheet, error, onError, onBack }: { studentKey:
 
 function Problem({
   item,
+  scratch,
   mask,
   busy,
   onHint,
@@ -313,6 +317,8 @@ function Problem({
   onNext,
 }: {
   item: ItemView;
+  /** 연습장 필기를 이 기기에 둘 자리(시험지:문제). */
+  scratch: string;
   mask: boolean;
   busy: boolean;
   onHint: () => void;
@@ -334,6 +340,7 @@ function Problem({
         <p className="whitespace-pre-wrap text-[18px] leading-relaxed">{item.text}</p>
         {item.graph && <GraphTool source={item.graph} locked={!item.done} className="mx-auto pt-2" />}
       </div>
+      <Scratch key={scratch} id={scratch} />
 
       {item.hints.length > 0 && (
         <ol className="space-y-1.5">
@@ -595,5 +602,34 @@ function AttendCode({ studentKey: key, open: openAtLoad }: { studentKey: string;
       </div>
       <ErrorLine error={error} />
     </div>
+  );
+}
+
+/** ✏️ 연습장 — 문제 아래 손으로 푸는 칸. 이 기기 브라우저에만 둔다(서버에 안 올림, 문제마다). */
+function Scratch({ id }: { id: string }) {
+  const store = `learn-ink:${clientTenant() ?? "main"}:${id}`;
+  const [open, setOpen] = useState(false);
+  const [ink, setInk] = useState(() => {
+    try {
+      return typeof window !== "undefined" ? (window.localStorage.getItem(store) ?? "") : "";
+    } catch {
+      return "";
+    }
+  });
+  const save = (next: string) => {
+    setInk(next);
+    try {
+      if (next) window.localStorage.setItem(store, next);
+      else window.localStorage.removeItem(store);
+    } catch {
+      /* 저장 못 하는 브라우저: 이 화면 동안만 */
+    }
+  };
+  return open ? (
+    <InkPad value={ink} onChange={save} aspect={4 / 3} tools={[0, 1, 2]} />
+  ) : (
+    <button className="text-[14px] text-marigold" onClick={() => setOpen(true)}>
+      ✏️ 연습장{ink ? " ·" : ""}
+    </button>
   );
 }

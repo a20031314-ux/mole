@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { copyText } from "@/lib/copy";
 import { studentApi, type BookCard, type BookStepInput, type BookView } from "@/lib/learn/client";
-import { groupLabels, itemKey } from "@/lib/learn/book";
+import { groupLabels, itemKey, REASON_NAMES, REASONS, type Reason } from "@/lib/learn/book";
+import { InkPad } from "./InkPad";
 import { Button, Chip, ErrorLine, inputClass } from "../ui";
 
 /**
@@ -125,6 +126,15 @@ export function BookDetail({ api, book: initial, onBack, extra }: { api: BookApi
           ★ 다시 볼 {book.review.length}
         </Chip>
       </div>
+      {book.reasons.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 text-[13px]">
+          {book.reasons.map((r) => (
+            <span key={r.reason} className="rounded-full bg-surface px-2.5 py-1 text-muted">
+              {REASON_NAMES[r.reason]} <span className="text-marigold">{r.count}</span>
+            </span>
+          ))}
+        </div>
+      )}
       <ErrorLine error={error} />
       {only === "review" && book.review.length > 0 && <ReviewList title={book.title} lines={groupLabels(book, book.review)} />}
       {book.parts.map((p) => {
@@ -141,11 +151,12 @@ export function BookDetail({ api, book: initial, onBack, extra }: { api: BookApi
                   <button
                     key={k}
                     onClick={() => pick(at === k ? null : k)}
-                    aria-label={`${n}번${c ? (c.r === "o" ? " 맞음" : " 틀림") : ""}${star.has(k) ? " 다시 볼" : ""}`}
+                    aria-label={`${n}번${c ? (c.r === "o" ? " 맞음" : " 틀림") : ""}${star.has(k) ? " 다시 볼" : ""}${book.notes[k] ? " 메모" : ""}`}
                     className={`relative h-10 min-w-10 rounded-xl border px-2 text-[15px] ${at === k ? "border-ink" : "border-line"} ${c ? (c.r === "o" ? "bg-marigold text-night" : "bg-surface text-muted line-through") : ""}`}
                   >
                     {n}
                     {star.has(k) && <span className="absolute -right-1 -top-1.5 text-[12px] text-marigold">★</span>}
+                    {book.notes[k] && <span className="absolute -bottom-1.5 -right-1 text-[11px]" aria-hidden>📝</span>}
                   </button>
                 );
               })}
@@ -223,9 +234,55 @@ export function BookDetail({ api, book: initial, onBack, extra }: { api: BookApi
                 </Button>
               </div>
             )}
+            <NoteEditor key={at} note={book.notes[at]} busy={busy} onSave={(patch) => step({ op: "note", item: at, ...patch })} />
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 오답노트: 틀린 이유 칩 · 한 줄 메모 · ✏️ 손풀이 필기. 이유는 누르면 바로 저장, 메모·필기는 저장 버튼. */
+function NoteEditor({
+  note,
+  busy,
+  onSave,
+}: {
+  note?: { text: string; reason: Reason | ""; ink: string };
+  busy: boolean;
+  onSave: (patch: { text?: string; reason?: Reason | ""; ink?: string }) => Promise<unknown>;
+}) {
+  const [text, setText] = useState(note?.text ?? "");
+  const [ink, setInk] = useState(note?.ink ?? "");
+  const [drawing, setDrawing] = useState(false);
+  const changed = text.trim() !== (note?.text ?? "") || ink !== (note?.ink ?? "");
+  return (
+    <div className="max-h-[55vh] space-y-2 overflow-y-auto border-t border-line pt-3">
+      <div className="flex flex-wrap gap-1.5">
+        {REASONS.map((r) => (
+          <Chip key={r} on={note?.reason === r} onClick={() => void onSave({ reason: note?.reason === r ? "" : r })}>
+            {REASON_NAMES[r]}
+          </Chip>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input className={`${inputClass} py-2`} value={text} onChange={(e) => setText(e.target.value)} placeholder="메모" maxLength={200} aria-label="메모" />
+        <button
+          type="button"
+          aria-label="손풀이"
+          aria-pressed={drawing}
+          className={`h-10 w-10 shrink-0 rounded-full border ${drawing || ink ? "border-marigold" : "border-line"}`}
+          onClick={() => setDrawing(!drawing)}
+        >
+          ✏️
+        </button>
+        {changed && (
+          <Button className="h-10 shrink-0" disabled={busy} onClick={() => void onSave({ text, ink })}>
+            저장
+          </Button>
+        )}
+      </div>
+      {drawing && <InkPad value={ink} onChange={setInk} aspect={4 / 3} tools={[0, 1, 2]} />}
     </div>
   );
 }

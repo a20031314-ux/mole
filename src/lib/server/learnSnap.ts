@@ -3,6 +3,7 @@ import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvSetJson } 
 import type { Student } from "../learn/rules.ts";
 import { countByConcept, readImage, SNAP_LIMITS, snapView, type Snap, type SnapRead, type SnapStatus, type SnapView } from "../learn/snap.ts";
 import { aiReady, readProblemPhoto } from "./learnAi.ts";
+import { cleanInk } from "../learn/ink.ts";
 import { conceptRefs, readStudents, type LearnResult } from "./learnStore.ts";
 
 /**
@@ -121,11 +122,17 @@ export async function snapHint(student: Student, id: unknown): Promise<LearnResu
   return done(viewWithName(snap, (await conceptMap()).nameOf));
 }
 
-/** 학생: 선생님께 질문(한 번, 고치기 가능). */
-export async function askSnap(student: Student, id: unknown, textInput: unknown): Promise<LearnResult<SnapView>> {
+/** 학생: 선생님께 질문(한 번, 고치기 가능) — 글과 사진 위 표시(필기). ink를 안 보내면 예전 필기 그대로. */
+export async function askSnap(student: Student, id: unknown, textInput: unknown, inkInput?: unknown): Promise<LearnResult<SnapView>> {
   const snap = await mine(student, id);
   if (!snap) return fail("NOT_FOUND");
   const text = typeof textInput === "string" ? textInput.trim().slice(0, SNAP_LIMITS.question) : "";
+  if (inkInput !== undefined) {
+    const ink = cleanInk(inkInput);
+    if (ink === null) return fail("INK_TOO_BIG");
+    snap.ink = ink;
+  }
+  if (!text && !snap.ink) return fail("NO_TEXT");
   snap.question = text;
   if (snap.status === "new") snap.status = "asked";
   await kvSetJson(snapKey(snap.id), snap, Math.max(DAY, Math.round((snap.at + KEEP * 1000 - Date.now()) / 1000)));
@@ -161,15 +168,18 @@ export async function snapBoard(classId: unknown): Promise<SnapBoard> {
   };
 }
 
-/** 강사: 답장(answered)·수업에서 다룸(class)·되돌림(new). */
-export async function settleSnap(idInput: unknown, statusInput: unknown, replyInput: unknown, now = Date.now()): Promise<LearnResult<{ ok: true }>> {
+/** 강사: 답장(answered — 글이나 사진 위 필기)·수업에서 다룸(class)·되돌림(new). */
+export async function settleSnap(idInput: unknown, statusInput: unknown, replyInput: unknown, now = Date.now(), inkInput?: unknown): Promise<LearnResult<{ ok: true }>> {
   if (!isId(idInput)) return fail("NOT_FOUND");
   const status: SnapStatus | null = statusInput === "answered" || statusInput === "class" || statusInput === "new" ? statusInput : null;
   if (!status) return fail("BAD_STATUS");
   const reply = typeof replyInput === "string" ? replyInput.trim().slice(0, SNAP_LIMITS.reply) : "";
-  if (status === "answered" && !reply) return fail("NO_TEXT");
+  const ink = inkInput === undefined ? undefined : cleanInk(inkInput);
+  if (ink === null) return fail("INK_TOO_BIG");
   const snap = await kvGetJson<Snap>(snapKey(idInput));
   if (!snap) return fail("NOT_FOUND");
+  if (ink !== undefined) snap.replyInk = status === "new" ? "" : ink;
+  if (status === "answered" && !reply && !snap.replyInk) return fail("NO_TEXT");
   snap.status = status === "new" ? (snap.question ? "asked" : "new") : status;
   snap.reply = status === "new" ? "" : reply;
   snap.doneAt = status === "new" ? null : now;

@@ -15,6 +15,8 @@ export const BOOK_LIMITS = {
   total: 3000,
   answer: 40,
   rounds: 9,
+  note: 200,
+  notes: 400,
 } as const;
 
 /** 교재 안 한 묶음(단원·챕터). 문제 번호 from~to, 개념을 이어 두면 진단에 들어간다. */
@@ -34,8 +36,16 @@ export type Book = {
 export type Result = "o" | "x";
 export type Cell = { r: Result; a?: string; at: number };
 
-/** 학생 한 명의 그 교재 기록. rounds[0] = 1회독. targets[k] = k+1회독 때 풀 번호(1회독은 [] = 전부). */
-export type Progress = { rounds: Record<string, Cell>[]; targets: string[][]; star: string[] };
+/** 틀린 이유(오답노트). 화면 이름은 REASON_NAMES. */
+export const REASONS = ["calc", "concept", "read", "time"] as const;
+export type Reason = (typeof REASONS)[number];
+export const REASON_NAMES: Record<Reason, string> = { calc: "계산 실수", concept: "개념 모름", read: "문제 잘못 읽음", time: "시간 부족" };
+
+/** 번호 메모(오답노트): 한 줄 메모 · 틀린 이유 · 손풀이 필기(ink.ts 글). */
+export type Note = { text: string; reason: Reason | ""; ink: string; at: number };
+
+/** 학생 한 명의 그 교재 기록. rounds[0] = 1회독. targets[k] = k+1회독 때 풀 번호(1회독은 [] = 전부). notes = 번호 메모. */
+export type Progress = { rounds: Record<string, Cell>[]; targets: string[][]; star: string[]; notes?: Record<string, Note> };
 
 export const emptyProgress = (): Progress => ({ rounds: [{}], targets: [[]], star: [] });
 export const itemKey = (part: string, n: number) => `${part}:${n}`;
@@ -131,7 +141,40 @@ export function cleanProgress(raw: unknown): Progress {
   const rounds = Array.isArray(p.rounds) && p.rounds.length ? p.rounds.slice(0, BOOK_LIMITS.rounds) : [{}];
   const targets = Array.isArray(p.targets) ? p.targets.slice(0, rounds.length) : [];
   while (targets.length < rounds.length) targets.push([]);
-  return { rounds, targets, star: Array.isArray(p.star) ? p.star.filter((k) => typeof k === "string") : [] };
+  const notes = p.notes && typeof p.notes === "object" ? p.notes : undefined;
+  return { rounds, targets, star: Array.isArray(p.star) ? p.star.filter((k) => typeof k === "string") : [], ...(notes ? { notes } : {}) };
+}
+
+/** 번호 메모 고치기. 메모·이유·필기가 다 비면 그 번호 메모를 지운다. ink는 이미 다듬은 글(cleanInk). */
+export function setNote(
+  book: Pick<Book, "parts">,
+  progress: Progress,
+  key: string,
+  input: { text?: unknown; reason?: unknown; ink?: string },
+  now: number,
+): { ok: true; progress: Progress } | { ok: false; error: string } {
+  if (!itemsOf(book).includes(key)) return { ok: false, error: "NOT_FOUND" };
+  const old = progress.notes?.[key];
+  const text = input.text === undefined ? (old?.text ?? "") : typeof input.text === "string" ? input.text.trim().slice(0, BOOK_LIMITS.note) : "";
+  const reason: Reason | "" =
+    input.reason === undefined ? (old?.reason ?? "") : (REASONS as readonly unknown[]).includes(input.reason) ? (input.reason as Reason) : "";
+  const ink = input.ink === undefined ? (old?.ink ?? "") : input.ink;
+  const notes = { ...(progress.notes ?? {}) };
+  if (!text && !reason && !ink) delete notes[key];
+  else {
+    if (!old && Object.keys(notes).length >= BOOK_LIMITS.notes) return { ok: false, error: "TOO_MANY" };
+    notes[key] = { text, reason, ink, at: now };
+  }
+  return { ok: true, progress: { ...progress, notes } };
+}
+
+/** 틀린 이유별 수(많은 순) — 여러 학생 기록을 넘기면 반 합계. */
+export function reasonCounts(progresses: Progress[]): { reason: Reason; count: number }[] {
+  const map = new Map<Reason, number>();
+  for (const p of progresses) for (const n of Object.values(p.notes ?? {})) if (n.reason) map.set(n.reason, (map.get(n.reason) ?? 0) + 1);
+  return REASONS.filter((r) => map.has(r))
+    .map((reason) => ({ reason, count: map.get(reason)! }))
+    .sort((a, b) => b.count - a.count);
 }
 
 // ── 묶음 글로 넣기 ─────────────────────────

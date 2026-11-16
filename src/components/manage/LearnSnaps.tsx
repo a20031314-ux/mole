@@ -6,6 +6,7 @@ import type { LearnOutline, Problem } from "@/lib/learn/rules";
 import type { SnapRead } from "@/lib/learn/snap";
 import { Button, Chip, inputClass } from "../ui";
 import { GraphView } from "../learn/GraphView";
+import { InkPad } from "../learn/InkPad";
 import { ProblemForm } from "./LearnAdmin";
 
 /**
@@ -78,6 +79,8 @@ function SnapCard({ item, outline, busy, run, reload }: { item: SnapBoardItem; o
   const [reply, setReply] = useState(item.reply);
   const [bank, setBank] = useState(false);
   const [concept, setConcept] = useState(item.conceptId);
+  const [replyInk, setReplyInk] = useState(item.replyInk);
+  const [inking, setInking] = useState(false);
   const unit = outline.units.find((u) => u.concepts.some((c) => c.id === concept));
   const date = new Date(item.at);
 
@@ -90,11 +93,24 @@ function SnapCard({ item, outline, busy, run, reload }: { item: SnapBoardItem; o
         </span>
         <span className={`ml-auto text-[13px] ${item.status === "asked" ? "text-marigold" : "text-muted"}`}>{STATUS[item.status]}</span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-        <button onClick={() => setBig(!big)} className="overflow-hidden rounded-xl border border-line" aria-label={big ? "작게" : "크게"}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- 학생이 찍은 사진(data URL) */}
-          <img src={item.image} alt="찍은 문제" className={`w-full object-contain ${big ? "" : "max-h-40"}`} />
-        </button>
+      <div className="grid gap-3 sm:grid-cols-[minmax(180px,40%)_1fr]">
+        <div className="space-y-1">
+          {inking ? (
+            <InkPad key="edit" image={item.image} value={replyInk} onChange={setReplyInk} layers={[item.ink]} tools={[1, 2]} />
+          ) : item.ink || item.replyInk ? (
+            <InkPad key="view" image={item.image} value={item.replyInk} layers={[item.ink]} />
+          ) : (
+            <button onClick={() => setBig(!big)} className="block w-full overflow-hidden rounded-xl border border-line" aria-label={big ? "작게" : "크게"}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- 학생이 찍은 사진(data URL) */}
+              <img src={item.image} alt="찍은 문제" className={`w-full object-contain ${big ? "" : "max-h-40"}`} />
+            </button>
+          )}
+          {!inking && (
+            <button className="text-[13px] text-marigold" onClick={() => setInking(true)}>
+              ✏️ 답장 필기
+            </button>
+          )}
+        </div>
         <div className="space-y-2">
           <p className="whitespace-pre-wrap text-[15px]">{item.text}</p>
           <GraphView source={item.graph} width={220} />
@@ -127,7 +143,14 @@ function SnapCard({ item, outline, busy, run, reload }: { item: SnapBoardItem; o
       )}
       <textarea className={`${inputClass} min-h-16`} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={500} aria-label="답장" />
       <div className="flex flex-wrap gap-2">
-        <Button className="h-10" disabled={busy || !reply.trim()} onClick={() => void run(() => learnApi.settleSnap(item.id, "answered", reply), reload)}>
+        <Button
+          className="h-10"
+          disabled={busy || (!reply.trim() && !(inking ? replyInk : item.replyInk))}
+          onClick={() => void run(() => learnApi.settleSnap(item.id, "answered", reply, inking ? replyInk : undefined), async () => {
+            setInking(false);
+            await reload();
+          })}
+        >
           답장
         </Button>
         <Button tone="quiet" className="h-10" disabled={busy} onClick={() => void run(() => learnApi.settleSnap(item.id, "class", reply), reload)}>

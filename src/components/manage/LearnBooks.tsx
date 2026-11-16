@@ -8,7 +8,7 @@ import {
   type Book,
   type BookBoard,
 } from "@/lib/learn/client";
-import { answersText, itemKey, parseAnswerLines, parseAnswers, parseParts, placeAnswers } from "@/lib/learn/book";
+import { answersText, itemKey, parseAnswerLines, parseAnswers, parseParts, placeAnswers, REASON_NAMES } from "@/lib/learn/book";
 import { openPdf, type PdfBook } from "@/lib/learn/pdf";
 import type { LearnOutline } from "@/lib/learn/rules";
 import { photoToJpeg } from "@/lib/learn/photo";
@@ -19,7 +19,7 @@ import { MiniButton } from "./Roster";
  * 관리자 '학습 → 📘 교재': 종이 교재를 번호로만 등록(이름·쓰는 반·묶음 번호 범위·개념·정답표).
  * 📷 정답 사진으로 빠른 정답 쪽을 읽어 정답표(묶음이 없으면 묶음까지)를 채운다 — 저장은 확인 뒤.
  * 📄 PDF: 잠금 없는 PDF를 브라우저에서 열어 고른 쪽 범위의 정답을 글자로 읽음(AI 없음), 글자가 없는 쪽(스캔본)만 사진 읽기로. 한 번에 30쪽.
- * 회독 보기: 반 학생마다 회독·진행·다시 볼 번호, 반에서 많이 틀린 번호(오답 번호 목록 복사).
+ * 회독 보기: 반 학생마다 회독·진행·다시 볼 번호·틀린 이유, 반에서 많이 틀린 번호(오답 번호 목록 복사)·틀린 이유 합계.
  */
 type Run = (
   work: () => Promise<unknown>,
@@ -656,6 +656,16 @@ function BookBoardView({
               </div>
             </section>
           )}
+          {board.reasons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[14px]">
+              <b className="mr-1 text-[15px]">틀린 이유</b>
+              {board.reasons.map((r) => (
+                <span key={r.reason} className="rounded-full bg-surface px-3 py-1">
+                  {REASON_NAMES[r.reason]} <span className="text-marigold">{r.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
           {board.rows.length === 0 ? (
             <p className="text-muted">학생 없음</p>
           ) : (
@@ -704,6 +714,11 @@ function BookBoardView({
                               {r.review.map((line) => (
                                 <li key={line}>{line}</li>
                               ))}
+                              {r.reasons.length > 0 && (
+                                <li className="text-muted">
+                                  {r.reasons.map((x) => `${REASON_NAMES[x.reason]} ${x.count}`).join(" · ")}
+                                </li>
+                              )}
                             </ul>
                             <button
                               className="shrink-0 text-[14px] text-muted"
