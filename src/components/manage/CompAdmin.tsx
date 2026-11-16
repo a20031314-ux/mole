@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { compApi, compViewUrl, type CompSummary, type Roster, type StoredComp } from "@/lib/comp/client";
 import { compState, dayText, FORMAT_LABELS, isPlayed, type CompFormat, type Match } from "@/lib/comp/rules";
 import { ApiError } from "@community/core/api.ts";
-import { Button, Chip, ErrorLine, Field, inputClass, Sheet } from "../ui";
+import { Button, Chip, ErrorLine, Field, inputClass, LinkBox, Sheet } from "../ui";
 import { CompBoard, stateLabel } from "../comp/CompBoard";
 import { Section } from "./parts";
 
@@ -134,7 +134,6 @@ function CompDetail({ id, roster, onBack }: { id: string; roster: Roster; onBack
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [match, setMatch] = useState<Match | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     compApi.get(id).then((r) => setComp(r.comp), setError);
@@ -208,22 +207,11 @@ function CompDetail({ id, roster, onBack }: { id: string; roster: Roster; onBack
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="공개 링크">
           {comp.share ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-surface px-3 py-2 text-[13px]">{compViewUrl(comp.share)}</code>
-              <Button
-                className="h-10"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(compViewUrl(comp.share!));
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                {copied ? "복사함" : "복사"}
-              </Button>
+            <LinkBox url={compViewUrl(comp.share)}>
               <Button tone="quiet" className="h-10" disabled={busy} onClick={() => window.confirm("링크 끊기") && run(() => compApi.share(comp, false))}>
                 끊기
               </Button>
-            </div>
+            </LinkBox>
           ) : (
             <Button className="h-10" disabled={busy} onClick={() => run(() => compApi.share(comp, true))}>
               링크 만들기

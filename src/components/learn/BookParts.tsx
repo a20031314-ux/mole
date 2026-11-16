@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { copyText } from "@/lib/copy";
 import { studentApi, type BookCard, type BookStepInput, type BookView } from "@/lib/learn/client";
 import { groupLabels, itemKey } from "@/lib/learn/book";
 import { Button, Chip, ErrorLine, inputClass } from "../ui";
@@ -242,8 +243,9 @@ function ReviewList({ title, lines }: { title: string; lines: string[] }) {
       <button
         className="shrink-0 text-muted"
         onClick={() =>
-          void navigator.clipboard.writeText(`${title} 다시 볼\n${lines.join("\n")}`).then(
-            () => {
+          void copyText(`${title} 다시 볼\n${lines.join("\n")}`).then(
+            (ok) => {
+              if (!ok) return void window.prompt("", `${title} 다시 볼\n${lines.join("\n")}`);
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             },

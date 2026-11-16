@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { copyText } from "@/lib/copy";
 import type { TenantBrand } from "@community/core/server/tenantStore.ts";
 import type { Ban } from "@community/core/server/banStore.ts";
 import type { PersonRow, ReportView } from "@/lib/server/manage";
@@ -177,7 +178,7 @@ export function InstallForm({
             type="button"
             tone="quiet"
             onClick={async () => {
-              await navigator.clipboard.writeText(installUrl).catch(() => {});
+              await copyText(installUrl);
               setCopied(true);
             }}
           >

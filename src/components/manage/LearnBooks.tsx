@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
 import {
   learnApi,
   type AnswerRead,
@@ -520,8 +521,9 @@ function BookBoardView({
   }, [book.id, classId]);
 
   const copy = (id: string, text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => {
+    copyText(text).then(
+      (ok) => {
+        if (!ok) return void window.prompt("", text);
         setCopied(id);
         setTimeout(() => setCopied(null), 1500);
       },

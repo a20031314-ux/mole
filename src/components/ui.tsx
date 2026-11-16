@@ -1,6 +1,7 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { copyText } from "@/lib/copy";
 import { ApiError } from "@community/core/api.ts";
 import { AccountRequestError } from "@community/core/account/client.ts";
 
@@ -18,6 +19,47 @@ export function Button({ tone = "primary", className = "", ...props }: ButtonHTM
       {...props}
       className={`h-12 rounded-full px-5 text-[15px] transition disabled:opacity-40 ${TONE[tone]} ${className}`}
     />
+  );
+}
+
+/**
+ * 링크: 줄을 넘겨 끝까지 보이는 주소(누르면 전체 선택) + 복사 + 열기. 복사가 막힌 브라우저면 주소를 선택해 두고 "직접 복사"로 알린다.
+ * children = 오른쪽에 더 붙일 버튼(새 링크·끊기 등).
+ */
+export function LinkBox({ url, children }: { url: string; children?: ReactNode }) {
+  const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
+  const ref = useRef<HTMLParagraphElement>(null);
+  const selectAll = () => {
+    const range = document.createRange();
+    if (!ref.current) return;
+    range.selectNodeContents(ref.current);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  };
+  return (
+    <div className="space-y-2">
+      <p ref={ref} onClick={selectAll} className="select-all break-all rounded-lg border border-line bg-surface px-3 py-2 font-mono text-[13px] leading-relaxed" aria-label="링크">
+        {url}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          className="h-10"
+          onClick={async () => {
+            const ok = await copyText(url);
+            if (!ok) selectAll();
+            setState(ok ? "copied" : "manual");
+            setTimeout(() => setState("idle"), 2500);
+          }}
+        >
+          {state === "copied" ? "복사함" : "복사"}
+        </Button>
+        <a className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[14px]" href={url} target="_blank" rel="noopener">
+          열기
+        </a>
+        {children}
+        {state === "manual" && <span className="text-[13px] text-muted">선택해 둔 주소를 Ctrl+C로 복사해 주세요</span>}
+      </div>
+    </div>
   );
 }
 
