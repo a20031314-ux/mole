@@ -21,11 +21,12 @@ export type Area =
   | "push" // 알림 직접 보내기
   | "learn" // 학습 모듈 전체
   | "record" // 기록 모듈 전체
+  | "comp" // 대회 모듈 전체(만들기·참가자·편성·결과·공개 링크)
   | "book.desk" // 예약: 오늘 명단·출석 표시·출석 기록·QR 보기·회원 이용권 보기
   | "book.manage" // 예약: 이용권 발급·고치기, 시간표, 이용권 종류, 설정, 관리자 취소, QR 바꾸기
   | "pay"; // 회원 결제: 청구 만들기·목록·다시 알림·취소·환불
 
-const STAFF_AREAS: Area[] = ["members", "learn", "record", "book.desk"];
+const STAFF_AREAS: Area[] = ["members", "learn", "record", "comp", "book.desk"];
 const MANAGER_AREAS: Area[] = [...STAFF_AREAS, "suspend", "reports", "usage", "push", "book.manage", "pay"];
 
 export function can(role: TenantRole | null, area: Area): boolean {
