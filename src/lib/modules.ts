@@ -11,6 +11,7 @@ import { brand } from "../../brand.config.ts";
  * - pay:    회원 결제 — 가게 명의 PG로 회비·이용권·수강료 청구, 이용권 직접 구매(결제되면 자동 발급), 환불. PG 키는 운영자가(/ops).
  * - learn:  학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
+ * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
  *
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
  */
@@ -22,9 +23,10 @@ export const MODULES: readonly ModuleDef[] = [
   { id: "record", label: "기록(종목·회차·목표 점수)", billing: "monthly" },
   { id: "book", label: "예약·이용권·출석", billing: "monthly" },
   { id: "pay", label: "회원 결제(청구·이용권 구매)", billing: "monthly" },
+  { id: "comp", label: "대회(대진표·순위표)", billing: "monthly" },
 ] as const;
 
-export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay";
+export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
 
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, pay: false, ...brand.features };
+export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, pay: false, comp: false, ...brand.features };

@@ -17,6 +17,7 @@ import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
 import { RecordAdmin } from "./RecordAdmin";
+import { CompAdmin } from "./CompAdmin";
 import { BookAdmin } from "./BookAdmin";
 import { PayAdmin } from "./PayAdmin";
 
@@ -25,7 +26,7 @@ import { PayAdmin } from "./PayAdmin";
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
-type Tab = "learn" | "record" | "book" | "pay" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
+type Tab = "learn" | "record" | "comp" | "book" | "pay" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
 
 const noSubscribe = () => () => {};
 
@@ -141,7 +142,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
+    <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" || tab === "comp" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
         <p className="text-[13px] text-muted">{ROLE_LABELS[me.role]} · {me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
@@ -151,6 +152,7 @@ export function AdminScreen() {
 
       {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "record" && me.config.modules.record && <RecordAdmin />}
+      {tab === "comp" && me.config.modules.comp && <CompAdmin />}
       {tab === "pay" && me.config.modules.pay && <PayAdmin tenant={tenant} book={Boolean(me.config.modules.book && can(me.role, "book.manage"))} />}
       {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} manage={can(me.role, "book.manage")} />}
       {tab === "brand" && (
@@ -298,6 +300,7 @@ function Center({ text, children }: { text: string; children?: React.ReactNode }
 const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "learn", label: "학습", area: "learn", module: "learn" },
   { id: "record", label: "기록", area: "record", module: "record" },
+  { id: "comp", label: "대회", area: "comp", module: "comp" },
   { id: "book", label: "예약", area: "book.desk", module: "book" },
   { id: "pay", label: "청구", area: "pay", module: "pay" },
   { id: "brand", label: "가게 꾸미기", area: "brand" },

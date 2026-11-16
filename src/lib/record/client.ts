@@ -1,6 +1,8 @@
 import { postAction } from "@community/core/api.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { LearnClass, Student } from "../learn/rules";
+import type { PushTarget } from "../push/client";
+import type { AttendMonth, AttendStats, AttendStatus } from "./attend";
 import type { EventSummary, RecordEvent, ScoreCard, Standard, StudentRecordCard } from "./rules";
 
 /** 화면 → /api/record(가게 관리자). 서버 동작 설명은 app/api/record/route.ts 머리 주석. */
@@ -24,7 +26,10 @@ export type RecordStudentDetail = {
   goals: Record<string, number | null>;
   note: Note | null;
   sentence: string;
+  attendance: StudentAttendance;
 };
+export type StudentAttendance = { month: string; today: string; days: AttendMonth; stats: AttendStats; prev: { month: string; stats: AttendStats } };
+export type AttendSheet = { day: string; today: string; students: { id: string; name: string }[]; marks: Record<string, AttendStatus>; month: Record<string, AttendStats> };
 export type Share = { key: string; at: number };
 
 export const recordApi = {
@@ -50,9 +55,21 @@ export const recordApi = {
   share: (student: string) => call<{ share: Share | null }>("share.get", { student }),
   makeShare: (student: string) => call<{ share: Share }>("share.make", { student }),
   removeShare: (student: string) => call<{ share: null }>("share.remove", { student }),
+  attendSheet: (classId: string, day: string) => call<AttendSheet>("attend.sheet", { classId, day }),
+  saveAttendance: (day: string, rows: { student: string; status: AttendStatus | null }[]) => call<{ day: string; saved: number }>("attend.save", { day, rows }),
 };
 
 export const recordParentUrl = (key: string) => `${window.location.origin}${withTenantQuery(`/record/report?k=${encodeURIComponent(key)}`)}`;
 
 export type RecordParentView = Omit<RecordStudentDetail, "student" | "standards" | "target"> & { place: string; name: string; standardName: string | null };
 export const recordShareApi = { report: (key: string) => postAction<RecordParentView>("/api/record/share", { action: "report", key }) };
+
+/** 학부모 링크 화면의 알림 켜기: 이 기기를 그 학생 보호자 알림에 묶는다. */
+export function parentPushTarget(key: string): PushTarget {
+  const share = <T,>(action: string, body: Record<string, unknown>) => postAction<T>("/api/record/share", { action, key, ...body });
+  return {
+    subscribe: (subscription) => share("push.on", { subscription }),
+    unsubscribe: (endpoint) => share("push.off", { endpoint }),
+    status: (endpoint) => share<{ on: boolean }>("push.status", { endpoint }),
+  };
+}
