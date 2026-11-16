@@ -4,6 +4,7 @@ import type { Attempt, ClassReport, ConceptRef, StudentReport, StudentSummary } 
 import type { Ratio, SheetItem } from "./compose";
 import type { RevealSettings } from "./solve";
 import type { AskGroup, AskStatus } from "./ask";
+import type { SnapRead, SnapStatus, SnapView } from "./snap";
 import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
@@ -48,7 +49,15 @@ export const learnApi = {
   removeShare: (student: string) => call<{ share: null }>("share.remove", { student }),
   asks: (classId: string) => call<AskBoard>("asks", { classId }),
   settleAsks: (ids: string[], status: AskStatus, reply: string) => call<{ changed: number }>("asks.settle", { ids, status, reply }),
+  snaps: (classId: string) => call<SnapBoard>("snaps", { classId }),
+  settleSnap: (id: string, status: SnapStatus, reply: string) => call<{ ok: true }>("snaps.settle", { id, status, reply }),
+  ai: () => call<{ enabled: boolean }>("ai"),
+  readPhoto: (image: string) => call<{ read: SnapRead & { conceptId: string } }>("photo.read", { image }),
 };
+
+export type SnapBoardItem = SnapView & { student: string; studentName: string; steps: string[]; answer: string; level: 1 | 2 | 3; conceptId: string };
+export type SnapBoard = { items: SnapBoardItem[]; counts: { concept: string; count: number }[]; open: number };
+export type { SnapView, SnapStatus };
 
 export type Share = { key: string; at: number };
 export type AskBoard = { groups: (AskGroup & { number: number; text: string; steps: string[]; names: Record<string, string> })[]; open: number };
@@ -116,6 +125,11 @@ export const studentApi = {
   answer: (key: string, sheet: string, problem: string, given: string, ms: number) => play<{ item: ItemView }>("answer", { key, sheet, problem, given, ms }),
   practice: (key: string) => play<{ id: string }>("practice", { key }),
   ask: (key: string, sheet: string, problem: string, step: number | null, text: string) => play<{ ask: MyAsk }>("ask", { key, sheet, problem, step, text }),
+  snaps: (key: string) => play<{ snaps: SnapView[]; left: number; enabled: boolean }>("snaps", { key }),
+  addSnap: (key: string, image: string) => play<{ snap: SnapView }>("snap.add", { key, image }),
+  snap: (key: string, id: string) => play<{ snap: SnapView }>("snap", { key, id }),
+  snapHint: (key: string, id: string) => play<{ snap: SnapView }>("snap.hint", { key, id }),
+  snapAsk: (key: string, id: string, text: string) => play<{ snap: SnapView }>("snap.ask", { key, id, text }),
 };
 
 export type ParentView = {

@@ -5,6 +5,7 @@ import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant } from "@community/core/server/tenantStore.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
+import { addSnap, askSnap, mySnaps, openSnap, snapHint } from "@/lib/server/learnSnap";
 import { brand } from "../../../../../brand.config";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,10 @@ export const dynamic = "force-dynamic";
  *   answer { key, sheet, problem, given, ms? }  → { item }   다 풀면 채점 기록(회차 = 시험지 이름)
  *   practice { key }                            → { id }     보충형 10문제 연습(하루 3장, PRACTICE_LIMIT)
  *   ask { key, sheet, problem, step?, text }    → { ask }    문제(또는 해설 step번째 단계)에 질문 달기(하루 20개, ASK_LIMIT)
+ *   snaps { key }                               → { snaps, left, enabled }   📷 내 사진 질문(사진 없이), 오늘 남은 수, 사진 읽기 켜짐
+ *   snap.add { key, image }                     → { snap }   모르는 문제 찍기 → AI가 읽음(하루 5장 SNAP_LIMIT, 못 읽으면 UNREADABLE·세지 않음)
+ *   snap { key, id } / snap.hint { key, id }    → { snap }   열기(사진 포함) / 다음 힌트
+ *   snap.ask { key, id, text }                  → { snap }   선생님께 질문
  *   logout { key }
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -28,7 +33,16 @@ async function handleOPTIONS(request: NextRequest) {
 }
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
-const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_TRIES" || error === "PRACTICE_LIMIT" || error === "ASK_LIMIT" ? 429 : 400);
+const statusOf = (error: string) =>
+  error === "NOT_FOUND"
+    ? 404
+    : error === "TOO_MANY_TRIES" || error === "PRACTICE_LIMIT" || error === "ASK_LIMIT" || error === "SNAP_LIMIT"
+      ? 429
+      : error === "AI_NOT_SET"
+        ? 503
+        : error === "AI_FAILED"
+          ? 502
+          : 400;
 
 async function handlePOST(request: NextRequest) {
   let body: Record<string, unknown>;
@@ -70,6 +84,22 @@ async function handlePOST(request: NextRequest) {
     case "ask": {
       const result = await addAsk(student, { sheet: body.sheet, problem: body.problem, step: body.step, text: body.text });
       return result.ok ? jsonWithCors(request, { ask: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
+    case "snaps":
+      return jsonWithCors(request, await mySnaps(student));
+    case "snap.add":
+    case "snap":
+    case "snap.hint":
+    case "snap.ask": {
+      const result =
+        action === "snap.add"
+          ? await addSnap(student, body.image)
+          : action === "snap"
+            ? await openSnap(student, body.id)
+            : action === "snap.hint"
+              ? await snapHint(student, body.id)
+              : await askSnap(student, body.id, body.text);
+      return result.ok ? jsonWithCors(request, { snap: result.value }) : bad(request, result.error, statusOf(result.error));
     }
     case "practice": {
       const result = await makePractice(student);
