@@ -6,7 +6,8 @@
  * 반·학생: 학생은 계정이 아니라 학원이 만든 명단. 이름 대신 번호·별명을 써도 된다(개인정보를 덜 받게). 입장 코드로 들어온다(M5).
  */
 
-import { parseGraph } from "./graph.ts";
+import { parseExpr, parseGraph } from "./graph.ts";
+import { sameFunction } from "./graphTool.ts";
 
 export const LEARN_LIMITS = {
   units: 200,
@@ -129,8 +130,9 @@ export function checkProblem(input: Record<string, unknown>): { ok: true; proble
   };
 }
 
-/** 답 비교: 공백·대소문자·전각 마이너스 무시, 숫자는 값으로. */
+/** 답 비교: 공백·대소문자·전각 마이너스 무시, 숫자는 값으로, "y = …" 식은 같은 함수인지(그래프로 그려 낸 답·전개한 식도 정답). */
 export function sameAnswer(given: string, answer: string): boolean {
+  if (/^\s*y\s*=/i.test(given) && /^\s*y\s*=/i.test(answer) && sameFunction(given, answer, parseExpr) === true) return true;
   const norm = (value: string) => value.normalize("NFKC").replace(/[−–—]/g, "-").replace(/\s+/g, "").toLowerCase();
   const a = norm(given);
   const b = norm(answer);

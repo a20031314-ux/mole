@@ -94,3 +94,9 @@ test("그래프 칸: 가져오기에서 읽고, 못 읽는 줄은 BAD_GRAPH", ()
   assert.deepEqual(bad.errors, [{ line: 2, error: "BAD_GRAPH" }]);
   assert.equal(checkProblem({ text: "q", answer: "1" }).ok, true);
 });
+
+test("식 답은 같은 함수면 정답(그래프로 그려 낸 답)", () => {
+  assert.equal(sameAnswer("y = x² - 2x - 3", "y = (x - 1)² - 4"), true);
+  assert.equal(sameAnswer("y=x^2-2x-3", "y = x² - 2x - 3"), true);
+  assert.equal(sameAnswer("y = x² - 2x", "y = (x - 1)² - 4"), false);
+});
