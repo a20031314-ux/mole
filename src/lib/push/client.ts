@@ -66,6 +66,11 @@ function publicKey(): Promise<string | null> {
   return cachedKey;
 }
 
+/** 서버에 알림 키가 있는지(앱 안 브라우저처럼 여기서 못 켜도 "바깥 브라우저로" 안내를 할지 정할 때). */
+export async function pushServerReady(): Promise<boolean> {
+  return (await publicKey()) !== null;
+}
+
 export async function readPushState(target: PushTarget = api): Promise<PushState> {
   if (typeof window === "undefined" || Capacitor.isNativePlatform()) return "unsupported";
   if (!(await publicKey())) return "unsupported";
