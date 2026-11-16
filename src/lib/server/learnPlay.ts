@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { clearSubscriptions } from "@community/core/server/pushStore.ts";
+import { parentPushId, studentAttendance, type StudentAttendance } from "./recordStore.ts";
 import { kvDelete, kvGetJson, kvGetNumber, kvIncrBy, kvSetJson } from "@community/core/server/kv.ts";
 import { isCode, sameAnswer, type Problem, type Student } from "../learn/rules.ts";
 import { classReport, studentReport, type Attempt, type ConceptRef, type StudentReport } from "../learn/diagnose.ts";
@@ -261,10 +263,17 @@ export async function makeShare(studentId: unknown, now = Date.now()): Promise<L
 export async function removeShare(studentId: unknown): Promise<void> {
   const old = await shareFor(studentId);
   if (old) await kvDelete([shareKey(old.key), shareOf(studentId as string)]);
+  // 옛 링크로 켠 보호자 출석 알림도 끊는다(기록 학부모 링크와 같은 구독).
+  if (typeof studentId === "string") await clearSubscriptions(parentPushId(studentId));
+}
+
+/** 학부모 링크 열쇠 → 학생 id(없거나 끊겼으면 null). */
+export async function studentOfLearnShare(key: unknown): Promise<string | null> {
+  return isKey(key) ? kvGetJson<string>(shareKey(key)) : null;
 }
 
 export type SessionScore = { session: string; right: number; total: number };
-export type ParentReport = { name: string; className: string; concepts: ConceptRef[]; report: StudentReport; scores: SessionScore[] };
+export type ParentReport = { name: string; className: string; concepts: ConceptRef[]; report: StudentReport; scores: SessionScore[]; attendance: StudentAttendance };
 
 /** 학부모 화면: 리포트(문장·추이·약점·개념 숙달도) + 회차별 맞힌 수. 문제 본문·답은 보내지 않는다. */
 export async function parentReport(key: unknown): Promise<ParentReport | null> {
@@ -283,7 +292,7 @@ export async function parentReport(key: unknown): Promise<ParentReport | null> {
     return { session, right: rows.filter((a) => a.correct).length, total: rows.length };
   });
   const className = student.classId ? ((await readClasses()).find((c) => c.id === student.classId)?.name ?? "") : "";
-  return { name: student.name, className, concepts, report, scores: scores.slice(-12).reverse() };
+  return { name: student.name, className, concepts, report, scores: scores.slice(-12).reverse(), attendance: await studentAttendance(student.id) };
 }
 
 // ── 학생 질문(문제 주석) ─────────────────────────
