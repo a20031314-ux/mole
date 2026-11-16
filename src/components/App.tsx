@@ -14,10 +14,11 @@ import { Club } from "./Club";
 import { Book } from "./Book";
 import { PENDING_CHECKIN } from "./CheckinScreen";
 import { MyPage } from "./MyPage";
+import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
-import type { ModuleId } from "@/lib/modules";
+import { needsDatingProfile, type ModuleId } from "@/lib/modules";
 
 type Tab = "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
@@ -47,6 +48,7 @@ function tabsFor(modules: Record<string, boolean>, name: string) {
 
 /**
  * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
+ * 프로필: 데이팅·모임이 켜진 가게는 성별·나이·지역·사진, 아니면 이름만(lib/modules.ts needsDatingProfile).
  * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다.
  */
 export function App() {
@@ -54,6 +56,7 @@ export function App() {
   const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
   const TABS = tabsFor(tenant.config.modules, tenant.config.name);
   const dating = Boolean(tenant.config.modules.dating);
+  const full = needsDatingProfile(tenant.config.modules);
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
@@ -93,8 +96,9 @@ export function App() {
   }, [account]);
 
   // 로그인 전에 매장 QR을 찍었거나 결제 링크를 열었으면(CheckinScreen·PayScreen) 시작 화면까지 끝낸 뒤 출석으로 돌려보낸다(30분 안).
+  const started = Boolean(account && (full ? profile && profile.photos.length > 0 : account.profile.nickname.trim()));
   useEffect(() => {
-    if (!account || !profile || profile.photos.length === 0) return;
+    if (!started) return;
     try {
       const raw = localStorage.getItem(PENDING_CHECKIN);
       if (!raw) return;
@@ -105,15 +109,26 @@ export function App() {
         window.location.replace(url.href);
       }
     } catch {}
-  }, [account, profile]);
+  }, [started]);
 
   if (tenant.state === "missing") return <Splash text="없는 주소예요" />;
   if (!ready || tenant.state === "loading") return <Splash />;
   if (!account) return <LoginScreen headline={tenant.config.headline} />;
   if (profile === undefined) return <Splash />;
 
+  // 처음(이름만 받는 가게): 이름을 적으면 시작.
+  if (!full && !started) {
+    return (
+      <main className="mx-auto w-full max-w-md px-5 pb-12 pt-10">
+        <h1 className="mb-8 font-serif text-[32px] leading-tight">이름을 알려 주세요</h1>
+        <ErrorLine error={error} />
+        <NameEditor account={account} first />
+      </main>
+    );
+  }
+
   // 처음: 기본 정보 → 사진 한 장 이상이면 시작.
-  if (!profile || profile.photos.length === 0) {
+  if (full && (!profile || profile.photos.length === 0)) {
     return (
       <main className="mx-auto w-full max-w-md px-5 pb-12 pt-10">
         <h1 className="mb-8 font-serif text-[32px] leading-tight">{profile ? "사진을 올려 주세요" : "나를 소개해요"}</h1>
@@ -123,7 +138,7 @@ export function App() {
     );
   }
 
-  const myPhoto = profile.photos[0] ? photoUrl(account.id, profile.photos[0]) : null;
+  const myPhoto = profile?.photos[0] ? photoUrl(account.id, profile.photos[0]) : null;
   // 본인인증은 데이팅(추천·좋아요)에만 건다.
   const locked = dating && verify?.required && verify.state !== "verified";
 
@@ -147,9 +162,9 @@ export function App() {
           {tab === "book" && <Book />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
-          {tab === "meet" && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
+          {tab === "meet" && profile && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
           {tab === "chats" && <ChatList refreshKey={chatsKey} onOpen={setChat} />}
-          {tab === "me" && <MyPage account={account} profile={profile} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
+          {tab === "me" && <MyPage account={account} profile={full ? profile : null} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
         </>
       )}
 

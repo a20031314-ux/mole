@@ -11,6 +11,7 @@ import { openAdultVerification, portoneClientReady, submitVerification, type Ver
 import { readPushState, turnPushOff, turnPushOn, type PushState } from "@/lib/push/client";
 import { installPath } from "@/lib/install";
 import { clientTenant } from "@community/core/tenantClient.ts";
+import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon, Sheet } from "./ui";
 
@@ -23,7 +24,8 @@ export function MyPage({
   dating = true,
 }: {
   account: PublicAccount;
-  profile: DatingProfile;
+  /** null이면 이름만 받는 가게(NameEditor). */
+  profile: DatingProfile | null;
   verify: VerifyStatus | null;
   onProfile: (profile: DatingProfile) => void;
   onVerify: (status: VerifyStatus) => void;
@@ -59,7 +61,7 @@ export function MyPage({
       <PayRow />
       <ErrorLine error={error} />
 
-      <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} />
+      {profile ? <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} /> : <NameEditor account={account} />}
 
       {blocked.length > 0 && (
         <section className="space-y-3">
