@@ -6,6 +6,7 @@ import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
 import { loadTenantConfig } from "@/lib/tenant/client";
 import { Button, ErrorLine, inputClass } from "../ui";
+import { GraphView } from "./GraphView";
 
 /**
  * 학생 화면(/learn?t=<가게>): 입장 코드 → 내 시험지 → 한 문제씩 풀기(힌트 단계 공개, 다 푼 뒤 정답·해설 단계, 해설 숫자 가리기).
@@ -292,6 +293,7 @@ function Problem({
           {item.number}번 · {LEVEL[item.level]}
         </p>
         <p className="whitespace-pre-wrap text-[18px] leading-relaxed">{item.text}</p>
+        <GraphView source={item.graph} className="mx-auto pt-2" />
       </div>
 
       {item.hints.length > 0 && (

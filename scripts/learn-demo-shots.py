@@ -34,6 +34,12 @@ with sync_playwright() as p:
         return pg
     st = phone(d["students"]["준호"]["code"]); shot(st, "solve-1")
     st.locator("button:has-text('11/15 맞춤 숙제')").click(); st.wait_for_selector("text=제출"); st.wait_for_timeout(600)
+    # 그래프가 있는 문제를 찾아 연다(없으면 첫 문제)
+    for i in range(st.locator("nav button").count()):
+        st.locator("nav button").nth(i).click(); st.wait_for_timeout(400)
+        if st.locator("svg[aria-label='그래프']").count(): break
+    else:
+        st.locator("nav button").first.click(); st.wait_for_timeout(400)
     if st.locator("button:has-text('힌트 1/')").count(): st.locator("button:has-text('힌트 1/')").click(); st.wait_for_timeout(800)
     shot(st, "solve-2")
     if st.locator("input[aria-label='답']").count(): st.fill("input[aria-label='답']", "99")
@@ -51,7 +57,7 @@ with sync_playwright() as p:
     mj.locator("nav button").first.click(); mj.wait_for_timeout(600)
     mj.locator("text=질문 남기기").click(); mj.wait_for_timeout(300)
     if mj.locator("button:has-text('해설 1')").count(): mj.locator("button:has-text('해설 1')").click()
-    mj.fill("textarea[aria-label='질문']", "왜 이 단계에서 부호가 바뀌는지 모르겠어요")
+    mj.fill("textarea[aria-label='질문']", "이 식으로 왜 바꾸는지 모르겠어요")
     mj.locator("textarea[aria-label='질문']").scroll_into_view_if_needed(); shot(mj, "ask-1")
 
     sy = phone(d["students"]["서연"]["code"])
@@ -70,7 +76,7 @@ with sync_playwright() as p:
         ad.goto(f"{B}/admin?t={T}"); ad.wait_for_selector("text=문제은행"); ad.wait_for_timeout(1500)
 
     admin(); shot(ad, "diag-1")                                   # 반 카드
-    ad.locator("button:has-text('중2 A반')").first.click(); ad.wait_for_selector("text=시험지 만들기"); ad.wait_for_timeout(1500)
+    ad.locator("button:has-text('고1 A반')").first.click(); ad.wait_for_selector("text=시험지 만들기"); ad.wait_for_timeout(1500)
     shot(ad, "manage-2")                                          # 학생 프로필 카드
     ad.locator("button[aria-pressed]:has-text('표')").click(); ad.wait_for_timeout(800); shot(ad, "diag-2")   # 숙달도 표
     ad.locator("button[aria-pressed]:has-text('표')").click(); ad.wait_for_timeout(500)

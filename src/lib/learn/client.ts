@@ -90,6 +90,7 @@ export type ItemView = {
   number: number;
   level: number;
   text: string;
+  graph?: string;
   choices: string[];
   hintsTotal: number;
   hints: string[];

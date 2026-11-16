@@ -133,6 +133,8 @@ export type ItemView = {
   number: number;
   level: number;
   text: string;
+  /** 그래프 설명(있을 때만). */
+  graph?: string;
   choices: string[];
   hintsTotal: number;
   /** 연 힌트(앞에서부터). */
@@ -159,6 +161,7 @@ function viewOf(problem: Problem, number: number, state: ItemState, rule: Reveal
     number,
     level: problem.level,
     text: problem.text,
+    ...(problem.graph ? { graph: problem.graph } : {}),
     choices: problem.choices,
     hintsTotal: problem.hints.length,
     hints: problem.hints.slice(0, state.hints),
