@@ -48,7 +48,7 @@ export function CompAdmin() {
                 <button key={c.id} onClick={() => setOpenId(c.id)} className="space-y-2 rounded-2xl border border-line p-4 text-left transition hover:border-marigold">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-serif text-[20px]">{c.name}</span>
-                    <span className={`shrink-0 text-[13px] ${c.state === "done" ? "text-muted" : "text-marigold"}`}>{STATE_TEXT[c.state]}</span>
+                    <span className={`shrink-0 text-[13px] ${c.state === "done" ? "text-muted" : "text-marigold"}`}>{c.state === "knockout" && c.format === "knockout" ? STATE_TEXT.groups : STATE_TEXT[c.state]}</span>
                   </div>
                   <p className="text-[13px] text-muted">
                     {[dayText(c.day), FORMAT_LABELS[c.format], `${c.players}명`].filter(Boolean).join(" · ")}

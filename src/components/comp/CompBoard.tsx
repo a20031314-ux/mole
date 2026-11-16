@@ -147,4 +147,4 @@ function GroupBlock({ title, ids, matches, names, teams, onMatch }: { title: str
   );
 }
 
-export const stateLabel = (comp: Pick<Competition, "format" | "matches">) => ({ setup: "준비", groups: comp.format === "league" ? "진행 중" : "조별 리그", knockout: "본선", done: "끝" })[compState(comp)];
+export const stateLabel = (comp: Pick<Competition, "format" | "matches">) => ({ setup: "준비", groups: comp.format === "league" ? "진행 중" : "조별 리그", knockout: comp.format === "knockout" ? "진행 중" : "본선", done: "끝" })[compState(comp)];
