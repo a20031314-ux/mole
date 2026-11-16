@@ -274,6 +274,49 @@ for i, item in enumerate(mj_items[:4]):
 
 share = must(learn("share.make", student=by_name["민지"]["id"]), "민지 학부모 링크")["share"]
 
+# ── 📘 교재 회독(가상 교재 — 실제 출판사 교재 아님) ─────────────────────────
+PARTS = [("이차방정식 풀이", 1, 24), ("판별식", 25, 48), ("근과 계수", 49, 72), ("꼭짓점", 73, 96), ("최대·최소", 97, 120)]
+CH = "①②③④⑤"
+book_answers, part_ids = {}, {}
+draft_parts = []
+for i, (name, lo, hi) in enumerate(PARTS):
+    pid = f"{i + 1:02d}aa{i + 1:02d}bb"[:8]
+    part_ids[name] = pid
+    draft_parts.append({"id": pid, "name": name, "from": lo, "to": hi, "concept": concepts[name]})
+    if i < 4:  # 마지막 묶음은 정답표 없이(학생이 맞음·틀림)
+        for n in range(lo, hi + 1):
+            book_answers[f"{pid}:{n}"] = CH[rng.randrange(5)] if n % 3 else str(rng.randrange(-9, 20))
+book = must(learn("book.save", book={"title": "고1 수학 유형 연습", "classIds": [class_a], "parts": draft_parts, "answers": book_answers}), "교재")["book"]
+
+def wrong(a):
+    return CH[(CH.index(a) + 1) % 5] if a in CH else str(int(a) + 1)
+
+def solve_book(name, upto, round_chance=0.0):
+    k = keys[name]
+    base, adjust, rise = SKILL[name]
+    for pname, lo, hi in PARTS:
+        pid = part_ids[pname]
+        for n in range(lo, min(hi, upto) + 1):
+            item = f"{pid}:{n}"
+            right = rng.random() < max(0.1, min(0.97, base + 0.1 + adjust.get(pname, 0) + round_chance))
+            if item in book_answers:
+                student("book.step", key=k, book=book["id"], op="mark", item=item, given=book_answers[item] if right else wrong(book_answers[item]))
+            else:
+                student("book.step", key=k, book=book["id"], op="mark", item=item, result="o" if right else "x")
+            if right and rng.random() < 0.06:
+                student("book.step", key=k, book=book["id"], op="star", item=item, on=True)
+
+for name, upto in [("민지", 86), ("준호", 60), ("도윤", 40), ("하은", 72), ("지후", 30)]:
+    solve_book(name, upto)
+# 서연: 1회독 끝 → 2회독(다시 볼 것만) 절반
+solve_book("서연", 120)
+view = must(student("book.step", key=keys["서연"], book=book["id"], op="round"), "서연 2회독")["book"]
+for item in view["targets"][: len(view["targets"]) // 2]:
+    if item in book_answers:
+        student("book.step", key=keys["서연"], book=book["id"], op="mark", item=item, given=book_answers[item])
+    else:
+        student("book.step", key=keys["서연"], book=book["id"], op="mark", item=item, result="o")
+
 # 📷 사진 질문(가짜 AI가 켜져 있을 때만): FAKE_AI=http://127.0.0.1:3998 + 서버 ANTHROPIC_API_KEY=fake·ANTHROPIC_API_BASE
 snaps = {}
 if os.environ.get("FAKE_AI"):
@@ -311,5 +354,5 @@ print(json.dumps({
     "base": BASE, "tenant": TENANT, "teacher": USER, "password": PASSWORD,
     "students": {s["name"]: {"id": s["id"], "code": s["code"]} for s in students},
     "classA": class_a, "mySheet": mj["id"], "commonSheet": common["id"], "share": share["key"],
-    "askProblem": targets[0]["problem"], "snaps": snaps,
+    "askProblem": targets[0]["problem"], "snaps": snaps, "book": book["id"], "bookAnswers": book_answers,
 }, ensure_ascii=False, indent=2))

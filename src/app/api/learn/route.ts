@@ -43,6 +43,7 @@ import {
 import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 import { removeStudentRecords } from "@/lib/server/recordStore";
 import { recognize, removeSnapsOf, settleSnap, snapBoard, snapEnabled } from "@/lib/server/learnSnap";
+import { bookBoard, readAnswerKey, readBooks, removeBook, removeBookProgressOf, saveBook } from "@/lib/server/learnBook";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,11 @@ export const dynamic = "force-dynamic";
  *   snaps.settle { id, status: "answered"|"class"|"new", reply? } → { ok }   답장(글 필수) / 수업에서 다룸 / 되돌림
  *   photo.read { image }                     → { read }     사진으로 문제 넣기 초안(저장 안 함). AI 키 없으면 503 AI_NOT_SET
  *   ai                                       → { enabled }  사진 읽기를 쓸 수 있는지(ANTHROPIC_API_KEY)
+ *   books                                    → { books }    📘 교재(이름·쓰는 반·묶음 번호 범위·개념·정답표)
+ *   book.save { book }                       → { book }     id 있으면 고치기. 묶음 { id?, name, from, to, concept }, 정답 { "<묶음>:<번호>": 답 }
+ *   book.remove { id }                       → { ok }       학생 회독 기록도 지움
+ *   book.board { id, classId | "all" | "none" } → BookBoard 학생마다 회독·진행·다시 볼 번호, 많이 틀린 번호
+ *   book.answers { parts, image }            → { read: { answers, newParts, count } }   빠른 정답 사진 → 번호·답(저장 안 함)
  *   share.get { student } / share.make { student } / share.remove { student }   → { share: { key, at } | null }   학부모 링크(다시 만들면 옛 링크는 끊김)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
@@ -156,6 +162,7 @@ async function handlePOST(request: NextRequest) {
       if (removed.ok) {
         await removeStudentRecords(body.id as string);
         await removeSnapsOf(body.id as string);
+        await removeBookProgressOf(body.id as string);
       }
       return answer(request, removed, () => ok);
     }
@@ -195,6 +202,19 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, { enabled: await snapEnabled() });
     case "photo.read": {
       const result = await recognize(body.image);
+      if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);
+      return jsonWithCors(request, { read: result.value });
+    }
+    case "books":
+      return jsonWithCors(request, { books: await readBooks() });
+    case "book.save":
+      return answer(request, await saveBook(body.book), (book) => ({ book }));
+    case "book.remove":
+      return answer(request, await removeBook(body.id), () => ok);
+    case "book.board":
+      return answer(request, await bookBoard(body.id, body.classId), (board) => board);
+    case "book.answers": {
+      const result = await readAnswerKey(body.parts, body.image);
       if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);
       return jsonWithCors(request, { read: result.value });
     }

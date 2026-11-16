@@ -6,6 +6,7 @@ import { readTenant } from "@community/core/server/tenantStore.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
 import { addSnap, askSnap, mySnaps, openSnap, snapHint } from "@/lib/server/learnSnap";
+import { bookStep, myBooks, openBook } from "@/lib/server/learnBook";
 import { brand } from "../../../../../brand.config";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,11 @@ export const dynamic = "force-dynamic";
  *   snap.add { key, image }                     → { snap }   모르는 문제 찍기 → AI가 읽음(하루 5장 SNAP_LIMIT, 못 읽으면 UNREADABLE·세지 않음)
  *   snap { key, id } / snap.hint { key, id }    → { snap }   열기(사진 포함) / 다음 힌트
  *   snap.ask { key, id, text }                  → { snap }   선생님께 질문
+ *   books { key }                               → { books }  📘 내 반이 쓰는 교재(회독·진행·다시 볼 수)
+ *   book { key, id }                            → { book }   번호 칸(이번 회독에 풀 번호, 맞음·틀림, ★, 푼 번호의 정답)
+ *   book.step { key, book, op, item?, given?, result?, on? } → { book }
+ *        op: mark(정답표 있는 번호는 given, 없으면 result "o"|"x") · clear · star(on) · round(다음 회독 — 다시 볼 것만, 9회독까지)
+ *        번호는 item("<묶음>:<번호>"). 개념이 이어진 묶음은 풀이 기록에도 들어가 진단에 반영
  *   logout { key }
  */
 async function handleOPTIONS(request: NextRequest) {
@@ -100,6 +106,16 @@ async function handlePOST(request: NextRequest) {
               ? await snapHint(student, body.id)
               : await askSnap(student, body.id, body.text);
       return result.ok ? jsonWithCors(request, { snap: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
+    case "books":
+      return jsonWithCors(request, { books: await myBooks(student) });
+    case "book":
+    case "book.step": {
+      const result =
+        action === "book"
+          ? await openBook(student, body.id)
+          : await bookStep(student, { book: body.book, op: body.op, key: body.item, given: body.given, result: body.result, on: body.on });
+      return result.ok ? jsonWithCors(request, { book: result.value }) : bad(request, result.error, statusOf(result.error));
     }
     case "practice": {
       const result = await makePractice(student);

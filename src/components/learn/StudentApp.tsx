@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { studentApi, studentKey, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
+import { studentApi, studentKey, type BookView, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
 import { loadTenantConfig } from "@/lib/tenant/client";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { GraphTool } from "./GraphTool";
 import { SnapDetail, SnapHome } from "./SnapParts";
+import { BookDetail, BookHome } from "./BookParts";
 
 /**
  * 학생 화면(/learn?t=<가게>): 입장 코드 → 내 시험지 → 한 문제씩 풀기(힌트 단계 공개, 다 푼 뒤 정답·해설 단계, 해설 숫자 가리기).
@@ -21,7 +22,8 @@ type Stage =
   | { kind: "login"; academy: string }
   | { kind: "home"; key: string; home: StudentHome }
   | { kind: "sheet"; key: string; sheet: PlaySheet; home: StudentHome }
-  | { kind: "snap"; key: string; snap: SnapView };
+  | { kind: "snap"; key: string; snap: SnapView }
+  | { kind: "book"; key: string; book: BookView };
 
 export function StudentApp() {
   const [stage, setStage] = useState<Stage>({ kind: "loading" });
@@ -82,6 +84,7 @@ export function StudentApp() {
         <Home
           studentKey={stage.key}
           onSnap={(snap) => setStage({ kind: "snap", key: stage.key, snap })}
+          onBook={(book) => setStage({ kind: "book", key: stage.key, book })}
           home={stage.home}
           busy={busy}
           error={error}
@@ -100,6 +103,8 @@ export function StudentApp() {
             })
           }
         />
+      ) : stage.kind === "book" ? (
+        <BookDetail key={stage.book.id} studentKey={stage.key} book={stage.book} onBack={() => goHome(stage.key)} />
       ) : stage.kind === "snap" ? (
         <SnapDetail key={stage.snap.id} studentKey={stage.key} snap={stage.snap} onBack={() => goHome(stage.key)} />
       ) : (
@@ -147,6 +152,7 @@ function Home({
   error,
   onOpen,
   onSnap,
+  onBook,
   onPractice,
   onLogout,
 }: {
@@ -156,6 +162,7 @@ function Home({
   error: unknown;
   onOpen: (id: string) => void;
   onSnap: (snap: SnapView) => void;
+  onBook: (book: BookView) => void;
   onPractice: () => void;
   onLogout: () => void;
 }) {
@@ -178,6 +185,7 @@ function Home({
         맞춤 연습 {home.practiceLeft}/3
       </Button>
       <SnapHome studentKey={key} onOpen={onSnap} />
+      <BookHome studentKey={key} onOpen={onBook} />
       {home.sheets.length === 0 ? (
         <p className="py-10 text-center text-muted">시험지 없음</p>
       ) : (

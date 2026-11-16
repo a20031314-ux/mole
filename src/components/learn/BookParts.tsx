@@ -1,0 +1,210 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { studentApi, type BookCard, type BookView } from "@/lib/learn/client";
+import { itemKey } from "@/lib/learn/book";
+import { Button, Chip, ErrorLine, inputClass } from "../ui";
+
+/**
+ * 📘 교재 회독(학생): 내 반이 쓰는 종이 교재를 번호 칸으로 — 풀고 나서 번호를 눌러 답(정답표가 있으면 저절로 채점) 또는 맞음·틀림, ★다시 볼.
+ * 다음 회독은 틀린 것과 ★만. 교재가 없으면 아무것도 보이지 않는다.
+ */
+export function BookHome({ studentKey: key, onOpen }: { studentKey: string; onOpen: (book: BookView) => void }) {
+  const [books, setBooks] = useState<BookCard[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    studentApi.books(key).then((r) => setBooks(r.books), () => setBooks([]));
+  }, [key]);
+  if (!books.length) return null;
+  return (
+    <section className="space-y-2">
+      <ErrorLine error={error} />
+      <ul className="space-y-2">
+        {books.map((b) => (
+          <li key={b.id}>
+            <button onClick={() => studentApi.book(key, b.id).then((r) => onOpen(r.book), setError)} className="w-full space-y-2 rounded-2xl border border-line p-4 text-left">
+              <div className="flex items-baseline justify-between gap-3">
+                <b className="text-[16px]">📘 {b.title}</b>
+                <span className="shrink-0 text-[14px] text-muted">
+                  {b.summary.round}회독 · {b.summary.done}/{b.summary.total}
+                  {b.summary.review > 0 && <span className="ml-2 text-marigold">★ {b.summary.review}</span>}
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+                <div className="h-full bg-marigold" style={{ width: `${b.summary.total ? (b.summary.done / b.summary.total) * 100 : 0}%` }} />
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function BookDetail({ studentKey: key, book: initial, onBack }: { studentKey: string; book: BookView; onBack: () => void }) {
+  const [book, setBook] = useState(initial);
+  const [only, setOnly] = useState<"round" | "review">("round");
+  const [at, setAt] = useState<string | null>(null);
+  const [given, setGiven] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const shown = new Set(only === "round" ? book.targets : book.review);
+  const star = new Set(book.star);
+  const order = book.parts.flatMap((p) => Array.from({ length: p.to - p.from + 1 }, (_, i) => itemKey(p.id, p.from + i))).filter((k) => shown.has(k));
+  const label = (k: string) => {
+    const [pid, n] = k.split(":");
+    return `${book.parts.find((p) => p.id === pid)?.name ?? ""} ${n}번`;
+  };
+
+  async function step(s: Parameters<typeof studentApi.bookStep>[2]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { book: next } = await studentApi.bookStep(key, book.id, s);
+      setBook(next);
+      return next;
+    } catch (caught) {
+      setError(caught);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const pick = (k: string | null) => {
+    setAt(k);
+    setGiven("");
+  };
+  const nextOpen = () => {
+    const i = at ? order.indexOf(at) : -1;
+    const after = order.find((k, idx) => idx > i && !book.now[k] && book.targets.includes(k));
+    pick(after ?? null);
+  };
+
+  const cell = at ? book.now[at] : undefined;
+  const keyed = at ? book.keyed.includes(at) : false;
+  const finished = book.summary.total > 0 && book.summary.done === book.summary.total;
+
+  return (
+    <div className="space-y-4 pb-48">
+      <header className="flex items-center gap-3">
+        <button className="text-[14px] text-muted" onClick={onBack} aria-label="뒤로">
+          ←
+        </button>
+        <b className="min-w-0 flex-1 truncate text-[18px]">📘 {book.title}</b>
+        <span className="shrink-0 text-[14px] text-muted">
+          {book.round}회독 · {book.summary.done}/{book.summary.total}
+        </span>
+      </header>
+      <div className="flex gap-2">
+        <Chip on={only === "round"} onClick={() => setOnly("round")}>
+          {book.round}회독
+        </Chip>
+        <Chip on={only === "review"} onClick={() => setOnly("review")}>
+          ★ 다시 볼 {book.review.length}
+        </Chip>
+      </div>
+      <ErrorLine error={error} />
+      {book.parts.map((p) => {
+        const nums = Array.from({ length: p.to - p.from + 1 }, (_, i) => p.from + i).filter((n) => shown.has(itemKey(p.id, n)));
+        if (!nums.length) return null;
+        return (
+          <section key={p.id} className="space-y-2">
+            <h2 className="text-[14px] text-muted">{p.name}</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {nums.map((n) => {
+                const k = itemKey(p.id, n);
+                const c = book.now[k];
+                return (
+                  <button
+                    key={k}
+                    onClick={() => pick(at === k ? null : k)}
+                    aria-label={`${n}번${c ? (c.r === "o" ? " 맞음" : " 틀림") : ""}${star.has(k) ? " 다시 볼" : ""}`}
+                    className={`relative h-10 min-w-10 rounded-xl border px-2 text-[15px] ${at === k ? "border-ink" : "border-line"} ${c ? (c.r === "o" ? "bg-marigold text-night" : "bg-surface text-muted line-through") : ""}`}
+                  >
+                    {n}
+                    {star.has(k) && <span className="absolute -right-1 -top-1.5 text-[12px] text-marigold">★</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {order.length === 0 && <p className="py-8 text-center text-muted">없음</p>}
+
+      {!at && book.summary.done > 0 && (
+        <Button
+          tone={finished ? "primary" : "quiet"}
+          className="w-full"
+          disabled={busy || book.round >= 9}
+          onClick={() => {
+            if (finished || window.confirm(`${book.round + 1}회독을 시작할까요?`)) void step({ op: "round" }).then(() => setOnly("round"));
+          }}
+        >
+          {book.round + 1}회독 시작 · {book.review.length || book.summary.total}문제
+        </Button>
+      )}
+
+      {at && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-night/95 px-5 pb-[max(env(safe-area-inset-bottom),1rem)] pt-4 backdrop-blur">
+          <div className="mx-auto max-w-xl space-y-3">
+            <div className="flex items-center gap-3">
+              <b className="min-w-0 flex-1 truncate text-[17px]">{label(at)}</b>
+              <button
+                disabled={busy}
+                className={`text-[22px] ${star.has(at) ? "text-marigold" : "text-muted"}`}
+                aria-label="다시 볼"
+                aria-pressed={star.has(at)}
+                onClick={() => void step({ op: "star", item: at, on: !star.has(at) })}
+              >
+                {star.has(at) ? "★" : "☆"}
+              </button>
+              <button className="text-[14px] text-muted" onClick={() => pick(null)} aria-label="닫기">
+                ✕
+              </button>
+            </div>
+            {!book.targets.includes(at) ? (
+              <p className="text-[14px] text-muted">{book.before[at] === "x" ? "지난 회독 틀림" : ""}</p>
+            ) : cell ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className={`text-[17px] font-semibold ${cell.r === "o" ? "text-marigold" : ""}`}>{cell.r === "o" ? "맞음" : "틀림"}</span>
+                {cell.a && <span className="text-[15px] text-muted">내 답 {cell.a}</span>}
+                {book.answers[at] && <span className="text-[15px]">정답 {book.answers[at]}</span>}
+                <button className="ml-auto text-[14px] text-muted" disabled={busy} onClick={() => void step({ op: "clear", item: at })}>
+                  지우기
+                </button>
+                <Button className="h-10" onClick={nextOpen}>
+                  다음
+                </Button>
+              </div>
+            ) : keyed ? (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (given.trim()) void step({ op: "mark", item: at, given });
+                }}
+              >
+                <input className={`${inputClass} py-2`} value={given} onChange={(e) => setGiven(e.target.value)} placeholder="답" maxLength={40} autoFocus aria-label="답" />
+                <Button className="h-11 shrink-0" disabled={busy || !given.trim()}>
+                  확인
+                </Button>
+              </form>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Button className="h-11" disabled={busy} onClick={() => void step({ op: "mark", item: at, result: "o" })}>
+                  맞음
+                </Button>
+                <Button tone="quiet" className="h-11" disabled={busy} onClick={() => void step({ op: "mark", item: at, result: "x" })}>
+                  틀림
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

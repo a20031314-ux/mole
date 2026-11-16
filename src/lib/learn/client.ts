@@ -5,6 +5,7 @@ import type { Ratio, SheetItem } from "./compose";
 import type { RevealSettings } from "./solve";
 import type { AskGroup, AskStatus } from "./ask";
 import type { SnapRead, SnapStatus, SnapView } from "./snap";
+import type { Book, BookPart, BookSummary, Result } from "./book";
 import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
@@ -53,7 +54,31 @@ export const learnApi = {
   settleSnap: (id: string, status: SnapStatus, reply: string) => call<{ ok: true }>("snaps.settle", { id, status, reply }),
   ai: () => call<{ enabled: boolean }>("ai"),
   readPhoto: (image: string) => call<{ read: SnapRead & { conceptId: string } }>("photo.read", { image }),
+  books: () => call<{ books: Book[] }>("books"),
+  saveBook: (book: Omit<Book, "id" | "at" | "parts"> & { id?: string; parts: (Omit<BookPart, "id"> & { id?: string })[] }) => call<{ book: Book }>("book.save", { book }),
+  removeBook: (id: string) => call<{ ok: true }>("book.remove", { id }),
+  bookBoard: (id: string, classId: string) => call<BookBoard>("book.board", { id, classId }),
+  readAnswers: (parts: Pick<BookPart, "id" | "name" | "from" | "to">[], image: string) => call<{ read: AnswerRead }>("book.answers", { parts, image }),
 };
+
+export type BookBoard = { book: Book; rows: { student: string; name: string; summary: BookSummary; review: string[]; count: number }[]; missed: { key: string; label: string; count: number }[] };
+export type AnswerRead = { answers: Record<string, string>; newParts: { name: string; from: number; to: number; answers: Record<number, string> }[]; count: number };
+export type BookCard = { id: string; title: string; summary: BookSummary };
+export type BookView = {
+  id: string;
+  title: string;
+  parts: { id: string; name: string; from: number; to: number }[];
+  keyed: string[];
+  round: number;
+  targets: string[];
+  now: Record<string, { r: Result; a?: string }>;
+  before: Record<string, Result>;
+  star: string[];
+  review: string[];
+  answers: Record<string, string>;
+  summary: BookSummary;
+};
+export type { Book, BookPart, BookSummary };
 
 export type SnapBoardItem = SnapView & { student: string; studentName: string; steps: string[]; answer: string; level: 1 | 2 | 3; conceptId: string };
 export type SnapBoard = { items: SnapBoardItem[]; counts: { concept: string; count: number }[]; open: number };
@@ -130,6 +155,10 @@ export const studentApi = {
   snap: (key: string, id: string) => play<{ snap: SnapView }>("snap", { key, id }),
   snapHint: (key: string, id: string) => play<{ snap: SnapView }>("snap.hint", { key, id }),
   snapAsk: (key: string, id: string, text: string) => play<{ snap: SnapView }>("snap.ask", { key, id, text }),
+  books: (key: string) => play<{ books: BookCard[] }>("books", { key }),
+  book: (key: string, id: string) => play<{ book: BookView }>("book", { key, id }),
+  bookStep: (key: string, book: string, step: { op: "mark" | "clear" | "star" | "round"; item?: string; given?: string; result?: Result; on?: boolean }) =>
+    play<{ book: BookView }>("book.step", { key, book, ...step }),
 };
 
 export type ParentView = {
