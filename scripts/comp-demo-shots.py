@@ -26,7 +26,7 @@ with sync_playwright() as p:
     ph = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True).new_page()
     ph.goto(f"{B}/comp?t={T}&k={d['share']}"); ph.wait_for_selector("text=토너먼트"); ph.wait_for_timeout(1000)
     shot(ph, "comp-3")
-    ph.locator("h3:has-text('A조')").scroll_into_view_if_needed(); ph.evaluate("window.scrollBy(0, -16)"); shot(ph, "comp-4")
+    ph.evaluate("[...document.querySelectorAll('h3')].find((h) => h.textContent === 'B조').closest('section').scrollIntoView({block: 'start'}); window.scrollBy(0, -16)"); shot(ph, "comp-4")   # B조 순위
 
     # ── 관리자(PC) ──
     ad = br.new_page(viewport={"width": 1280, "height": 860}, device_scale_factor=1.5)
