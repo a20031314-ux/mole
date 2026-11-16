@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { studentApi, studentKey, type BookView, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
@@ -8,7 +8,7 @@ import { loadTenantConfig } from "@/lib/tenant/client";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { GraphTool } from "./GraphTool";
 import { SnapDetail, SnapHome } from "./SnapParts";
-import { BookDetail, BookHome } from "./BookParts";
+import { BookDetail, BookHome, studentBookApi } from "./BookParts";
 
 /**
  * 학생 화면(/learn?t=<가게>): 입장 코드 → 내 시험지 → 한 문제씩 풀기(힌트 단계 공개, 다 푼 뒤 정답·해설 단계, 해설 숫자 가리기).
@@ -104,7 +104,7 @@ export function StudentApp() {
           }
         />
       ) : stage.kind === "book" ? (
-        <BookDetail key={stage.book.id} studentKey={stage.key} book={stage.book} onBack={() => goHome(stage.key)} />
+        <BookDetail key={stage.book.id} api={studentBookApi(stage.key)} book={stage.book} onBack={() => goHome(stage.key)} />
       ) : stage.kind === "snap" ? (
         <SnapDetail key={stage.snap.id} studentKey={stage.key} snap={stage.snap} onBack={() => goHome(stage.key)} />
       ) : (
@@ -166,6 +166,7 @@ function Home({
   onPractice: () => void;
   onLogout: () => void;
 }) {
+  const bookApi = useMemo(() => studentBookApi(key), [key]);
   return (
     <div className="space-y-5">
       <header className="flex items-end justify-between gap-3">
@@ -185,7 +186,7 @@ function Home({
         맞춤 연습 {home.practiceLeft}/3
       </Button>
       <SnapHome studentKey={key} onOpen={onSnap} />
-      <BookHome studentKey={key} onOpen={onBook} />
+      <BookHome api={bookApi} onOpen={onBook} />
       {home.sheets.length === 0 ? (
         <p className="py-10 text-center text-muted">시험지 없음</p>
       ) : (

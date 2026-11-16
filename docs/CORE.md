@@ -84,6 +84,20 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 
 **모듈**(`packages/core/src/modules.ts`): 앱이 `ModuleDef[]`(id·이름·필요한 모듈·요금 방식)를 만들고, `resolveModules(목록, 앱 기본값, 가게 설정)`이 최종 켬/끔을 정합니다. 필요한 모듈이 꺼지면 같이 꺼지고, 목록에 없는 id는 버립니다. 데이팅앱은 `src/lib/modules.ts`·`src/lib/server/tenantConfig.ts`·`moduleGuard.ts`.
 
+## 혼자 쓰기 (모듈 → 서비스)
+
+"가게 → 관리자 → 학생"으로 만든 모듈을 조직 없이 한 사람이 쓰는 웹앱으로도 낸다. 서비스는 따로 짠 코드가 아니라 설정 한 줄이라, 모듈을 고쳐 main에 합치면 가게용과 서비스가 같이 배포된다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `packages/core/src/server/soloSpace.ts` | 계정 × 서비스마다 개인 공간(`s-` + 해시, 가게처럼 `runWithTenant`) — 모듈 저장소 코드는 그대로, 데이터는 `t:<공간>:…`로 사람마다 나뉨. 계정 삭제 `forgetSoloSpace`, 운영자 돈이 드는 동작(AI) 하루 한도 `soloDailyLimit`(사람별·서비스 전체, `solo:v1:day:…`) |
+| `src/services.ts` | 서비스 목록(id·이름·첫 화면 문구·묶은 모듈·AI 하루 한도). 지금 `exam-book`(📘 교재 회독) |
+| `src/app/api/solo/route.ts` · `src/lib/server/<모듈>`(예: `soloBook.ts`) | 로그인 계정의 개인 공간에서 모듈 동작을 돌림. 그 사람이 관리자이자 학생(공간 안에 반·학생 "나" 하나) |
+| `src/app/solo/[service]` · `src/app/page.tsx` | 가게 서버에서는 `/solo/<id>`, 서비스 배포(`NEXT_PUBLIC_SERVICE=<id>`, Vercel 프로젝트 하나 더 — 같은 저장소 main)에서는 `/` |
+
+- 공간은 가게 목록(tenantStore)에 올리지 않고 `withTenant`를 거치지 않는다. 모듈 화면은 가게용과 같은 부품을 서버 함수만 바꿔 넘김(예: `BookDetail`의 `api`, `BookForm`).
+- 서비스로 내는 기준(셋 다): 조직 없이 혼자 써도 의미가 있다 · 반복해서 쓴다 · 돈을 받거나 다른 판매로 이어진다. 예약·출석·회원 결제처럼 가게가 있어야 하는 모듈은 서비스로 내지 않는다.
+
 ## 브랜드 (화이트라벨)
 
 | 파일 | 바꾸는 것 |

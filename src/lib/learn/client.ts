@@ -79,6 +79,7 @@ export type BookView = {
   summary: BookSummary;
 };
 export type { Book, BookPart, BookSummary };
+export type BookStepInput = { op: "mark" | "clear" | "star" | "round"; item?: string; given?: string; result?: Result; on?: boolean };
 
 export type SnapBoardItem = SnapView & { student: string; studentName: string; steps: string[]; answer: string; level: 1 | 2 | 3; conceptId: string };
 export type SnapBoard = { items: SnapBoardItem[]; counts: { concept: string; count: number }[]; open: number };
@@ -157,7 +158,7 @@ export const studentApi = {
   snapAsk: (key: string, id: string, text: string) => play<{ snap: SnapView }>("snap.ask", { key, id, text }),
   books: (key: string) => play<{ books: BookCard[] }>("books", { key }),
   book: (key: string, id: string) => play<{ book: BookView }>("book", { key, id }),
-  bookStep: (key: string, book: string, step: { op: "mark" | "clear" | "star" | "round"; item?: string; given?: string; result?: Result; on?: boolean }) =>
+  bookStep: (key: string, book: string, step: BookStepInput) =>
     play<{ book: BookView }>("book.step", { key, book, ...step }),
 };
 
