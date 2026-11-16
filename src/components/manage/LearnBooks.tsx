@@ -8,12 +8,8 @@ import {
   type Book,
   type BookBoard,
 } from "@/lib/learn/client";
-import {
-  answersText,
-  itemKey,
-  parseAnswers,
-  parseParts,
-} from "@/lib/learn/book";
+import { answersText, itemKey, parseAnswerLines, parseAnswers, parseParts, placeAnswers } from "@/lib/learn/book";
+import { openPdf, type PdfBook } from "@/lib/learn/pdf";
 import type { LearnOutline } from "@/lib/learn/rules";
 import { photoToJpeg } from "@/lib/learn/photo";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
@@ -22,6 +18,7 @@ import { MiniButton } from "./Roster";
 /**
  * 관리자 '학습 → 📘 교재': 종이 교재를 번호로만 등록(이름·쓰는 반·묶음 번호 범위·개념·정답표).
  * 📷 정답 사진으로 빠른 정답 쪽을 읽어 정답표(묶음이 없으면 묶음까지)를 채운다 — 저장은 확인 뒤.
+ * 📄 PDF: 잠금 없는 PDF를 브라우저에서 열어 고른 쪽 범위의 정답을 글자로 읽음(AI 없음), 글자가 없는 쪽(스캔본)만 사진 읽기로. 한 번에 30쪽.
  * 회독 보기: 반 학생마다 회독·진행·다시 볼 번호, 반에서 많이 틀린 번호(오답 번호 목록 복사).
  */
 type Run = (
@@ -82,6 +79,27 @@ export function bookOf(draft: Draft) {
 const box = inputClass
   .replace("w-full", "w-full min-w-0")
   .replace("px-4 py-3", "px-3 py-2");
+/** 읽은 정답(사진·PDF) → 묶음별 정답 칸에 합치기(같은 번호는 새 값), 맞는 묶음이 없는 구역은 새 묶음. */
+export function mergeRead(parts: DraftPart[], got: AnswerRead): DraftPart[] {
+  const merged = parts.map((p) => {
+    const answers = { ...parseAnswers(p.answers) };
+    for (const [k, a] of Object.entries(got.answers)) if (k.startsWith(`${p.id}:`)) answers[Number(k.split(":")[1])] = a;
+    return { ...p, answers: Object.entries(answers).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, a]) => `${n} ${a}`).join("\n") };
+  });
+  const added = got.newParts.map((p) => ({
+    id: partId(),
+    name: p.name,
+    from: p.from,
+    to: p.to,
+    concept: "",
+    answers: Object.entries(p.answers).map(([n, a]) => `${n} ${a}`).join("\n"),
+  }));
+  return [...merged, ...added];
+}
+
+/** PDF 한 번에 읽는 쪽 수(스캔본이면 쪽마다 AI 한 번). */
+const PDF_MAX_PAGES = 30;
+
 const answerCount = (p: DraftPart) =>
   Object.keys(parseAnswers(p.answers)).filter(
     (n) => Number(n) >= p.from && Number(n) <= p.to,
@@ -230,6 +248,9 @@ export function BookForm({
   const [read, setRead] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const photo = useRef<HTMLInputElement>(null);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const [pdf, setPdf] = useState<{ book: PdfBook; name: string; from: number; to: number } | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const parsed = parseParts(lines);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const setPart = (id: string, patch: Partial<DraftPart>) =>
@@ -260,37 +281,60 @@ export function BookForm({
     try {
       const image = await photoToJpeg(file);
       const { read: got } = await readAnswers!(draft.parts, image);
-      setDraft((d) => {
-        const parts = d.parts.map((p) => {
-          const merged = { ...parseAnswers(p.answers) };
-          for (const [k, a] of Object.entries(got.answers))
-            if (k.startsWith(`${p.id}:`)) merged[Number(k.split(":")[1])] = a;
-          return {
-            ...p,
-            answers: Object.entries(merged)
-              .sort((a, b) => Number(a[0]) - Number(b[0]))
-              .map(([n, a]) => `${n} ${a}`)
-              .join("\n"),
-          };
-        });
-        const added = got.newParts.map((p) => ({
-          id: partId(),
-          name: p.name,
-          from: p.from,
-          to: p.to,
-          concept: "",
-          answers: Object.entries(p.answers)
-            .map(([n, a]) => `${n} ${a}`)
-            .join("\n"),
-        }));
-        return { ...d, parts: [...parts, ...added] };
-      });
+      setDraft((d) => ({ ...d, parts: mergeRead(d.parts, got) }));
       setRead(got.count);
     } catch (caught) {
       setError(caught);
     } finally {
       setReading(false);
       if (photo.current) photo.current.value = "";
+    }
+  };
+
+  const pickPdf = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      pdf?.book.close();
+      const book = await openPdf(file);
+      setPdf({ book, name: file.name, from: Math.max(1, book.pages - 9), to: book.pages });
+    } catch (caught) {
+      setError(caught instanceof Error && /password|encrypt/i.test(caught.message) ? new Error("PDF_LOCKED") : new Error("PDF_UNREADABLE"));
+    } finally {
+      if (pdfInput.current) pdfInput.current.value = "";
+    }
+  };
+
+  /** PDF 쪽 범위 → 쪽마다 글자로 읽고(AI 없음), 글자가 없는 쪽(스캔본)은 사진 읽기로. 쪽마다 바로 합친다. */
+  const readPdf = async () => {
+    if (!pdf) return;
+    const from = Math.max(1, Math.min(pdf.from, pdf.to));
+    const to = Math.min(pdf.book.pages, Math.max(pdf.from, pdf.to), from + PDF_MAX_PAGES - 1);
+    setReading(true);
+    setError(null);
+    let parts = draft.parts;
+    let count = 0;
+    try {
+      for (let n = from; n <= to; n++) {
+        setProgress(`${n - from + 1}/${to - from + 1}`);
+        const text = await pdf.book.lines(n);
+        let got: AnswerRead | null = null;
+        // 글자가 있는 쪽은 글자로만(문제 쪽이면 0개) — AI는 글자가 없는 쪽(스캔본)에만
+        if (text.join("").length >= 20) got = placeAnswers(parts, parseAnswerLines(text));
+        else if (readAnswers) got = (await readAnswers(parts, await pdf.book.jpeg(n))).read;
+        if (!got) continue;
+        parts = mergeRead(parts, got);
+        count += got.count;
+        const next = parts;
+        setDraft((d) => ({ ...d, parts: next }));
+        setRead(count);
+      }
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setReading(false);
+      setProgress(null);
+      setRead(count);
     }
   };
 
@@ -332,6 +376,10 @@ export function BookForm({
           <span className="text-[13px] text-muted">
             묶음 {draft.parts.length}
           </span>
+          <input ref={pdfInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void pickPdf(e.target.files?.[0])} aria-label="PDF" />
+          <Button tone="quiet" className="ml-auto h-9 text-[14px]" disabled={reading} onClick={() => pdfInput.current?.click()}>
+            📄 PDF
+          </Button>
           {readAnswers && (
             <>
               <input
@@ -345,7 +393,7 @@ export function BookForm({
               />
               <Button
                 tone="quiet"
-                className="ml-auto h-9 text-[14px]"
+                className="h-9 text-[14px]"
                 disabled={reading}
                 onClick={() => photo.current?.click()}
               >
@@ -354,6 +402,29 @@ export function BookForm({
             </>
           )}
         </div>
+        {pdf && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-3 py-2 text-[14px]">
+            <span className="min-w-0 flex-1 truncate">📄 {pdf.name}</span>
+            <span className="shrink-0 text-muted">{pdf.book.pages}쪽</span>
+            <input className={`${box.replace("w-full", "")} w-20 text-center`} type="number" min={1} max={pdf.book.pages} value={pdf.from} onChange={(e) => setPdf({ ...pdf, from: Number(e.target.value) })} aria-label="첫 쪽" />
+            <span className="text-muted">~</span>
+            <input className={`${box.replace("w-full", "")} w-20 text-center`} type="number" min={1} max={pdf.book.pages} value={pdf.to} onChange={(e) => setPdf({ ...pdf, to: Number(e.target.value) })} aria-label="끝 쪽" />
+            <Button className="h-9 text-[14px]" disabled={reading} onClick={() => void readPdf()}>
+              {progress ? `읽는 중 ${progress}` : "읽기"}
+            </Button>
+            <button
+              className="text-muted"
+              aria-label="PDF 닫기"
+              disabled={reading}
+              onClick={() => {
+                pdf.book.close();
+                setPdf(null);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {read !== null && (
           <p className="text-[14px] text-marigold">정답 {read}개 읽음</p>
         )}
