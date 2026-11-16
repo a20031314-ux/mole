@@ -284,3 +284,72 @@ export function missedOf(book: Pick<Book, "parts">, progresses: Progress[]): { k
   for (const p of progresses) for (const k of reviewOf(book, p)) map.set(k, (map.get(k) ?? 0) + 1);
   return [...map.entries()].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
 }
+
+// ── PDF 글자에서 정답 읽기(AI 없음) ─────────────────────────
+
+const LABEL = /^\(?(\d{1,3})[).번]?$/;
+const NOISE = /정답|해설|풀이|빠른|answer/i;
+
+/**
+ * PDF 한 쪽의 글자 줄(위에서 아래, 줄 안은 왼쪽에서 오른쪽) → 묶음별 번호·답. AI 없이.
+ * - 번호로 시작하지 않는 짧은 줄은 묶음 제목("이차부등식"). "빠른 정답"·"해설" 같은 머리는 버린다.
+ * - 번호로 시작하는 줄은 "번호 답 번호 답 …" — 답은 더 큰 번호가 나올 때까지(그래서 "x = 1"처럼 띄어 쓴 답도 됨), 보기 번호(①)는 한 칸.
+ * - 줄 안 번호가 거꾸로 가면 그 줄은 버린다(표가 아닌 글).
+ */
+export function parseAnswerLines(lines: string[]): AnswerSection[] {
+  const out: AnswerSection[] = [];
+  let current: AnswerSection = { name: "", answers: [] };
+  const flush = () => {
+    if (current.answers.length) out.push(current);
+  };
+  for (const raw of lines) {
+    const tokens = raw.normalize("NFC").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    if (!tokens.length) continue;
+    if (!LABEL.test(tokens[0])) {
+      const line = tokens.join(" ");
+      if (/[가-힣a-zA-Z]/.test(line) && line.length <= BOOK_LIMITS.partName && !NOISE.test(line) && !/\d{1,3}\s*[).번]?\s+\S/.test(line)) {
+        flush();
+        current = { name: line, answers: [] };
+      }
+      continue;
+    }
+    const pairs: { n: number; a: string }[] = [];
+    let i = 0;
+    let ok = true;
+    while (i < tokens.length) {
+      const m = LABEL.exec(tokens[i]);
+      if (!m) {
+        ok = false;
+        break;
+      }
+      const n = Number(m[1]);
+      if (pairs.length && n <= pairs[pairs.length - 1].n) {
+        ok = false;
+        break;
+      }
+      const answer: string[] = [];
+      i++;
+      while (i < tokens.length) {
+        const next = LABEL.exec(tokens[i]);
+        if (answer.length && ((next && Number(next[1]) > n) || /^[①-⑳]$/.test(answer[0]))) break;
+        answer.push(tokens[i]);
+        i++;
+      }
+      // 답은 짧다(3칸까지) — 문제 본문 줄("01 다음 부등식을 푸시오 …")을 정답으로 읽지 않게
+      if (!answer.length || answer.length > 3 || n < 1 || n > BOOK_LIMITS.number) {
+        ok = false;
+        break;
+      }
+      pairs.push({ n, a: answer.join(" ").slice(0, BOOK_LIMITS.answer) });
+    }
+    // "1. 이차부등식"처럼 번호 붙은 제목은 묶음 제목으로
+    if (ok && pairs.length === 1 && /^[가-힣·()\s]{2,}$/.test(pairs[0].a) && pairs[0].a.length <= BOOK_LIMITS.partName) {
+      flush();
+      current = { name: pairs[0].a, answers: [] };
+      continue;
+    }
+    if (ok) current.answers.push(...pairs);
+  }
+  flush();
+  return out;
+}
