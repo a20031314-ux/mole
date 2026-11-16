@@ -1,17 +1,21 @@
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
-import { currentTenant } from "@community/core/server/tenant.ts";
+import { currentTenant, DEFAULT_TENANT } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant } from "@community/core/server/tenantStore.ts";
 import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { addClass, addStudents, readClasses, readStudents, removeClass, removeStudent, resetCode, updateStudent } from "@/lib/server/learnStore";
+import { notifyLater } from "@/lib/server/notify";
+import { attendMessage, seoulDay } from "@/lib/record/attend";
 import {
+  attendSheet,
   entrySheet,
   makeRecordShare,
   moveEvent,
+  parentPushId,
   recordClass,
   recordClasses,
   recordShareFor,
@@ -22,6 +26,7 @@ import {
   removeRecordShare,
   removeStandard,
   removeStudentRecords,
+  saveAttendance,
   saveEntries,
   saveEvent,
   saveStandard,
@@ -49,6 +54,10 @@ export const dynamic = "force-dynamic";
  *   student { id }                           → RecordStudentDetail 종목별 회차 값·첫/최근/최고·변화, 반 평균, 목표 점수·다음 줄까지·집중 종목, 문장, 코치 한 줄
  *   target.set { student, standard | null } / note.set { student, text }
  *   share.get / share.make / share.remove { student } → { share: { key, at } | null }
+ *
+ *   attend.sheet { classId | "all" | "none", day?: "YYYYMMDD" } → AttendSheet   출석부(그 날 상태 + 그 달 출석률). 날짜를 비우면 오늘
+ *   attend.save { day?, rows: [{ student, status: "in"|"late"|"out"|"excused" | null }] } → { day, saved, changed }
+ *     오늘 것을 바꾸면 학부모 링크에서 알림을 켠 보호자 기기로 알림(사유는 안 보냄)
  */
 async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -126,6 +135,23 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, { share: await recordShareFor(body.student) });
     case "share.make":
       return answer(request, await makeRecordShare(body.student), (share) => ({ share }));
+    case "attend.sheet":
+      return jsonWithCors(request, await attendSheet(body.classId, body.day));
+    case "attend.save": {
+      const now = Date.now();
+      const result = await saveAttendance(body.day, body.rows, now);
+      if (result.ok && result.value.day === seoulDay(now)) {
+        const tenantId = currentTenant();
+        const t = tenantId === DEFAULT_TENANT ? "" : `&t=${encodeURIComponent(tenantId)}`;
+        for (const change of result.value.changed) {
+          const text = attendMessage(change.name, change.status, now);
+          const share = text ? await recordShareFor(change.student) : null;
+          if (!text || !share) continue;
+          notifyLater([parentPushId(change.student)], { body: text, url: `/record/report?k=${share.key}${t}`, tag: `attend-${change.student}` });
+        }
+      }
+      return answer(request, result, (value) => value);
+    }
     case "share.remove":
       await removeRecordShare(body.student);
       return jsonWithCors(request, { share: null });

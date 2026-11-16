@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   recordApi,
   recordParentUrl,
+  type AttendSheet,
   type EntrySheet,
   type RecordClassCard,
   type RecordClassDetail,
@@ -12,6 +13,8 @@ import {
   type Share,
 } from "@/lib/record/client";
 import { better, formatValue, parseValue, rowsText, type RecordEvent, type Standard } from "@/lib/record/rules";
+import { ATTEND_LABELS, ATTEND_STATUSES, dayLabel, shiftDay, type AttendStatus } from "@/lib/record/attend";
+import { ATTEND_CELL, AttendCard } from "../record/AttendCard";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { RecordReport } from "../record/RecordReport";
 import { Section, Tabs } from "./parts";
@@ -19,10 +22,10 @@ import { MiniButton, People } from "./Roster";
 
 /**
  * 가게 관리자 "기록" 탭(기록 모듈이 켜진 가게 — 체대입시·유소년 스포츠·태권도):
- * 반(반 카드 → 학생 카드·표 → 학생 리포트·목표·코치 한 줄·학부모 링크), 기록 입력(반 × 종목 × 회차 표),
- * 종목·기준표, 명단(학습 모듈과 같은 명단).
+ * 반(반 카드 → 학생 카드·표 → 학생 리포트·출석·목표·코치 한 줄·학부모 링크), 출석(반 × 날짜 출석부),
+ * 기록 입력(반 × 종목 × 회차 표), 종목·기준표, 명단(학습 모듈과 같은 명단).
  */
-type Sub = "classes" | "entry" | "setup" | "people";
+type Sub = "classes" | "attend" | "entry" | "setup" | "people";
 type Run = (work: () => Promise<unknown>, after?: () => Promise<void>) => Promise<void>;
 type View = { kind: "list" } | { kind: "class"; id: string } | { kind: "student"; id: string; from: string };
 
@@ -60,6 +63,7 @@ export function RecordAdmin() {
       <Tabs
         tabs={[
           { id: "classes", label: "반" },
+          { id: "attend", label: "출석" },
           { id: "entry", label: "기록 입력" },
           { id: "setup", label: "종목 · 기준표" },
           { id: "people", label: "명단" },
@@ -90,6 +94,8 @@ export function RecordAdmin() {
         ) : (
           <ClassList outline={outline} onOpen={(id) => setView({ kind: "class", id })} />
         )
+      ) : sub === "attend" ? (
+        <Attend outline={outline} classId={entryClass} onClass={setEntryClass} busy={busy} run={run} />
       ) : sub === "entry" ? (
         <Entry outline={outline} classId={entryClass} onClass={setEntryClass} busy={busy} run={run} />
       ) : sub === "setup" ? (
@@ -333,6 +339,10 @@ function StudentView({ id, busy, run, onBack }: { id: string; busy: boolean; run
         wide
       />
 
+      <div className="max-w-md">
+        <AttendCard attendance={data.attendance} />
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="코치 한 줄">
           <textarea className={`${inputClass} min-h-20`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} aria-label="코치 한 줄" />
@@ -403,6 +413,134 @@ function StudentView({ id, busy, run, onBack }: { id: string; busy: boolean; run
             </table>
           </div>
         </Section>
+      )}
+    </div>
+  );
+}
+
+// ── 출석 ─────────────────────────
+
+function Attend({ outline, classId, onClass, busy, run }: { outline: RecordOutline; classId: string | null; onClass: (id: string) => void; busy: boolean; run: Run }) {
+  const groups = useMemo(() => [...outline.classes.map((c) => c.id), ...(outline.students.some((s) => s.classId === null) ? ["none"] : [])], [outline]);
+  const current = classId && groups.includes(classId) ? classId : (groups[0] ?? null);
+  const [day, setDay] = useState("");
+  const [sheet, setSheet] = useState<AttendSheet | null>(null);
+  const [draft, setDraft] = useState<Record<string, AttendStatus | null>>({});
+  const [saved, setSaved] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!current) return;
+    let alive = true;
+    recordApi.attendSheet(current, day).then(
+      (next) => {
+        if (!alive) return;
+        setSheet(next);
+        setDraft({});
+      },
+      () => alive && setSheet(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [current, day, version]);
+
+  if (!current) return <p className="text-muted">반 없음</p>;
+  const statusOf = (id: string) => (id in draft ? draft[id] : (sheet?.marks[id] ?? null));
+  const changed = Object.keys(draft).length;
+  const go = (by: number) => sheet && setDay(shiftDay(sheet.day, by));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {groups.map((g) => (
+          <Chip key={g} on={g === current} onClick={() => onClass(g)}>
+            {classLabel(outline, g)}
+          </Chip>
+        ))}
+      </div>
+      {sheet === null ? (
+        <p className="text-muted">…</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button tone="quiet" className="h-10 w-10 px-0" onClick={() => go(-1)} aria-label="전날">
+              ‹
+            </Button>
+            <span className="min-w-24 text-center text-[18px] font-semibold">{dayLabel(sheet.day)}</span>
+            <Button tone="quiet" className="h-10 w-10 px-0" disabled={sheet.day >= sheet.today} onClick={() => go(1)} aria-label="다음날">
+              ›
+            </Button>
+            {sheet.day !== sheet.today && (
+              <Chip on={false} onClick={() => setDay("")}>
+                오늘
+              </Chip>
+            )}
+            <Button
+              tone="quiet"
+              className="ml-auto h-10"
+              disabled={sheet.students.every((s) => statusOf(s.id) !== null)}
+              onClick={() => setDraft({ ...draft, ...Object.fromEntries(sheet.students.filter((s) => statusOf(s.id) === null).map((s) => [s.id, "in" as const])) })}
+            >
+              모두 출석
+            </Button>
+          </div>
+          {sheet.students.length === 0 ? (
+            <p className="text-muted">학생 없음</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-2xl border border-line">
+              {sheet.students.map((s) => {
+                const status = statusOf(s.id);
+                const rate = sheet.month[s.id]?.rate;
+                return (
+                  <li key={s.id} className={`flex flex-wrap items-center gap-2 px-4 py-2.5 ${s.id in draft ? "bg-marigold/5" : ""}`}>
+                    <span className="mr-auto min-w-0 truncate text-[15px]">
+                      {s.name}
+                      {rate !== null && rate !== undefined && <span className="ml-2 text-[12px] text-muted">{rate}%</span>}
+                    </span>
+                    <span className="flex gap-1">
+                      {ATTEND_STATUSES.map((option) => (
+                        <button
+                          key={option}
+                          aria-pressed={status === option}
+                          className={`h-9 rounded-lg px-3 text-[14px] transition ${status === option ? ATTEND_CELL[option] : "border border-line text-muted hover:border-marigold"}`}
+                          onClick={() => {
+                            const next = status === option ? null : option;
+                            const original = sheet.marks[s.id] ?? null;
+                            const rest = { ...draft };
+                            if (next === original) delete rest[s.id];
+                            else rest[s.id] = next;
+                            setDraft(rest);
+                          }}
+                        >
+                          {ATTEND_LABELS[option]}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="flex items-center justify-end gap-3">
+            {saved && <span className="text-[14px] text-muted">{saved}</span>}
+            <Button
+              disabled={busy || changed === 0}
+              onClick={() =>
+                run(async () => {
+                  const result = await recordApi.saveAttendance(
+                    sheet.day,
+                    Object.entries(draft).map(([student, status]) => ({ student, status })),
+                  );
+                  setSaved(`${dayLabel(result.day, false)} · ${result.saved}명 저장`);
+                  setVersion((v) => v + 1);
+                })
+              }
+            >
+              저장 {changed > 0 ? changed : ""}
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -30,6 +30,7 @@ with sync_playwright() as p:
     pa = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True).new_page()
     pa.goto(f"{B}/record/report?t={T}&k={d['share']}"); pa.wait_for_selector("text=코치"); pa.wait_for_timeout(1000)
     shot(pa, "parent-1")
+    pa.locator("text=출석").last.scroll_into_view_if_needed(); pa.evaluate("[...document.querySelectorAll('section')].find((s) => s.querySelector('ol')).scrollIntoView({block: 'start'}); window.scrollBy(0, -16)"); shot(pa, "attend-3")   # 이번 달 출석(학부모)
     pa.evaluate("[...document.querySelectorAll('section')].find((s) => s.querySelector('svg[role=img]')).scrollIntoView({block: 'start'}); window.scrollBy(0, -16)"); shot(pa, "parent-2")
 
     # ── 관리자(PC) ──
@@ -49,8 +50,12 @@ with sync_playwright() as p:
     ad.locator("button[aria-pressed]:has-text('표')").click(); ad.wait_for_timeout(500)
     ad.locator("button:has-text('김민준')").first.click(); ad.wait_for_selector("text=코치 한 줄"); ad.wait_for_timeout(1500)
     shot(ad, "goal-1")                                                  # 문장 + 목표 점수
+    ad.evaluate("[...document.querySelectorAll('section')].find((s) => s.querySelector('ol')).scrollIntoView({block: 'start'}); window.scrollBy(0, -90)"); shot(ad, "attend-2")   # 학생 출석 달력
     ad.evaluate("[...document.querySelectorAll('section')].find((s) => s.querySelector('svg[role=img]')).scrollIntoView({block: 'start'}); window.scrollBy(0, -90)"); shot(ad, "rec-3")   # 종목별 추이
     ad.locator("text=학부모 리포트").first.scroll_into_view_if_needed(); ad.evaluate("window.scrollBy(0, -200)"); shot(ad, "parent-3")   # 코치 한 줄·링크
+
+    admin(); sub("출석"); ad.wait_for_selector("text=모두 출석"); ad.wait_for_timeout(800)
+    shot(ad, "attend-1")                                                # 출석부(오늘, A반)
 
     admin(); sub("기록 입력")
     ad.locator("button[aria-pressed]").filter(has_text="/").first.click(); ad.wait_for_timeout(1200)   # 가장 최근 회차

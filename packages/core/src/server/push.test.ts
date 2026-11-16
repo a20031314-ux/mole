@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDecipheriv, createECDH, createHmac, createPublicKey, randomBytes, verify } from "node:crypto";
 import { b64url, encryptPayload, fromB64url, generateVapidKeys, isPushEndpoint, sendWebPush, vapidAuthorization, vapidFromEnv, type VapidKeys } from "./webPush.ts";
-import { cleanSubscription, notifyAccounts, readBroadcasts, readSubscriptions, removeSubscription, saveSubscription, takeBroadcastSlot, logBroadcast, BROADCAST_PER_DAY } from "./pushStore.ts";
+import { clearSubscriptions, cleanSubscription, notifyAccounts, readBroadcasts, readSubscriptions, removeSubscription, saveSubscription, takeBroadcastSlot, logBroadcast, BROADCAST_PER_DAY } from "./pushStore.ts";
 import { runWithTenant } from "./tenant.ts";
 
 // KV 접속 정보 없이 메모리로(kv.ts).
@@ -123,6 +123,8 @@ test("구독 저장은 가게마다, 기기 5대까지, 끊긴 구독은 보내�
     assert.equal((await readSubscriptions("acct:u1")).length, 4);
     await removeSubscription("acct:u1", devices[4].subscription.endpoint);
     assert.equal((await readSubscriptions("acct:u1")).length, 3);
+    await clearSubscriptions("acct:u1");
+    assert.equal((await readSubscriptions("acct:u1")).length, 0);
   });
 });
 

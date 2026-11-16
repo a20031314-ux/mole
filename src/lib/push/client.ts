@@ -12,6 +12,13 @@ import { Capacitor } from "@capacitor/core";
  */
 export type PushState = "unsupported" | "install" | "denied" | "off" | "on";
 
+/** 기기 구독을 어디에 묶을지 — 기본은 로그인한 계정(/api/push), 학부모 링크는 그 학생 보호자(/api/record/share). */
+export type PushTarget = {
+  subscribe: (subscription: PushSubscriptionJSON) => Promise<unknown>;
+  unsubscribe: (endpoint: string) => Promise<unknown>;
+  status: (endpoint: string) => Promise<{ on: boolean }>;
+};
+
 const api = {
   key: () => postAction<{ ready: boolean; publicKey: string | null }>("/api/push", { action: "key" }),
   subscribe: (subscription: PushSubscriptionJSON) => postAction<{ on: boolean }>("/api/push", { action: "subscribe", subscription }),
@@ -59,7 +66,7 @@ function publicKey(): Promise<string | null> {
   return cachedKey;
 }
 
-export async function readPushState(): Promise<PushState> {
+export async function readPushState(target: PushTarget = api): Promise<PushState> {
   if (typeof window === "undefined" || Capacitor.isNativePlatform()) return "unsupported";
   if (!(await publicKey())) return "unsupported";
   if (isIos() && !isStandalone()) return "install";
@@ -69,11 +76,11 @@ export async function readPushState(): Promise<PushState> {
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return "off";
   // 기기에는 구독이 있어도 이 가게·계정에 안 묶였을 수 있다(다른 가게·다른 계정).
-  return (await api.status(sub.endpoint).catch(() => ({ on: false }))).on ? "on" : "off";
+  return (await target.status(sub.endpoint).catch(() => ({ on: false }))).on ? "on" : "off";
 }
 
 /** 버튼을 눌렀을 때만 부른다(브라우저가 사용자 동작 없이 묻는 것을 막음). */
-export async function turnPushOn(): Promise<PushState> {
+export async function turnPushOn(target: PushTarget = api): Promise<PushState> {
   const key = await publicKey();
   if (!key || !browserSupports()) return "unsupported";
   const permission = await Notification.requestPermission();
@@ -89,14 +96,14 @@ export async function turnPushOn(): Promise<PushState> {
     sub = null;
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
-  await api.subscribe(sub.toJSON());
+  await target.subscribe(sub.toJSON());
   return "on";
 }
 
 /** 이 가게·계정에서만 끊는다 — 기기 구독은 다른 가게가 같이 쓸 수 있어 그대로 둔다. */
-export async function turnPushOff(): Promise<PushState> {
+export async function turnPushOff(target: PushTarget = api): Promise<PushState> {
   const reg = await registration();
   const sub = await reg?.pushManager.getSubscription();
-  if (sub) await api.unsubscribe(sub.endpoint);
+  if (sub) await target.unsubscribe(sub.endpoint);
   return "off";
 }
