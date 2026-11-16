@@ -28,7 +28,7 @@ packages/core/        ← 모든 앱이 같이 쓰는 것 (고치면 모든 앱�
 | 단체방 | `server/groupStore.ts`, `rooms/group.ts` | 초대·참여·나가기·내보내기·읽음 |
 | 차단·신고 | `server/socialStore.ts` | 차단, 신고 기록 |
 | 성인 본인인증 | `server/identityVerify.ts`, `server/randomStore.ts`, `server/adult.ts`, `verify/client.ts` | 포트원 V2, 같은 사람(CI) 한 계정 |
-| 알림(웹 푸시) | `server/webPush.ts`, `server/pushStore.ts`, `routes/push.ts` | 암호화(RFC 8291)·VAPID 서명(RFC 8292)을 node:crypto로, 기기 구독 저장(가게별), `notifyAccounts`로 보내기·끊긴 구독 정리, 관리자 직접 보내기 기록·하루 횟수 |
+| 알림(웹 푸시) | `server/webPush.ts`, `server/pushStore.ts`, `routes/push.ts` | 암호화(RFC 8291)·VAPID 서명(RFC 8292)을 node:crypto로, 기기 구독 저장(가게별), `notifyAccounts`로 보내기·끊긴 구독 정리, `clearSubscriptions`(받을 사람이 바뀔 때 한 계정 구독 모두 지움), 관리자 직접 보내기 기록·하루 횟수 |
 | 이용 정지 | `server/banStore.ts`, `server/suspension.ts` | 운영자 정지 → 쓰기 동작 403 |
 | 공통 | `server/cors.ts`, `api.ts`, `apiBase.ts`, `text.ts` | CORS, 앱 → 서버 요청, 글 정리 |
 | API 라우트 | `routes/account/*`, `routes/dm.ts`, `routes/social.ts`, `routes/verify.ts` | 앱의 `src/app/api/…/route.ts`가 그대로 다시 내보냄 |

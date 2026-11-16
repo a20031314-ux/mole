@@ -187,6 +187,14 @@ const MESSAGES: Record<string, string> = {
   BAD_KEYS: "상점 아이디·채널 키·비밀 키를 확인해 주세요.",
   PAY_BUSY: "잠시 뒤 다시 눌러 주세요.",
   CANCELED: "결제를 취소했어요.",
+  STALE: "그새 다른 사람이 고쳤어요. 새로 불러왔어요.",
+  DRAW_LOCKED: "결과가 들어간 뒤에는 바꿀 수 없어요. 편성 지우기로 다시 해 주세요.",
+  TOO_FEW: "참가자가 2명 이상이어야 해요.",
+  BAD_SCORE: "점수는 0부터 999까지 숫자로 적어 주세요.",
+  NEED_WINNER: "동점이면 이긴 쪽을 골라 주세요.",
+  NEXT_PLAYED: "다음 경기 결과가 이미 있어요. 다음 경기 결과부터 지워 주세요.",
+  GROUPS_NOT_DONE: "조별 경기 결과를 모두 넣어 주세요.",
+  KO_STARTED: "본선이 이미 있어요.",
   PAY_FAILED: "결제하지 못했어요. 다시 눌러 주세요.",
 };
 
