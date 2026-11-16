@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { learnApi, type ImportReport } from "@/lib/learn/client";
 import { importTemplate, type Level, type LearnOutline, type Problem, type ProblemInput } from "@/lib/learn/rules";
 import { Button, Chip, ErrorLine, Field, errorText, inputClass } from "../ui";
@@ -11,13 +11,15 @@ import { PlaySettings } from "./LearnPlaySettings";
 import { GraphView } from "../learn/GraphView";
 import { GraphTool } from "../learn/GraphTool";
 import { parseGraph } from "@/lib/learn/graph";
+import { photoToJpeg } from "@/lib/learn/photo";
+import { SnapBoardView, draftOf } from "./LearnSnaps";
 
 /**
  * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 반(반 카드 → 학생 프로필 → 학생 리포트·채점 기록, 반에서 채점하기),
  * 문제은행(단원·개념·문제), 붙여넣기·CSV 가져오기, 명단(반 만들기·학생 추가·입장 코드),
  * 풀이(학생 화면 주소, 힌트·해설 공개 설정), 그래프(수업 화면용 그래프 도구). 학생은 /learn에서 입장 코드로 푼다.
  */
-type Sub = "classes" | "bank" | "import" | "people" | "play" | "graph";
+type Sub = "classes" | "bank" | "snaps" | "import" | "people" | "play" | "graph";
 const LEVELS: { id: Level; label: string }[] = [
   { id: 1, label: "기본" },
   { id: 2, label: "중간" },
@@ -38,10 +40,12 @@ export function LearnAdmin() {
   const [outline, setOutline] = useState<LearnOutline | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [ai, setAi] = useState(false);
 
   const reload = useCallback(async () => setOutline(await learnApi.outline()), []);
   useEffect(() => {
     learnApi.outline().then(setOutline, setError);
+    learnApi.ai().then((r) => setAi(r.enabled), () => setAi(false));
   }, []);
 
   /** 작업 → (화면 정리) → 단원·명단 다시 읽기. */
@@ -65,6 +69,7 @@ export function LearnAdmin() {
         tabs={[
           { id: "classes", label: "반" },
           { id: "bank", label: `문제은행 ${outline ? outline.problemCount : ""}`.trim() },
+          ...(ai ? [{ id: "snaps" as const, label: "📷 질문" }] : []),
           { id: "import", label: "가져오기" },
           { id: "people", label: `명단 ${outline ? outline.students.length : ""}`.trim() },
           { id: "play", label: "풀이" },
@@ -77,7 +82,9 @@ export function LearnAdmin() {
       {outline === null ? (
         <p className="text-muted">…</p>
       ) : sub === "bank" ? (
-        <Bank outline={outline} busy={busy} run={run} />
+        <Bank outline={outline} busy={busy} run={run} ai={ai} />
+      ) : sub === "snaps" ? (
+        <SnapBoardView outline={outline} busy={busy} run={run} />
       ) : sub === "classes" ? (
         <Classes outline={outline} busy={busy} run={run} />
       ) : sub === "import" ? (
@@ -97,7 +104,8 @@ type Run = (work: () => Promise<unknown>, after?: () => Promise<void>) => Promis
 
 // ── 문제은행 ─────────────────────────
 
-function Bank({ outline, busy, run }: { outline: LearnOutline; busy: boolean; run: Run }) {
+function Bank({ outline, busy, run, ai }: { outline: LearnOutline; busy: boolean; run: Run; ai: boolean }) {
+  const photo = useRef<HTMLInputElement>(null);
   const [unitName, setUnitName] = useState("");
   const [open, setOpen] = useState<string | null>(outline.units[0]?.id ?? null);
   const [concept, setConcept] = useState<string | null>(null);
@@ -181,6 +189,30 @@ function Bank({ outline, busy, run }: { outline: LearnOutline; busy: boolean; ru
             <Button className="h-10" disabled={busy} onClick={() => setEditing("new")}>
               문제 추가
             </Button>
+            {ai && (
+              <>
+                <input
+                  ref={photo}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  aria-label="사진"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file)
+                      void run(async () => {
+                        const { read } = await learnApi.readPhoto(await photoToJpeg(file));
+                        setEditing(draftOf(read, conceptUnit.id, concept));
+                      });
+                  }}
+                />
+                <Button tone="quiet" className="h-10" disabled={busy} onClick={() => photo.current?.click()}>
+                  📷 사진으로
+                </Button>
+              </>
+            )}
             <Button
               tone="quiet"
               className="h-10"
@@ -203,13 +235,13 @@ function Bank({ outline, busy, run }: { outline: LearnOutline; busy: boolean; ru
           </div>
           {editing && (
             <ProblemForm
-              key={editing === "new" ? "new" : editing.id}
+              key={editing === "new" ? "new" : editing.id || `photo-${editing.text.slice(0, 20)}`}
               initial={editing === "new" ? null : editing}
               busy={busy}
               onCancel={() => setEditing(null)}
               onSave={(input) =>
                 run(
-                  () => learnApi.saveProblem({ ...input, unit: conceptUnit.id, concept }),
+                  () => learnApi.saveProblem({ ...input, unit: conceptUnit.id, concept, ...(editing !== "new" && editing.id ? { id: editing.id } : {}) }),
                   async () => {
                     setEditing(null);
                     await loadProblems(concept);
@@ -277,7 +309,7 @@ const lines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-function ProblemForm({
+export function ProblemForm({
   initial,
   busy,
   onSave,

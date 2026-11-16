@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { studentApi, studentKey, type ItemView, type MyAsk, type PlaySheet, type StudentHome } from "@/lib/learn/client";
+import { studentApi, studentKey, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
 import { loadTenantConfig } from "@/lib/tenant/client";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { GraphTool } from "./GraphTool";
+import { SnapDetail, SnapHome } from "./SnapParts";
 
 /**
  * 학생 화면(/learn?t=<가게>): 입장 코드 → 내 시험지 → 한 문제씩 풀기(힌트 단계 공개, 다 푼 뒤 정답·해설 단계, 해설 숫자 가리기).
@@ -15,7 +16,12 @@ import { GraphTool } from "./GraphTool";
 const CHOICE = "①②③④⑤⑥⑦⑧";
 const LEVEL = ["", "기본", "중간", "심화"];
 
-type Stage = { kind: "loading" } | { kind: "login"; academy: string } | { kind: "home"; key: string; home: StudentHome } | { kind: "sheet"; key: string; sheet: PlaySheet; home: StudentHome };
+type Stage =
+  | { kind: "loading" }
+  | { kind: "login"; academy: string }
+  | { kind: "home"; key: string; home: StudentHome }
+  | { kind: "sheet"; key: string; sheet: PlaySheet; home: StudentHome }
+  | { kind: "snap"; key: string; snap: SnapView };
 
 export function StudentApp() {
   const [stage, setStage] = useState<Stage>({ kind: "loading" });
@@ -74,6 +80,8 @@ export function StudentApp() {
         })} />
       ) : stage.kind === "home" ? (
         <Home
+          studentKey={stage.key}
+          onSnap={(snap) => setStage({ kind: "snap", key: stage.key, snap })}
           home={stage.home}
           busy={busy}
           error={error}
@@ -92,6 +100,8 @@ export function StudentApp() {
             })
           }
         />
+      ) : stage.kind === "snap" ? (
+        <SnapDetail key={stage.snap.id} studentKey={stage.key} snap={stage.snap} onBack={() => goHome(stage.key)} />
       ) : (
         <Solve key={stage.sheet.id} studentKey={stage.key} sheet={stage.sheet} error={error} onError={setError} onBack={() => goHome(stage.key)} />
       )}
@@ -130,7 +140,25 @@ function Login({ academy, busy, error, onLogin }: { academy: string; busy: boole
   );
 }
 
-function Home({ home, busy, error, onOpen, onPractice, onLogout }: { home: StudentHome; busy: boolean; error: unknown; onOpen: (id: string) => void; onPractice: () => void; onLogout: () => void }) {
+function Home({
+  studentKey: key,
+  home,
+  busy,
+  error,
+  onOpen,
+  onSnap,
+  onPractice,
+  onLogout,
+}: {
+  studentKey: string;
+  home: StudentHome;
+  busy: boolean;
+  error: unknown;
+  onOpen: (id: string) => void;
+  onSnap: (snap: SnapView) => void;
+  onPractice: () => void;
+  onLogout: () => void;
+}) {
   return (
     <div className="space-y-5">
       <header className="flex items-end justify-between gap-3">
@@ -149,6 +177,7 @@ function Home({ home, busy, error, onOpen, onPractice, onLogout }: { home: Stude
       <Button className="w-full" disabled={busy || home.practiceLeft === 0} onClick={onPractice}>
         맞춤 연습 {home.practiceLeft}/3
       </Button>
+      <SnapHome studentKey={key} onOpen={onSnap} />
       {home.sheets.length === 0 ? (
         <p className="py-10 text-center text-muted">시험지 없음</p>
       ) : (

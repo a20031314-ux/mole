@@ -42,6 +42,7 @@ import {
 } from "@/lib/server/learnStore";
 import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 import { removeStudentRecords } from "@/lib/server/recordStore";
+import { recognize, removeSnapsOf, settleSnap, snapBoard, snapEnabled } from "@/lib/server/learnSnap";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,10 @@ export const dynamic = "force-dynamic";
  *   reveal / reveal.save { settings }        → { settings } 힌트·해설 공개 설정(solve.ts RevealSettings)
  *   asks { classId | "all" | "none" }        → AskBoard     학생 질문을 문제별로(문제 번호·본문·해설·학생 이름, 처리 안 한 수)
  *   asks.settle { ids, status: "class"|"answered"|"open", reply? } → { changed }   수업에서 다룸 / 답장(글 필수) / 되돌림
+ *   snaps { classId | "all" | "none" }     → SnapBoard    📷 사진 질문(선생님께 물은 것 먼저, 사진·읽은 문제·힌트·풀이·정답·학생 이름, 개념별 수)
+ *   snaps.settle { id, status: "answered"|"class"|"new", reply? } → { ok }   답장(글 필수) / 수업에서 다룸 / 되돌림
+ *   photo.read { image }                     → { read }     사진으로 문제 넣기 초안(저장 안 함). AI 키 없으면 503 AI_NOT_SET
+ *   ai                                       → { enabled }  사진 읽기를 쓸 수 있는지(ANTHROPIC_API_KEY)
  *   share.get { student } / share.make { student } / share.remove { student }   → { share: { key, at } | null }   학부모 링크(다시 만들면 옛 링크는 끊김)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
@@ -148,7 +153,10 @@ async function handlePOST(request: NextRequest) {
     case "student.remove": {
       // 명단은 기록 모듈과 같이 쓴다 — 기록·목표·링크도 같이 지운다.
       const removed = await removeStudent(body.id);
-      if (removed.ok) await removeStudentRecords(body.id as string);
+      if (removed.ok) {
+        await removeStudentRecords(body.id as string);
+        await removeSnapsOf(body.id as string);
+      }
       return answer(request, removed, () => ok);
     }
     case "grade.sheet":
@@ -179,6 +187,17 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, await askBoard(body.classId));
     case "asks.settle":
       return answer(request, await settleAsks(body.ids, body.status, body.reply), (result) => result);
+    case "snaps":
+      return jsonWithCors(request, await snapBoard(body.classId));
+    case "snaps.settle":
+      return answer(request, await settleSnap(body.id, body.status, body.reply), () => ok);
+    case "ai":
+      return jsonWithCors(request, { enabled: await snapEnabled() });
+    case "photo.read": {
+      const result = await recognize(body.image);
+      if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);
+      return jsonWithCors(request, { read: result.value });
+    }
     case "share.get":
       return jsonWithCors(request, { share: await shareFor(body.student) });
     case "share.make":

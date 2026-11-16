@@ -274,9 +274,42 @@ for i, item in enumerate(mj_items[:4]):
 
 share = must(learn("share.make", student=by_name["민지"]["id"]), "민지 학부모 링크")["share"]
 
+# 📷 사진 질문(가짜 AI가 켜져 있을 때만): FAKE_AI=http://127.0.0.1:3998 + 서버 ANTHROPIC_API_KEY=fake·ANTHROPIC_API_BASE
+snaps = {}
+if os.environ.get("FAKE_AI"):
+    sys.path.insert(0, os.path.dirname(__file__))
+    from importlib import import_module
+    photos = import_module("learn-demo-photos").make_photos()
+    def queue(read):
+        req = urllib.request.Request(os.environ["FAKE_AI"] + "/__next", data=json.dumps({"reply": read}).encode(), headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req).read()
+    def key_of(name):
+        if name not in keys:
+            keys[name] = must(student("login", code=by_name[name]["code"]), f"{name} 입장")["key"]
+        return keys[name]
+    AREA = {"readable": True, "text": "그림과 같이 이차함수 y = x² - 2x - 3 의 그래프가 x축과 만나는 두 점을 A, B, y축과 만나는 점을 C라 할 때, 삼각형 ABC의 넓이는?\n① 4  ② 5  ③ 6  ④ 7  ⑤ 8",
+            "graph": "범위 x -3~5, y -5~4\n곡선 y = x² - 2x - 3 : \n점 A(-1, 0) B(3, 0) C(0, -3)\n다각형 A B C\n눈금 없음", "concept": "이차방정식 풀이", "level": 2,
+            "hints": ["A, B는 y = 0 일 때의 x, C는 x = 0 일 때의 y예요", "x² - 2x - 3 = 0 을 인수분해해 보세요", "밑변 AB의 길이와 높이(C까지 거리)를 구해요"],
+            "steps": ["x² - 2x - 3 = (x - 3)(x + 1) = 0 → A(-1, 0), B(3, 0)", "x = 0 → C(0, -3)", "넓이 = 1/2 × 4 × 3 = 6", "③"], "answer": "③"}
+    ROOTS = {"readable": True, "text": "이차방정식 x² - 6x + k = 0 의 두 근의 차가 2일 때, 상수 k의 값을 구하시오.", "graph": "", "concept": "근과 계수", "level": 3,
+             "hints": ["두 근을 α, β라 하고 α + β, αβ를 k로 나타내요", "(α - β)² = (α + β)² - 4αβ", "(α - β)² = 4 로 식을 세워요"],
+             "steps": ["α + β = 6, αβ = k", "(α - β)² = 36 - 4k = 4", "k = 8"], "answer": "8"}
+    queue(AREA)
+    a1 = must(student("snap.add", key=key_of("민지"), image=photos["area"]), "민지 사진 질문")["snap"]
+    student("snap.hint", key=key_of("민지"), id=a1["id"]); student("snap.hint", key=key_of("민지"), id=a1["id"])
+    must(student("snap.ask", key=key_of("민지"), id=a1["id"], text="C가 왜 (0, -3)인지 모르겠어요. 높이가 3인 이유도요"), "민지 질문")
+    queue(ROOTS)
+    a2 = must(student("snap.add", key=key_of("준호"), image=photos["roots"]), "준호 사진 질문")["snap"]
+    student("snap.hint", key=key_of("준호"), id=a2["id"])
+    queue(dict(ROOTS, text="이차방정식 x² - 6x + k = 0 의 두 근의 차가 2일 때, 상수 k의 값을 구하시오."))
+    a3 = must(student("snap.add", key=key_of("하은"), image=photos["roots"]), "하은 사진 질문")["snap"]
+    must(student("snap.ask", key=key_of("하은"), id=a3["id"], text="근을 직접 구해서 풀어도 되나요?"), "하은 질문")
+    must(learn("snaps.settle", id=a3["id"], status="answered", reply="돼요! 3 ± 1 로 두 근이 4, 2라서 k = 8. 다만 근과 계수로 풀면 더 빨라요."), "하은 답장")
+    snaps = {"area": a1["id"], "roots": a2["id"]}
+
 print(json.dumps({
     "base": BASE, "tenant": TENANT, "teacher": USER, "password": PASSWORD,
     "students": {s["name"]: {"id": s["id"], "code": s["code"]} for s in students},
     "classA": class_a, "mySheet": mj["id"], "commonSheet": common["id"], "share": share["key"],
-    "askProblem": targets[0]["problem"],
+    "askProblem": targets[0]["problem"], "snaps": snaps,
 }, ensure_ascii=False, indent=2))

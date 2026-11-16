@@ -1,9 +1,10 @@
 """
 학원 학습 모듈 장면 스크린샷 — 판매 사이트(software-market /demo/academy)용.
 
-  1) 로컬 프로덕션 서버(개발 서버는 왼쪽 아래 Next 표시가 찍힘):
-       npm run build && AUTH_SECRET=<아무 값> OPS_KEY=<아무 값> npx next start -p 3470
-  2) 가상 데이터: BASE=http://localhost:3470 OPS_KEY=<같은 값> python3 scripts/learn-demo-seed.py > /tmp/learn-demo.json
+  1) 로컬 프로덕션 서버(개발 서버는 왼쪽 아래 Next 표시가 찍힘), 📷 사진 질문까지 찍으려면 가짜 AI를 먼저:
+       python3 scripts/fake-anthropic.py &
+       npm run build && AUTH_SECRET=<아무 값> OPS_KEY=<아무 값> ANTHROPIC_API_KEY=fake ANTHROPIC_API_BASE=http://127.0.0.1:3998 npx next start -p 3470
+  2) 가상 데이터: FAKE_AI=http://127.0.0.1:3998 BASE=http://localhost:3470 OPS_KEY=<같은 값> python3 scripts/learn-demo-seed.py > /tmp/learn-demo.json
   3) 이 파일: python3 scripts/learn-demo-shots.py   (playwright·크롬 필요, /tmp/shots/*.png)
   4) software-market img/academy/*.jpg로 줄여 넣기(관리자 화면은 여백 잘라 가로 1440, 휴대폰은 780)
 
@@ -82,6 +83,15 @@ with sync_playwright() as p:
     shot(pa, "parent-2")
     pa.evaluate("window.scrollTo(0, 600)"); shot(pa, "parent-3")
     # ── 관리자(PC) ──
+    # ── 📷 사진 질문(시드에서 FAKE_AI로 만든 것이 있을 때) ──
+    if d.get("snaps"):
+        sn = phone(d["students"]["민지"]["code"])
+        sn.wait_for_selector("text=모르는 문제 찍기"); sn.wait_for_timeout(500)
+        shot(sn, "snap-1")                                         # 홈: 찍기 버튼 + 내 사진 질문
+        sn.locator("button:has-text('삼각형 ABC')").first.click(); sn.wait_for_selector("img[alt='찍은 문제']"); sn.wait_for_timeout(900)
+        shot(sn, "snap-2")                                         # 사진 + 읽은 문제 + 그래프
+        sn.locator("text=힌트 1").first.scroll_into_view_if_needed(); sn.evaluate("window.scrollBy(0, 120)"); sn.wait_for_timeout(500)
+        shot(sn, "snap-3")                                         # 힌트 + 내 질문
     ad = br.new_page(viewport={"width": 1280, "height": 820}, device_scale_factor=1.5)
     ad.goto(B + "/"); ad.evaluate(f"localStorage.setItem('ec_auth_token', '{token}')")
     def admin():
@@ -120,6 +130,9 @@ with sync_playwright() as p:
     ad.locator("[role=tab]:has-text('풀이')").click(); ad.wait_for_timeout(1000)
     ad.locator("section:has(h2:has-text('힌트')), section:has(h3:has-text('힌트'))").first.screenshot(path=f"{OUT}/manage-3.png"); print("manage-3")
 
+    if d.get("snaps"):
+        ad.locator("[role=tab]:has-text('📷 질문')").click(); ad.wait_for_selector("text=문제은행에 넣기"); ad.wait_for_timeout(800)
+        ad.locator("li:has-text('민지')").first.screenshot(path=f"{OUT}/snap-4.png"); print("snap-4")
     # 수업 화면 그래프 도구(관리자 '학습 → 그래프')
     ad.locator("[role=tab]:has-text('그래프')").click(); ad.wait_for_timeout(600)
     for expr in ["x² - 4x + 1", "-x + 1"]:
