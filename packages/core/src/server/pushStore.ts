@@ -1,4 +1,4 @@
-import { kvGetJson, kvIncrBy, kvListPush, kvListRange, kvListTrim, kvSetJson } from "./kv.ts";
+import { kvDelete, kvGetJson, kvIncrBy, kvListPush, kvListRange, kvListTrim, kvSetJson } from "./kv.ts";
 import { isPushEndpoint, sendWebPush, vapidFromEnv, type PushOptions, type PushSubscriptionKeys, type VapidKeys } from "./webPush.ts";
 
 /**
@@ -65,6 +65,11 @@ export async function removeSubscription(accountId: string, endpoint: string): P
   const rows = await readSubscriptions(accountId);
   const next = rows.filter((row) => row.endpoint !== endpoint);
   if (next.length !== rows.length) await kvSetJson(subsKey(accountId), next);
+}
+
+/** 이 계정의 모든 기기 구독을 지운다(링크가 바뀌어 받을 사람이 달라질 때). */
+export async function clearSubscriptions(accountId: string): Promise<void> {
+  await kvDelete([subsKey(accountId)]);
 }
 
 export async function hasSubscription(accountId: string, endpoint: string): Promise<boolean> {

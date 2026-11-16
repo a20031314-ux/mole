@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { kvDelete, kvGetJson, kvGetJsonMany, kvSetJson } from "@community/core/server/kv.ts";
+import { clearSubscriptions } from "@community/core/server/pushStore.ts";
 import { cleanSession } from "../learn/diagnose.ts";
 import type { LearnClass, Student } from "../learn/rules.ts";
 import {
@@ -23,6 +24,7 @@ import {
   type Standard,
   type StudentRecordCard,
 } from "../record/rules.ts";
+import { attendStats, cleanDay, isAttendStatus, monthOf, prevMonth, seoulDay, type AttendMonth, type AttendStats, type AttendStatus } from "../record/attend.ts";
 import { readClasses, readStudents } from "./learnStore.ts";
 
 /**
@@ -34,6 +36,11 @@ import { readClasses, readStudents } from "./learnStore.ts";
  *   record:v1:targets         { 학생: 기준표 } 목표
  *   record:v1:notes           { 학생: { text, at } } 코치 한 줄(학부모 리포트에 보임)
  *   record:v1:share:<열쇠> / record:v1:shareOf:<학생>   학부모 리포트 링크(180일, 새로 만들면 옛 링크 끊김)
+ *   record:v1:att:<학생>:<YYYYMM>   AttendMonth 출석부(날짜 → 출석·지각·결석·사유)
+ *   record:v1:attm:<학생>           그 학생 출석부가 있는 달 목록(학생을 지울 때 같이 지우려고)
+ *
+ * 보호자 알림: 학부모 링크 화면에서 켠 기기를 가짜 계정 `rparent:<학생>`의 푸시 구독으로 둔다(pushStore).
+ * 링크를 새로 만들거나 끊으면 그 구독도 지운다 — 옛 링크를 가진 사람에게 알림이 가지 않게.
  */
 
 const EVENTS = "record:v1:events";
@@ -44,6 +51,11 @@ const marksKey = (student: string) => `record:v1:m:${student}`;
 const shareKey = (key: string) => `record:v1:share:${key}`;
 const shareOf = (student: string) => `record:v1:shareOf:${student}`;
 const SHARE_TTL = 180 * 86_400;
+const attKey = (student: string, month: string) => `record:v1:att:${student}:${month}`;
+const attMonthsKey = (student: string) => `record:v1:attm:${student}`;
+
+/** 보호자 기기 알림을 묶는 가짜 계정(실제 계정 id와 겹치지 않는 머리). */
+export const parentPushId = (student: string) => `rparent:${student}`;
 
 const newId = () => randomBytes(6).toString("hex");
 const newKey = () => randomBytes(24).toString("base64url");
@@ -345,12 +357,14 @@ export type RecordStudentDetail = {
   goals: Record<string, number | null>;
   note: Note | null;
   sentence: string;
+  attendance: StudentAttendance;
 };
 
-export async function recordStudent(id: unknown): Promise<RecordResult<RecordStudentDetail>> {
+export async function recordStudent(id: unknown, now = Date.now()): Promise<RecordResult<RecordStudentDetail>> {
   const [students, classes, events, standards, targets, notes] = await Promise.all([readStudents(), readClasses(), readEvents(), readStandards(), readTargets(), readNotes()]);
   const student = students.find((s) => s.id === id);
   if (!student) return fail("NOT_FOUND");
+  const attendance = await studentAttendance(student.id, now);
   const classmates = inClass(students, student.classId ?? "none");
   const marks = await marksOf(classmates);
   const mine = marks.get(student.id) ?? [];
@@ -374,6 +388,7 @@ export async function recordStudent(id: unknown): Promise<RecordResult<RecordStu
     goals: Object.fromEntries(events.map((event) => [event.id, standard ? goalValue(standard, event) : null])),
     note: notes[student.id] ?? null,
     sentence: recordSentence(student.name, events, summaries, score, standard?.name),
+    attendance,
   });
 }
 
@@ -395,6 +410,7 @@ export async function makeRecordShare(studentId: unknown, now = Date.now()): Pro
 export async function removeRecordShare(studentId: unknown): Promise<void> {
   const old = await recordShareFor(studentId);
   if (old) await kvDelete([shareKey(old.key), shareOf(studentId as string)]);
+  if (typeof studentId === "string") await clearSubscriptions(parentPushId(studentId));
 }
 
 /** 학부모 화면: 학생 상세와 같되 반 친구 이름·기준표 원본은 빼고 목표 이름만. */
@@ -413,7 +429,8 @@ export async function recordParentReport(key: unknown): Promise<RecordParentView
 /** 학생을 지울 때(명단에서) 기록·목표·메모·링크도 같이. */
 export async function removeStudentRecords(studentId: string): Promise<void> {
   await removeRecordShare(studentId);
-  await kvDelete([marksKey(studentId)]);
+  const months = (await kvGetJson<string[]>(attMonthsKey(studentId))) ?? [];
+  await kvDelete([marksKey(studentId), attMonthsKey(studentId), ...months.map((m) => attKey(studentId, m))]);
   const [targets, notes] = await Promise.all([readTargets(), readNotes()]);
   if (studentId in targets) {
     delete targets[studentId];
@@ -423,4 +440,98 @@ export async function removeStudentRecords(studentId: string): Promise<void> {
     delete notes[studentId];
     await kvSetJson(NOTES, notes);
   }
+}
+
+/** 학부모 링크 열쇠 → 학생 id(링크가 없거나 끊겼으면 null). */
+export async function studentOfShare(key: unknown): Promise<string | null> {
+  return isKey(key) ? kvGetJson<string>(shareKey(key)) : null;
+}
+
+// ── 출석부 ─────────────────────────
+
+async function readAttendMonth(student: string, month: string): Promise<AttendMonth> {
+  return (await kvGetJson<AttendMonth>(attKey(student, month))) ?? {};
+}
+
+export type AttendSheet = {
+  day: string;
+  today: string;
+  students: { id: string; name: string }[];
+  /** 그 날 상태(안 찍었으면 없음). */
+  marks: Record<string, AttendStatus>;
+  /** 그 날이 든 달 출석률 등. */
+  month: Record<string, AttendStats>;
+};
+
+/** 출석부 한 장: 반 학생 × 그 날 상태 + 그 달 통계. */
+export async function attendSheet(classId: unknown, dayInput: unknown, now = Date.now()): Promise<AttendSheet> {
+  const day = cleanDay(dayInput, now);
+  const shown = inClass(await readStudents(), classId);
+  const rows = await kvGetJsonMany<AttendMonth>(shown.map((s) => attKey(s.id, monthOf(day))));
+  const marks: AttendSheet["marks"] = {};
+  const month: AttendSheet["month"] = {};
+  shown.forEach((student, i) => {
+    const status = rows[i]?.[day];
+    if (status) marks[student.id] = status;
+    month[student.id] = attendStats(rows[i]);
+  });
+  return { day, today: seoulDay(now), students: shown.map(({ id, name }) => ({ id, name })), marks, month };
+}
+
+export type AttendChange = { student: string; name: string; status: AttendStatus };
+
+/**
+ * 출석 저장: [{ student, status | null }] — null이면 그 날 칸을 지운다. 내일 이후 날짜는 오늘로.
+ * changed = 상태가 새로 생기거나 바뀐 학생(보호자 알림용).
+ */
+export async function saveAttendance(dayInput: unknown, rowsInput: unknown, now = Date.now()): Promise<RecordResult<{ day: string; saved: number; changed: AttendChange[] }>> {
+  const day = cleanDay(dayInput, now);
+  const month = monthOf(day);
+  if (!Array.isArray(rowsInput) || rowsInput.length === 0) return fail("NO_ROWS");
+  const students = new Map((await readStudents()).map((s) => [s.id, s]));
+  const wanted = new Map<string, AttendStatus | null>();
+  for (const raw of rowsInput.slice(0, 500)) {
+    if (!raw || typeof raw !== "object") continue;
+    const { student, status } = raw as Record<string, unknown>;
+    if (typeof student !== "string" || !students.has(student)) continue;
+    if (status !== null && !isAttendStatus(status)) return fail("BAD_STATUS");
+    wanted.set(student, status);
+  }
+  if (wanted.size === 0) return fail("NO_ROWS");
+  const ids = [...wanted.keys()];
+  const [rows, indexes] = await Promise.all([kvGetJsonMany<AttendMonth>(ids.map((id) => attKey(id, month))), kvGetJsonMany<string[]>(ids.map(attMonthsKey))]);
+  const changed: AttendChange[] = [];
+  let saved = 0;
+  for (const [i, id] of ids.entries()) {
+    const current = rows[i] ?? {};
+    const status = wanted.get(id)!;
+    if ((current[day] ?? null) === status) continue;
+    if (status) {
+      current[day] = status;
+      changed.push({ student: id, name: students.get(id)!.name, status });
+    } else delete current[day];
+    await kvSetJson(attKey(id, month), current);
+    const months = indexes[i] ?? [];
+    if (!months.includes(month)) await kvSetJson(attMonthsKey(id), [...months, month]);
+    saved++;
+  }
+  return done({ day, saved, changed });
+}
+
+export type StudentAttendance = {
+  month: string;
+  /** 오늘(한국 날짜) — 달력에서 오늘·지나지 않은 날 표시. */
+  today: string;
+  /** 이번 달 날짜 → 상태. */
+  days: AttendMonth;
+  stats: AttendStats;
+  prev: { month: string; stats: AttendStats };
+};
+
+export async function studentAttendance(student: string, now = Date.now()): Promise<StudentAttendance> {
+  const today = seoulDay(now);
+  const month = monthOf(today);
+  const before = prevMonth(month);
+  const [days, last] = await Promise.all([readAttendMonth(student, month), readAttendMonth(student, before)]);
+  return { month, today, days, stats: attendStats(days), prev: { month: before, stats: attendStats(last) } };
 }
