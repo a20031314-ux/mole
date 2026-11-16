@@ -8,6 +8,7 @@
   3) 이 파일: python3 scripts/learn-demo-shots.py   (playwright·크롬 필요, /tmp/shots/*.png)
   4) software-market img/academy/*.jpg로 줄여 넣기(관리자 화면은 여백 잘라 가로 1440, 휴대폰은 780)
 
+📘 교재(book-1~5): 정답 사진 장면(book-5)은 가짜 AI가 있을 때만.
 학생 화면을 먼저 찍는다(관리자 화면에서 시험지를 새로 만들면 학생 목록에 한 장 더 생김).
 장면 이름(diag-1 …)은 software-market demo/academy.html의 GROUPS와 같다.
 """
@@ -92,6 +93,19 @@ with sync_playwright() as p:
         shot(sn, "snap-2")                                         # 사진 + 읽은 문제 + 그래프
         sn.locator("text=힌트 1").first.scroll_into_view_if_needed(); sn.evaluate("window.scrollBy(0, 120)"); sn.wait_for_timeout(500)
         shot(sn, "snap-3")                                         # 힌트 + 내 질문
+    # ── 📘 교재 회독(학생) ──
+    if d.get("book"):
+        bk = phone(d["students"]["민지"]["code"])
+        bk.locator("button:has-text('고1 수학 유형 연습')").click(); bk.wait_for_selector("text=회독 ·"); bk.wait_for_timeout(600)
+        bk.locator("h2:has-text('근과 계수')").scroll_into_view_if_needed(); bk.evaluate("window.scrollBy(0, -80)")
+        shot(bk, "book-1")                                         # 번호 칸: 맞음·틀림·★
+        bk.locator("button[aria-label='87번']").click(); bk.wait_for_selector("input[aria-label='답']")
+        ans = d["bookAnswers"].get("04aa04bb:87", "③")
+        bk.fill("input[aria-label='답']", "②" if ans != "②" else "③"); bk.locator("button:has-text('확인')").click(); bk.wait_for_timeout(900)
+        shot(bk, "book-2")                                         # 답 넣기 → 틀림 · 정답
+        sy2 = phone(d["students"]["서연"]["code"])
+        sy2.locator("button:has-text('고1 수학 유형 연습')").click(); sy2.wait_for_selector("text=회독 ·"); sy2.wait_for_timeout(600)
+        shot(sy2, "book-3")                                        # 2회독: 틀린 것·★만
     ad = br.new_page(viewport={"width": 1280, "height": 820}, device_scale_factor=1.5)
     ad.goto(B + "/"); ad.evaluate(f"localStorage.setItem('ec_auth_token', '{token}')")
     def admin():
@@ -133,6 +147,25 @@ with sync_playwright() as p:
     if d.get("snaps"):
         ad.locator("[role=tab]:has-text('📷 질문')").click(); ad.wait_for_selector("text=문제은행에 넣기"); ad.wait_for_timeout(800)
         ad.locator("li:has-text('민지')").first.screenshot(path=f"{OUT}/snap-4.png"); print("snap-4")
+    if d.get("book"):
+        ad.locator("[role=tab]:has-text('📘 교재')").click(); ad.wait_for_selector("text=회독 보기"); ad.wait_for_timeout(500)
+        ad.locator("button:has-text('회독 보기')").first.click(); ad.wait_for_selector("text=많이 틀린 번호"); ad.wait_for_timeout(800)
+        ad.locator("tr:has-text('민지') button").last.click(); ad.wait_for_timeout(500)
+        shot(ad, "book-4")                                         # 반 회독 표 + 많이 틀린 번호 + 학생 다시 볼 목록
+        if d.get("snaps"):                                         # 📷 정답 사진(가짜 AI)
+            sys.path.insert(0, os.path.dirname(__file__))
+            from importlib import import_module
+            ph = import_module("learn-demo-photos")
+            open("/tmp/learn-photo-answers.jpg", "wb").write(__import__("base64").b64decode(ph.make_photos()["answers"].split(",", 1)[1]))
+            reply = {"sections": [{"name": t, "answers": [{"n": n, "a": a} for n, a in ans_]} for t, ans_ in ph.ANSWER_SECTIONS]}
+            urllib.request.urlopen(urllib.request.Request(os.environ.get("FAKE_AI", "http://127.0.0.1:3998") + "/__next", json.dumps({"reply": reply}).encode(), {"Content-Type": "application/json"})).read()
+            ad.locator("button:has-text('← 교재')").click(); ad.locator("button:has-text('+ 교재')").click(); ad.wait_for_timeout(300)
+            ad.fill("label:has-text('교재 이름') input", "고1 수학 유형 연습 2")
+            ad.locator("button:has-text('고1 A반')").first.click()
+            ad.set_input_files("input[aria-label='정답 사진']", "/tmp/learn-photo-answers.jpg"); ad.wait_for_selector("text=정답 40개 읽음")
+            ad.locator("button:has-text('정답 24/24')").click(); ad.wait_for_timeout(500)
+            shot(ad, "book-5")                                     # 정답 사진 → 묶음·정답표 채움
+            ad.locator("button:has-text('취소')").click()
     # 수업 화면 그래프 도구(관리자 '학습 → 그래프')
     ad.locator("[role=tab]:has-text('그래프')").click(); ad.wait_for_timeout(600)
     for expr in ["x² - 4x + 1", "-x + 1"]:

@@ -410,6 +410,17 @@ export async function readAttempts(student: string): Promise<Attempt[]> {
   return (await kvGetJson<Attempt[]>(attemptsKey(student))) ?? [];
 }
 
+/**
+ * 문제은행 밖 풀이 한 칸(📘 교재 회독 등) 넣기·지우기 — 같은 문제·회차는 바꿔 쓴다. attempt가 null이면 그 칸만 지운다.
+ * 문제 아이디는 문제은행과 겹치지 않게 접두사(`bk:`)를 붙여 온다. 채점 기록 표(recordsOf)에는 안 나오고 숙달도·리포트에만 들어간다.
+ */
+export async function putOutsideAttempt(student: string, problem: string, session: string, attempt: Omit<Attempt, "problem" | "session"> | null): Promise<void> {
+  const kept = (await readAttempts(student)).filter((a) => !(a.problem === problem && a.session === session));
+  if (attempt) kept.push({ ...attempt, problem, session });
+  kept.sort((a, b) => a.at - b.at);
+  await kvSetJson(attemptsKey(student), kept.slice(-ATTEMPTS_KEEP));
+}
+
 /** 학원 안 모든 개념(단원 이름 붙여서, 단원 순서대로). */
 export async function conceptRefs(): Promise<ConceptRef[]> {
   return (await readUnits()).flatMap((unit) => unit.concepts.map((c) => ({ id: c.id, name: c.name, unit: unit.name })));

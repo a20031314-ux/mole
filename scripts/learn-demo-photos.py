@@ -1,5 +1,5 @@
 """
-장면 캡처용 **가상 문제 사진** 두 장(직접 만든 문제, 교재 아님) — 종이에 인쇄된 문제를 휴대폰으로 찍은 느낌.
+장면 캡처용 **가상 문제 사진** 두 장 + 가상 "빠른 정답" 쪽 한 장(직접 만든 것, 실제 교재 아님) — 종이에 인쇄된 문제를 휴대폰으로 찍은 느낌.
 learn-demo-seed.py가 불러 쓴다(make_photos() → {이름: data URL}). 단독 실행하면 /tmp/learn-photo-*.jpg로 저장.
 """
 import base64, io, math, random
@@ -79,8 +79,33 @@ def photo_roots():
     return finish(im, 2.2, 2)
 
 
+ANSWER_SECTIONS = [
+    ("이차부등식", [(n, "①②③④⑤"[(n * 7) % 5] if n % 4 else str((n * 3) % 17 - 4)) for n in range(1, 25)]),
+    ("연립이차부등식", [(n, "①②③④⑤"[(n * 3) % 5] if n % 3 else str((n * 5) % 13)) for n in range(25, 41)]),
+]
+
+
+def photo_answers():
+    """가상 교재 '빠른 정답' 쪽 — 묶음 제목 아래 번호·답이 줄지어 있는 모양."""
+    im = paper(1000, 860, 3)
+    d = ImageDraw.Draw(im)
+    d.text((60, 46), "빠른 정답", fill=(28, 26, 24), font=ImageFont.truetype(BOLD, 40))
+    d.line([(60, 104), (940, 104)], fill=(60, 60, 60), width=2)
+    f = ImageFont.truetype(FONT, 28)
+    fb = ImageFont.truetype(BOLD, 30)
+    y = 130
+    for title, answers in ANSWER_SECTIONS:
+        d.text((60, y), title, fill=(28, 26, 24), font=fb)
+        y += 52
+        for i, (n, a) in enumerate(answers):
+            col, row = i % 5, i // 5
+            d.text((70 + col * 176, y + row * 46), f"{n:02d}  {a}", fill=(28, 26, 24), font=f)
+        y += ((len(answers) + 4) // 5) * 46 + 40
+    return finish(im, 1.6, 3)
+
+
 def make_photos():
-    return {name: "data:image/jpeg;base64," + base64.b64encode(fn()).decode() for name, fn in [("area", photo_area), ("roots", photo_roots)]}
+    return {name: "data:image/jpeg;base64," + base64.b64encode(fn()).decode() for name, fn in [("area", photo_area), ("roots", photo_roots), ("answers", photo_answers)]}
 
 
 if __name__ == "__main__":
