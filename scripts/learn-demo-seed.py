@@ -262,7 +262,7 @@ board = must(learn("asks", classId=class_a), "질문 모음")
 groups = {g["problem"]: g for g in board["groups"]}
 g2, g3 = groups[targets[1]["problem"]], groups[targets[2]["problem"]]
 must(learn("asks.settle", ids=[a["id"] for a in g3["asks"]], status="class", reply="11/14 수업 시작 10분에 칠판으로 다시 설명했어요. 노트 2쪽 확인!"), "수업에서 다룸")
-must(learn("asks.settle", ids=[a["id"] for a in g2["asks"]], status="answered", reply="좋은 질문! 판별식은 근의 공식의 루트 안이라서, 그 부호로 근의 개수가 정해져요. 교재 32쪽 참고."), "답장")
+must(learn("asks.settle", ids=[a["id"] for a in g2["asks"]], status="answered", reply="좋은 질문! 내일 수업에서 그래프로 같이 볼게요. 교재 32쪽 참고."), "답장")
 
 # 민지: 맞춤 숙제 일부를 힌트 쓰며 풀기
 mj = next(s for s in mine if s["student"] == by_name["민지"]["id"])

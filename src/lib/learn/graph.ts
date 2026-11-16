@@ -140,9 +140,9 @@ export function parseNumber(source: string): number | null {
 
 type Pt = [number, number];
 export type GraphItem =
-  | { kind: "fn"; fn: Node; label: string; dashed: boolean; from: number | null; to: number | null }
-  | { kind: "vline"; x: number; label: string; dashed: boolean }
-  | { kind: "point"; name: string; at: Pt }
+  | { kind: "fn"; fn: Node; label: string; dashed: boolean; from: number | null; to: number | null; accent?: boolean }
+  | { kind: "vline"; x: number; label: string; dashed: boolean; accent?: boolean }
+  | { kind: "point"; name: string; at: Pt; accent?: boolean }
   | { kind: "segment"; a: Pt; b: Pt; dashed: boolean }
   | { kind: "polygon"; pts: Pt[]; fill: boolean }
   | { kind: "circle"; c: Pt; r: number }
@@ -339,16 +339,19 @@ export type GraphDraw = {
   ticks: { x: number; y: number; text: string; anchor: "middle" | "end" }[];
   origin: { x: number; y: number } | null;
   shades: string[];
-  lines: { d: string; dashed: boolean; strong: boolean }[];
-  points: { x: number; y: number }[];
-  labels: { x: number; y: number; text: string; anchor: "start" | "middle" | "end"; strong: boolean }[];
+  lines: { d: string; dashed: boolean; strong: boolean; accent?: boolean }[];
+  points: { x: number; y: number; accent?: boolean }[];
+  labels: { x: number; y: number; text: string; anchor: "start" | "middle" | "end"; strong: boolean; accent?: boolean }[];
 };
 
 const fmt = (v: number) => Math.round(v * 10) / 10;
 
 /** 설명 → 그릴 좌표. 가로 width 픽셀. x·y는 같은 비율이 기본(원이 찌그러지지 않게), 원이 없고 세로가 가로의 1.1배를 넘으면 y만 줄인다. */
+/** 그림 가장자리 여백(픽셀). 그래프 도구가 누른 자리를 좌표로 바꿀 때도 같은 값. */
+export const GRAPH_PAD = 22;
+
 export function drawGraph(spec: GraphSpec, width = 320): GraphDraw {
-  const pad = 22;
+  const pad = GRAPH_PAD;
   const [x0, x1] = spec.x;
   const [y0, y1] = spec.y;
   const scale = (width - pad * 2) / (x1 - x0);
@@ -435,7 +438,7 @@ export function drawGraph(spec: GraphSpec, width = 320): GraphDraw {
       const pts = sample(item.fn, a, b);
       const d = pathOf(pts);
       if (!d) continue;
-      out.lines.push({ d, dashed: item.dashed, strong: true });
+      out.lines.push({ d, dashed: item.dashed, strong: true, accent: item.accent });
       pts.forEach(([x, y]) => Number.isFinite(y) && y >= y0 && y <= y1 && taken.push({ x: px(x), y: py(y) }));
       if (item.label) {
         // 이름: 그래프가 범위 안에 마지막으로 보이는 곳(오른쪽 끝 근처)
@@ -445,12 +448,12 @@ export function drawGraph(spec: GraphSpec, width = 320): GraphDraw {
           const right = px(end[0]) > width - 90;
           const x = px(end[0]) + (right ? -4 : 4);
           const y = place(x, py(end[1]) + (py(end[1]) < pad + 14 ? 14 : -6), item.label, right ? "end" : "start");
-          out.labels.push({ x, y, text: item.label, anchor: right ? "end" : "start", strong: false });
+          out.labels.push({ x, y, text: item.label, anchor: right ? "end" : "start", strong: false, accent: item.accent });
         }
       }
     } else if (item.kind === "vline") {
-      out.lines.push({ d: `M${fmt(px(item.x))},${fmt(py(y0))}L${fmt(px(item.x))},${fmt(py(y1))}`, dashed: item.dashed, strong: true });
-      if (item.label) out.labels.push({ x: px(item.x) + 4, y: place(px(item.x) + 4, pad + 10, item.label, "start"), text: item.label, anchor: "start", strong: false });
+      out.lines.push({ d: `M${fmt(px(item.x))},${fmt(py(y0))}L${fmt(px(item.x))},${fmt(py(y1))}`, dashed: item.dashed, strong: true, accent: item.accent });
+      if (item.label) out.labels.push({ x: px(item.x) + 4, y: place(px(item.x) + 4, pad + 10, item.label, "start"), text: item.label, anchor: "start", strong: false, accent: item.accent });
     } else if (item.kind === "segment") {
       out.lines.push({ d: `M${fmt(px(item.a[0]))},${fmt(py(item.a[1]))}L${fmt(px(item.b[0]))},${fmt(py(item.b[1]))}`, dashed: item.dashed, strong: !item.dashed });
     } else if (item.kind === "polygon" && !item.fill) {
@@ -470,7 +473,7 @@ export function drawGraph(spec: GraphSpec, width = 320): GraphDraw {
     if (item.kind !== "point") continue;
     const x = px(item.at[0]);
     const y = py(item.at[1]);
-    out.points.push({ x, y });
+    out.points.push({ x, y, accent: item.accent });
     if (!item.name) continue;
     const spots = [
       { dx: 7, dy: -7, anchor: "start" as const },
@@ -484,7 +487,7 @@ export function drawGraph(spec: GraphSpec, width = 320): GraphDraw {
       return taken.filter((t) => Math.abs(t.x - cx) < 10 && Math.abs(t.y - cy) < 10).length;
     };
     const best = spots.reduce((a, b) => (crowd(b) < crowd(a) ? b : a));
-    out.labels.push({ x: x + best.dx, y: y + best.dy, text: item.name, anchor: best.anchor, strong: true });
+    out.labels.push({ x: x + best.dx, y: y + best.dy, text: item.name, anchor: best.anchor, strong: true, accent: item.accent });
     taken.push({ x: x + best.dx, y: y + best.dy - 5 });
   }
   return out;

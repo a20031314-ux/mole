@@ -9,14 +9,15 @@ import { AddRow, MiniButton, People } from "./Roster";
 import { Classes } from "./LearnInsight";
 import { PlaySettings } from "./LearnPlaySettings";
 import { GraphView } from "../learn/GraphView";
+import { GraphTool } from "../learn/GraphTool";
 import { parseGraph } from "@/lib/learn/graph";
 
 /**
  * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 반(반 카드 → 학생 프로필 → 학생 리포트·채점 기록, 반에서 채점하기),
  * 문제은행(단원·개념·문제), 붙여넣기·CSV 가져오기, 명단(반 만들기·학생 추가·입장 코드),
- * 풀이(학생 화면 주소, 힌트·해설 공개 설정). 학생은 /learn에서 입장 코드로 푼다.
+ * 풀이(학생 화면 주소, 힌트·해설 공개 설정), 그래프(수업 화면용 그래프 도구). 학생은 /learn에서 입장 코드로 푼다.
  */
-type Sub = "classes" | "bank" | "import" | "people" | "play";
+type Sub = "classes" | "bank" | "import" | "people" | "play" | "graph";
 const LEVELS: { id: Level; label: string }[] = [
   { id: 1, label: "기본" },
   { id: 2, label: "중간" },
@@ -67,6 +68,7 @@ export function LearnAdmin() {
           { id: "import", label: "가져오기" },
           { id: "people", label: `명단 ${outline ? outline.students.length : ""}`.trim() },
           { id: "play", label: "풀이" },
+          { id: "graph", label: "그래프" },
         ]}
         value={sub}
         onChange={setSub}
@@ -82,6 +84,8 @@ export function LearnAdmin() {
         <Import busy={busy} run={run} />
       ) : sub === "play" ? (
         <PlaySettings busy={busy} run={run} />
+      ) : sub === "graph" ? (
+        <GraphTool width={640} />
       ) : (
         <People outline={outline} api={learnApi} busy={busy} run={run} />
       )}
