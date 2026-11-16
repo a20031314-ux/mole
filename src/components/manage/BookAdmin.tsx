@@ -11,11 +11,12 @@ import { Section, Tabs } from "./parts";
  * 가게 관리자 "예약" 탭(`book` 모듈):
  * 오늘(날짜별 수업 명단 → 출석 표시·관리자 취소, 그날 출석 기록) · 회원 이용권(발급·남은 횟수·끝 날짜 고치기)
  * · 시간표(요일·시각·길이·정원·강사) · 이용권 종류 · 출석 QR(인쇄·키 바꾸기) · 설정(취소 마감·예약 열림·대기).
+ * manage가 false(강사·코치)면 오늘(출석만)·회원 이용권 보기·출석 QR 보기만(src/lib/roles.ts book.desk).
  */
 type Sub = "today" | "people" | "slots" | "products" | "qr" | "settings";
 const DAY = 24 * 3600_000;
 
-export function BookAdmin({ tenant }: { tenant: string }) {
+export function BookAdmin({ tenant, manage = true }: { tenant: string; manage?: boolean }) {
   const [sub, setSub] = useState<Sub>("today");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -36,32 +37,31 @@ export function BookAdmin({ tenant }: { tenant: string }) {
     <div className="space-y-4">
       <Tabs
         tabs={[
-          { id: "today", label: "오늘" },
-          { id: "people", label: "회원 이용권" },
-          { id: "slots", label: "시간표" },
-          { id: "products", label: "이용권 종류" },
-          { id: "qr", label: "출석 QR" },
-          { id: "settings", label: "설정" },
+          { id: "today" as const, label: "오늘" },
+          { id: "people" as const, label: "회원 이용권" },
+          ...(manage ? [{ id: "slots" as const, label: "시간표" }, { id: "products" as const, label: "이용권 종류" }] : []),
+          { id: "qr" as const, label: "출석 QR" },
+          ...(manage ? [{ id: "settings" as const, label: "설정" }] : []),
         ]}
         value={sub}
         onChange={setSub}
       />
       <ErrorLine error={error} />
-      {sub === "today" && <Today busy={busy} run={run} onError={setError} />}
-      {sub === "people" && <People busy={busy} run={run} onError={setError} />}
-      {sub === "slots" && <Slots busy={busy} run={run} onError={setError} />}
-      {sub === "products" && <Products busy={busy} run={run} onError={setError} />}
-      {sub === "qr" && <Desk tenant={tenant} busy={busy} run={run} onError={setError} />}
-      {sub === "settings" && <Settings busy={busy} run={run} onError={setError} />}
+      {sub === "today" && <Today busy={busy} run={run} onError={setError} manage={manage} />}
+      {sub === "people" && <People busy={busy} run={run} onError={setError} manage={manage} />}
+      {sub === "slots" && manage && <Slots busy={busy} run={run} onError={setError} />}
+      {sub === "products" && manage && <Products busy={busy} run={run} onError={setError} />}
+      {sub === "qr" && <Desk tenant={tenant} busy={busy} run={run} onError={setError} manage={manage} />}
+      {sub === "settings" && manage && <Settings busy={busy} run={run} onError={setError} />}
     </div>
   );
 }
 
-type PartProps = { busy: boolean; run: (work: () => Promise<unknown>) => Promise<void>; onError: (error: unknown) => void };
+type PartProps = { busy: boolean; run: (work: () => Promise<unknown>) => Promise<void>; onError: (error: unknown) => void; manage?: boolean };
 
 // ── 오늘 ──────────────────────────────────────────────
 
-function Today({ busy, run, onError }: PartProps) {
+function Today({ busy, run, onError, manage }: PartProps) {
   const [ymd, setYmd] = useState(() => ymdOf(Date.now()));
   const [rows, setRows] = useState<BoardRow[] | null>(null);
   const [visits, setVisits] = useState<(Visit & { name?: string })[]>([]);
@@ -111,9 +111,11 @@ function Today({ busy, run, onError }: PartProps) {
                     <Chip on={Boolean(b.attended)} onClick={() => void run(async () => (await bookAdmin.attend(session.id, b.id, !b.attended), await load()))}>
                       {b.attended ? "출석" : "출석 전"}
                     </Chip>
-                    <button className="text-[13px] text-muted hover:text-rose" disabled={busy} onClick={() => void run(async () => (await bookAdmin.kick(session.id, b.id), await load()))}>
-                      취소
-                    </button>
+                    {manage && (
+                      <button className="text-[13px] text-muted hover:text-rose" disabled={busy} onClick={() => void run(async () => (await bookAdmin.kick(session.id, b.id), await load()))}>
+                        취소
+                      </button>
+                    )}
                   </span>
                 </li>
               ))}
@@ -147,7 +149,7 @@ function Today({ busy, run, onError }: PartProps) {
 
 // ── 회원 이용권 ────────────────────────────────────────
 
-function People({ busy, run, onError }: PartProps) {
+function People({ busy, run, onError, manage }: PartProps) {
   const [people, setPeople] = useState<BookPerson[] | null>(null);
   const [products, setProducts] = useState<PassProduct[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -156,13 +158,15 @@ function People({ busy, run, onError }: PartProps) {
     setPeople(p.people);
     setProducts(list.products.filter((x) => x.active));
   };
-  const load = async () => apply(await Promise.all([bookAdmin.people(), bookAdmin.products()]));
+  // 강사·코치는 이용권 종류를 못 읽는다(발급 안 함).
+  const fetchAll = useCallback(() => Promise.all([bookAdmin.people(), manage ? bookAdmin.products() : Promise.resolve({ products: [] as PassProduct[] })]), [manage]);
+  const load = async () => apply(await fetchAll());
   useEffect(() => {
-    Promise.all([bookAdmin.people(), bookAdmin.products()]).then(([p, list]) => {
+    fetchAll().then(([p, list]) => {
       setPeople(p.people);
       setProducts(list.products.filter((x) => x.active));
     }, onError);
-  }, [onError]);
+  }, [fetchAll, onError]);
 
   if (people === null) return <p className="text-muted">…</p>;
   const shown = people.filter((p) => !query.trim() || (p.name ?? "").includes(query.trim()));
@@ -177,7 +181,7 @@ function People({ busy, run, onError }: PartProps) {
               <span className="text-[15px]">{person.name}</span>
               <span className="text-[13px] text-muted">{person.passes.length ? person.passes.map((p) => `${p.name} ${passDetail(p)}`).join(" / ") : "이용권 없음"}</span>
             </button>
-            {open === person.id && <PersonPasses person={person} products={products} busy={busy} run={run} onChanged={load} />}
+            {open === person.id && <PersonPasses person={person} products={products} busy={busy} run={run} onChanged={load} manage={Boolean(manage)} />}
           </li>
         ))}
       </ul>
@@ -185,7 +189,7 @@ function People({ busy, run, onError }: PartProps) {
   );
 }
 
-function PersonPasses({ person, products, busy, run, onChanged }: { person: BookPerson; products: PassProduct[]; busy: boolean; run: PartProps["run"]; onChanged: () => Promise<void> }) {
+function PersonPasses({ person, products, busy, run, onChanged, manage }: { person: BookPerson; products: PassProduct[]; busy: boolean; run: PartProps["run"]; onChanged: () => Promise<void>; manage: boolean }) {
   const [passes, setPasses] = useState<MemberPass[] | null>(null);
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [start, setStart] = useState(() => toInput(ymdOf(Date.now())));
@@ -200,7 +204,7 @@ function PersonPasses({ person, products, busy, run, onChanged }: { person: Book
 
   return (
     <div className="mt-3 space-y-3 rounded-2xl border border-line p-3">
-      {products.length > 0 ? (
+      {!manage ? null : products.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2">
           <Field label="이용권">
             <select className={inputClass} value={productId} onChange={(e) => setProductId(e.target.value)}>
@@ -225,9 +229,16 @@ function PersonPasses({ person, products, busy, run, onChanged }: { person: Book
         <p className="text-muted">…</p>
       ) : (
         <ul className="space-y-2">
-          {passes.map((pass) => (
-            <PassRow key={pass.id} pass={pass} busy={busy} onSave={(change) => run(async () => done((await bookAdmin.adjust(person.id, pass.id, change)).passes))} onRemove={() => run(async () => done((await bookAdmin.removePass(person.id, pass.id)).passes))} />
-          ))}
+          {passes.map((pass) =>
+            !manage ? (
+              <li key={pass.id} className="flex justify-between text-[14px]">
+                <span>{pass.name}</span>
+                <span className="text-muted">{passDetail(pass)}</span>
+              </li>
+            ) : (
+              <PassRow key={pass.id} pass={pass} busy={busy} onSave={(change) => run(async () => done((await bookAdmin.adjust(person.id, pass.id, change)).passes))} onRemove={() => run(async () => done((await bookAdmin.removePass(person.id, pass.id)).passes))} />
+            ),
+          )}
         </ul>
       )}
     </div>
@@ -444,7 +455,7 @@ function Products({ busy, run, onError }: PartProps) {
 
 // ── 출석 QR ───────────────────────────────────────────
 
-function Desk({ tenant, busy, run, onError }: PartProps & { tenant: string }) {
+function Desk({ tenant, busy, run, onError, manage }: PartProps & { tenant: string }) {
   const [key, setKey] = useState<string | null>(null);
   const [image, setImage] = useState<string | null>(null);
   const url = key ? `${window.location.origin}/checkin?t=${encodeURIComponent(tenant)}&k=${encodeURIComponent(key)}` : "";
@@ -479,9 +490,11 @@ function Desk({ tenant, busy, run, onError }: PartProps & { tenant: string }) {
         <Button tone="quiet" disabled={!url} onClick={() => void navigator.clipboard.writeText(url).catch(() => {})}>
           주소 복사
         </Button>
-        <Button tone="quiet" disabled={busy} onClick={() => void run(async () => setKey((await bookAdmin.rotateDesk()).key))}>
-          QR 바꾸기
-        </Button>
+        {manage && (
+          <Button tone="quiet" disabled={busy} onClick={() => void run(async () => setKey((await bookAdmin.rotateDesk()).key))}>
+            QR 바꾸기
+          </Button>
+        )}
       </div>
     </div>
   );

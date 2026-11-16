@@ -5,11 +5,13 @@ import { findAccountId } from "@community/core/server/accountStore.ts";
 import { liftTenantBan, setTenantBan } from "@community/core/server/banStore.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, listTenantMembers, readTenant, setTenantIcon, updateTenant } from "@community/core/server/tenantStore.ts";
+import { listTenantMembers, readTenant, setTenantIcon, updateTenant } from "@community/core/server/tenantStore.ts";
 import { billingConfigured, cancelBilling, publicBilling, readBilling, registerCard } from "@community/core/server/billing.ts";
 import { readUsage } from "@community/core/server/usageStore.ts";
 import { BROADCAST_PER_DAY, logBroadcast, notifyAccounts, pushReady, readBroadcasts, takeBroadcastSlot } from "@community/core/server/pushStore.ts";
 import { DEFAULT_TENANT } from "@community/core/server/tenant.ts";
+import { isStaffRole, readStaff, removeStaff, setStaff, tenantRole } from "@community/core/server/staffStore.ts";
+import { can, type Area } from "@/lib/roles";
 import { appPath, iconPath } from "@/lib/install";
 import { MODULES } from "@/lib/modules";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
@@ -20,10 +22,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * 가게 관리자(사장님) — 로그인 + 그 가게 관리자 목록(owners)에 있어야 한다. 화면은 /admin?t=<가게>.
- * 기본 가게(main)는 관리자가 없다(운영자 화면에서만).
+ * 가게 관리자 화면 — 로그인 + 그 가게 관리자(owners) 또는 직원(매니저·강사·코치). 화면은 /admin?t=<가게>.
+ * 동작마다 역할로 거른다(src/lib/roles.ts, 안 되면 403 NOT_ALLOWED). 기본 가게(main)는 관리자가 없다(운영자 화면에서만).
  *
- *   me                          → { tenant, config, modules }     config = 화면에 입혀지는 값, modules = 모듈 이름표
+ *   me                          → { tenant, config, modules, role }   config = 화면에 입혀지는 값, modules = 모듈 이름표, role = 내 역할
+ *   staff                       → { staff }                       직원(이름·아이디·역할) — 관리자만
+ *   staff.set { target, role }  → { staff }                       아이디·이메일로 매니저(manager)·강사·코치(staff) 정하기/바꾸기 — 관리자만
+ *   staff.remove { target }     → { staff }
  *   brand { brand }             → { tenant }                      이름·설명·첫 화면 문구·상단 막대 색·색 토큰
  *   icon { icon | null }        → { tenant }                      홈 화면 아이콘(png·jpeg·webp data URL, 화면에서 512px로 줄임). null이면 지움 → 기본 아이콘
  *   members                     → { members }                     이 가게를 쓴 사람(최근 순), 정지 여부
@@ -40,6 +45,30 @@ export const maxDuration = 60;
  *
  * 모듈 켜기·끄기와 월 요금은 운영자만 한다(/api/ops).
  */
+const AREA_OF: Record<string, Area> = {
+  brand: "brand",
+  icon: "brand",
+  staff: "staff",
+  "staff.set": "staff",
+  "staff.remove": "staff",
+  members: "members",
+  suspend: "suspend",
+  unsuspend: "suspend",
+  reports: "reports",
+  usage: "usage",
+  billing: "billing",
+  card: "billing",
+  cancel: "billing",
+  push: "push",
+  "push.send": "push",
+};
+
+async function staffView() {
+  const rows = await readStaff();
+  const people = await personRows(rows.map((row) => row.id));
+  return rows.map((row, i) => ({ id: row.id, role: row.role, at: row.at, nickname: people[i].nickname, username: people[i].username }));
+}
+
 async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
 }
@@ -57,11 +86,27 @@ async function handlePOST(request: NextRequest) {
   if (!auth) return bad(request, "SIGNED_OUT", 401);
   const id = currentTenant();
   const tenant = await readTenant(id);
-  if (!tenant || !isTenantOwner(tenant, auth.accountId)) return bad(request, "NOT_OWNER", 403);
+  const role = await tenantRole(tenant, auth.accountId);
+  if (!tenant || !role) return bad(request, "NOT_OWNER", 403);
   const action = typeof body.action === "string" ? body.action : "";
 
   if (action === "me") {
-    return jsonWithCors(request, { tenant, config: publicConfigOf(id, tenant), modules: MODULES });
+    return jsonWithCors(request, { tenant, config: publicConfigOf(id, tenant), modules: MODULES, role });
+  }
+
+  const area = AREA_OF[action];
+  if (!area) return bad(request, "UNKNOWN_ACTION");
+  if (!can(role, area)) return bad(request, "NOT_ALLOWED", 403);
+
+  if (action === "staff") return jsonWithCors(request, { staff: await staffView() });
+  if (action === "staff.set" || action === "staff.remove") {
+    const target = typeof body.target === "string" ? await findAccountId(body.target) : null;
+    if (!target) return bad(request, "NOT_FOUND", 404);
+    if (tenant.owners.includes(target)) return bad(request, "IS_OWNER", 409);
+    if (action === "staff.remove") await removeStaff(target);
+    else if (isStaffRole(body.role)) await setStaff(target, body.role, auth.accountId);
+    else return bad(request, "BAD_ROLE");
+    return jsonWithCors(request, { staff: await staffView() });
   }
 
   if (action === "brand") {

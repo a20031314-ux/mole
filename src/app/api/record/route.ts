@@ -3,7 +3,9 @@ import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors
 import { requestAuth } from "@community/core/server/request.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, readTenant } from "@community/core/server/tenantStore.ts";
+import { readTenant } from "@community/core/server/tenantStore.ts";
+import { tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { addClass, addStudents, readClasses, readStudents, removeClass, removeStudent, resetCode, updateStudent } from "@/lib/server/learnStore";
 import {
@@ -31,7 +33,7 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * 기록(측정) 관리 — 로그인 + 그 가게 관리자(owners). 화면은 /admin?t=<가게> "기록" 탭. 학부모 링크는 /api/record/share.
+ * 기록(측정) 관리 — 로그인 + 그 가게 관리자·매니저·코치(src/lib/roles.ts). 화면은 /admin?t=<가게> "기록" 탭. 학부모 링크는 /api/record/share.
  * 반·학생 명단은 학습 모듈과 같은 저장소(learnStore)를 쓴다 — 학습이 꺼진 가게에서도 여기로 고친다.
  *
  *   outline                                  → { events, standards, classes, students }
@@ -71,7 +73,7 @@ async function handlePOST(request: NextRequest) {
   const off = await moduleOffResponse(request, "record");
   if (off) return off;
   const tenant = await readTenant(currentTenant());
-  if (!tenant || !isTenantOwner(tenant, auth.accountId)) return bad(request, "NOT_OWNER", 403);
+  if (!tenant || !can(await tenantRole(tenant, auth.accountId), "record")) return bad(request, "NOT_OWNER", 403);
   const action = typeof body.action === "string" ? body.action : "";
   const ok = { ok: true };
   const object = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});

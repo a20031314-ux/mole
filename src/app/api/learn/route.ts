@@ -3,7 +3,9 @@ import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors
 import { requestAuth } from "@community/core/server/request.ts";
 import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
-import { isTenantOwner, readTenant } from "@community/core/server/tenantStore.ts";
+import { readTenant } from "@community/core/server/tenantStore.ts";
+import { tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { brand } from "../../../../brand.config";
 import {
@@ -44,7 +46,7 @@ import { removeStudentRecords } from "@/lib/server/recordStore";
 export const dynamic = "force-dynamic";
 
 /**
- * 학습(학원) 관리 — 로그인 + 그 가게 관리자(owners). 화면은 /admin?t=<가게> "학습" 탭.
+ * 학습(학원) 관리 — 로그인 + 그 가게 관리자·매니저·강사(src/lib/roles.ts). 화면은 /admin?t=<가게> "학습" 탭.
  * 학생 풀기(입장 코드)는 /api/learn/student, 학부모 리포트(링크)는 /api/learn/share.
  *
  *   outline                                  → LearnOutline   단원·개념(개념별 문제 수)·반·학생
@@ -101,7 +103,7 @@ async function handlePOST(request: NextRequest) {
   const off = await moduleOffResponse(request, "learn");
   if (off) return off;
   const tenant = await readTenant(currentTenant());
-  if (!tenant || !isTenantOwner(tenant, auth.accountId)) return bad(request, "NOT_OWNER", 403);
+  if (!tenant || !can(await tenantRole(tenant, auth.accountId), "learn")) return bad(request, "NOT_OWNER", 403);
   const action = typeof body.action === "string" ? body.action : "";
   const ok = { ok: true };
 
