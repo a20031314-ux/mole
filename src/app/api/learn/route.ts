@@ -42,6 +42,7 @@ import {
 } from "@/lib/server/learnStore";
 import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 import { removeStudentRecords } from "@/lib/server/recordStore";
+import { attendAction } from "@/lib/server/attendRoute";
 import { recognize, removeSnapsOf, settleSnap, snapBoard, snapEnabled } from "@/lib/server/learnSnap";
 import { bookBoard, readAnswerKey, readBooks, removeBook, removeBookProgressOf, saveBook } from "@/lib/server/learnBook";
 
@@ -61,6 +62,7 @@ export const dynamic = "force-dynamic";
  *   class.add { name } / class.remove { id }
  *   students.add { text, classId }           → { students }   줄마다 "이름" 또는 "이름, 반"
  *   student.update { id, name?, classId? } / student.code { id } / student.remove { id }
+ *   attend.* — 출석부·수업 출결 번호(src/lib/server/attendRoute.ts, 기록 모듈과 같이 씀)
  *
  *   grade.sheet { classId | "all" | "none", concept, session? }   → { session, students, problems, marks }   채점표(학생 × 문제, 그 회차에 넣은 칸)
  *   grade.save { session?, marks: [{ student, problem, correct: true|false|null, hint?, ms? }] } → { saved, session }   같은 회차·문제는 바꿔 씀
@@ -118,6 +120,8 @@ async function handlePOST(request: NextRequest) {
   const action = typeof body.action === "string" ? body.action : "";
   const ok = { ok: true };
 
+  const attend = await attendAction(request, action, body);
+  if (attend) return attend;
   switch (action) {
     case "outline":
       return jsonWithCors(request, await learnOutline());

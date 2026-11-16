@@ -231,6 +231,8 @@ const MESSAGES: Record<string, string> = {
   BAD_KEYS: "상점 아이디·채널 키·비밀 키를 확인해 주세요.",
   PAY_BUSY: "잠시 뒤 다시 눌러 주세요.",
   CANCELED: "결제를 취소했어요.",
+  WRONG_ATTEND_CODE: "출결 번호가 맞지 않아요.",
+  ATTEND_CLOSED: "출결이 끝났어요.",
   STALE: "그새 다른 사람이 고쳤어요. 새로 불러왔어요.",
   DRAW_LOCKED: "결과가 들어간 뒤에는 바꿀 수 없어요. 편성 지우기로 다시 해 주세요.",
   TOO_FEW: "참가자가 2명 이상이어야 해요.",

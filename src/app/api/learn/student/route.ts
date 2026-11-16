@@ -7,6 +7,8 @@ import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome, studentLogin, studentLogout } from "@/lib/server/learnPlay";
 import { addSnap, askSnap, mySnaps, openSnap, snapHint } from "@/lib/server/learnSnap";
 import { bookStep, myBooks, openBook } from "@/lib/server/learnBook";
+import { checkInWithCode, codeOpenFor } from "@/lib/server/attendCode";
+import { notifyAttendance } from "@/lib/server/attendNotify";
 import { brand } from "../../../../../brand.config";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +19,9 @@ export const dynamic = "force-dynamic";
  *
  *   login { code }                              → { key, name }   같은 곳에서 한 시간 20번(TOO_MANY_TRIES)
  *   academy                                     → { academy }     입장 화면 머리말(가게 이름)
- *   home { key }                                → { academy, name, className, sheets, practiceLeft }   내 시험지 + 반 공통(진행 수)
+ *   home { key }                                → { academy, name, className, sheets, practiceLeft, attendOpen }   내 시험지 + 반 공통(진행 수), 내 반 출결이 열려 있는지
+ *   attend.state { key }                        → { open }
+ *   attend { key, code }                        → { status: "in"|"late", already }   수업 출결 번호(틀리면 WRONG_ATTEND_CODE, 5번 넘으면 TOO_MANY_TRIES, 닫혔으면 ATTEND_CLOSED)
  *   sheet { key, id }                           → { id, title, mask, items }   문항: 연 힌트만, 답·해설은 다 푼 뒤에만
  *   hint { key, sheet, problem }                → { item }   다음 힌트(공개 설정에 막히면 HINT_LOCKED)
  *   answer { key, sheet, problem, given, ms? }  → { item }   다 풀면 채점 기록(회차 = 시험지 이름)
@@ -77,7 +81,16 @@ async function handlePOST(request: NextRequest) {
   if (!student) return bad(request, "SIGNED_OUT", 401);
   switch (action) {
     case "home":
-      return jsonWithCors(request, { academy: await academy(), ...(await studentHome(student)) });
+      return jsonWithCors(request, { academy: await academy(), ...(await studentHome(student)), attendOpen: await codeOpenFor(student.classId) });
+    case "attend.state":
+      return jsonWithCors(request, { open: await codeOpenFor(student.classId) });
+    case "attend": {
+      const now = Date.now();
+      const result = await checkInWithCode(student, body.code, now);
+      if (!result.ok) return bad(request, result.error, result.error === "TOO_MANY_TRIES" ? 429 : result.error === "ATTEND_CLOSED" ? 409 : 400);
+      await notifyAttendance(result.value.changed, result.value.day, now);
+      return jsonWithCors(request, { status: result.value.status, already: result.value.already });
+    }
     case "sheet": {
       const result = await openSheet(student, body.id);
       return result.ok ? jsonWithCors(request, result.value) : bad(request, result.error, statusOf(result.error));
