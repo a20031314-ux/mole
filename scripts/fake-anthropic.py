@@ -3,7 +3,7 @@
 
   python3 scripts/fake-anthropic.py &        # 127.0.0.1:3998
   서버: ANTHROPIC_API_KEY=fake ANTHROPIC_API_BASE=http://127.0.0.1:3998
-  다음 답 정하기: POST /__next {"reply": {...읽은 문제 JSON...}}  (여러 번 넣으면 차례대로, 비면 readable:false)
+  다음 답 정하기: POST /__next {"reply": {...읽은 문제 JSON...}}  (여러 번 넣으면 차례대로, 비면 readable:false, 글이면 글 그대로)
 
 POST /v1/messages → { content: [{ type: "text", text: <정해 둔 JSON> }] }. 메모리에만(끄면 사라짐).
 """
@@ -34,7 +34,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.headers.get("x-api-key") != "fake":
                 return self.reply(401, {"error": "key"})
             read = QUEUE.pop(0) if QUEUE else {"readable": False}
-            return self.reply(200, {"content": [{"type": "text", "text": json.dumps(read, ensure_ascii=False)}]})
+            text = read if isinstance(read, str) else json.dumps(read, ensure_ascii=False)  # 글 그대로(손그림 → 그래프 글)
+            return self.reply(200, {"content": [{"type": "text", "text": text}]})
         return self.reply(404, {})
 
 

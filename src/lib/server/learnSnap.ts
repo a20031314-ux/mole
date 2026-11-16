@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { kvDelete, kvGetJson, kvGetJsonMany, kvGetNumber, kvIncrBy, kvSetJson } from "@community/core/server/kv.ts";
 import type { Student } from "../learn/rules.ts";
 import { countByConcept, readImage, SNAP_LIMITS, snapView, type Snap, type SnapRead, type SnapStatus, type SnapView } from "../learn/snap.ts";
-import { aiReady, readProblemPhoto } from "./learnAi.ts";
+import { aiReady, readProblemPhoto, readSketchPhoto } from "./learnAi.ts";
 import { cleanInk } from "../learn/ink.ts";
 import { conceptRefs, readStudents, type LearnResult } from "./learnStore.ts";
 
@@ -50,6 +50,21 @@ export async function recognize(imageInput: unknown, now = Date.now()): Promise<
   const read = await readProblemPhoto(image, names);
   if (!read.ok) return fail(read.error);
   return done({ ...read.value, conceptId: idOf.get(read.value.concept) ?? "" });
+}
+
+/** 강사: ✏️ 손그림 → 문제 그래프 글(저장 안 함). 가게 하루 한도는 사진 읽기와 같이 센다. */
+export async function readGraphSketch(imageInput: unknown, now = Date.now()): Promise<LearnResult<{ graph: string; dropped: number }>> {
+  if (!aiReady()) return fail("AI_NOT_SET");
+  const image = readImage(imageInput);
+  if (!image) return fail("BAD_IMAGE");
+  const key = `learn:v1:snapday:all:${dayOf(now)}`;
+  if ((await kvIncrBy(key, 1, 2 * DAY)) > SNAP_LIMITS.perTenantDay) return fail("SNAP_LIMIT");
+  const read = await readSketchPhoto(image);
+  if (!read.ok) {
+    await kvIncrBy(key, -1, 2 * DAY);
+    return fail(read.error);
+  }
+  return done(read.value);
 }
 
 export async function snapEnabled(): Promise<boolean> {

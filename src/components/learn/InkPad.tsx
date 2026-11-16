@@ -231,3 +231,29 @@ function ToolButton({ on, label, disabled, onClick, children }: { on: boolean; l
     </button>
   );
 }
+
+/** 필기 → 흰 바탕 검은 선 JPEG(AI에 손그림 보낼 때). 정사각형이 아니면 aspect(가로/세로). */
+export function inkToJpeg(ink: string, aspect = 1, size = 1000): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = aspect >= 1 ? size : Math.round(size * aspect);
+  canvas.height = aspect >= 1 ? Math.round(size / aspect) : size;
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const s of parseInk(ink)) {
+    g.globalAlpha = s.t === 2 ? 0.35 : 1;
+    g.strokeStyle = "#111111";
+    g.lineWidth = s.t === 2 ? 18 : 4;
+    g.beginPath();
+    for (let i = 0; i < s.p.length; i += 2) {
+      const x = (s.p[i] / 1000) * canvas.width;
+      const y = (s.p[i + 1] / 1000) * canvas.height;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  return canvas.toDataURL("image/jpeg", 0.85);
+}

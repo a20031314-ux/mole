@@ -178,6 +178,7 @@ function SnapCard({ item, outline, busy, run, reload }: { item: SnapBoardItem; o
             <ProblemForm
               initial={draftOf(item, unit.id, concept)}
               busy={busy}
+              ai
               onCancel={() => setBank(false)}
               onSave={(input) =>
                 run(

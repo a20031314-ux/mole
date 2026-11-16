@@ -114,3 +114,19 @@ test("사진 읽기: 키가 없으면 꺼짐, 강사 초안은 저장 없이 개
     assert.equal((await snapBoard("all")).items.length, 0);
   });
 });
+
+test("✏️ 손그림 → 문제 그래프: 쓸 줄만, 못 읽으면 한도 되돌림", async () => {
+  const { readGraphSketch } = await import("./learnSnap.ts");
+  await runWithTenant("sketch-a", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    assert.deepEqual(await readGraphSketch(IMAGE), { ok: false, error: "AI_NOT_SET" });
+    process.env.ANTHROPIC_API_KEY = "test";
+    let text = "범위 x -2~5, y -5~5\n곡선 y = x² - 2x - 3\n점 A(-1, 0) B(3, 0)\n엉뚱한 줄";
+    globalThis.fetch = (async () => new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 })) as typeof fetch;
+    const r = await readGraphSketch(IMAGE);
+    assert.deepEqual(r, { ok: true, value: { graph: "범위 x -2~5, y -5~5\n곡선 y = x² - 2x - 3\n점 A(-1, 0) B(3, 0)", dropped: 1 } });
+    text = "그래프가 아니에요";
+    assert.deepEqual(await readGraphSketch(IMAGE), { ok: false, error: "UNREADABLE" });
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+});
