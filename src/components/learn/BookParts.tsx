@@ -1,28 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { studentApi, type BookCard, type BookView } from "@/lib/learn/client";
-import { itemKey } from "@/lib/learn/book";
+import { studentApi, type BookCard, type BookStepInput, type BookView } from "@/lib/learn/client";
+import { groupLabels, itemKey } from "@/lib/learn/book";
 import { Button, Chip, ErrorLine, inputClass } from "../ui";
 
 /**
  * 📘 교재 회독(학생): 내 반이 쓰는 종이 교재를 번호 칸으로 — 풀고 나서 번호를 눌러 답(정답표가 있으면 저절로 채점) 또는 맞음·틀림, ★다시 볼.
  * 다음 회독은 틀린 것과 ★만. 교재가 없으면 아무것도 보이지 않는다.
  */
-export function BookHome({ studentKey: key, onOpen }: { studentKey: string; onOpen: (book: BookView) => void }) {
+/** 교재 화면이 부르는 서버 — 학원 학생(입장 코드)과 혼자 쓰기(계정)가 같은 화면을 쓴다. */
+export type BookApi = {
+  books: () => Promise<{ books: BookCard[] }>;
+  open: (id: string) => Promise<{ book: BookView }>;
+  step: (book: string, step: BookStepInput) => Promise<{ book: BookView }>;
+};
+export type { BookStepInput };
+
+export const studentBookApi = (key: string): BookApi => ({
+  books: () => studentApi.books(key),
+  open: (id) => studentApi.book(key, id),
+  step: (book, step) => studentApi.bookStep(key, book, step),
+});
+
+export function BookHome({ api, onOpen }: { api: BookApi; onOpen: (book: BookView) => void }) {
   const [books, setBooks] = useState<BookCard[]>([]);
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
-    studentApi.books(key).then((r) => setBooks(r.books), () => setBooks([]));
-  }, [key]);
+    api.books().then((r) => setBooks(r.books), () => setBooks([]));
+  }, [api]);
   if (!books.length) return null;
+  return <BookCards books={books} error={error} onOpen={(id) => api.open(id).then((r) => onOpen(r.book), setError)} />;
+}
+
+export function BookCards({ books, error, onOpen }: { books: BookCard[]; error?: unknown; onOpen: (id: string) => void }) {
   return (
     <section className="space-y-2">
       <ErrorLine error={error} />
       <ul className="space-y-2">
         {books.map((b) => (
           <li key={b.id}>
-            <button onClick={() => studentApi.book(key, b.id).then((r) => onOpen(r.book), setError)} className="w-full space-y-2 rounded-2xl border border-line p-4 text-left">
+            <button onClick={() => onOpen(b.id)} className="w-full space-y-2 rounded-2xl border border-line p-4 text-left">
               <div className="flex items-baseline justify-between gap-3">
                 <b className="text-[16px]">📘 {b.title}</b>
                 <span className="shrink-0 text-[14px] text-muted">
@@ -41,7 +59,7 @@ export function BookHome({ studentKey: key, onOpen }: { studentKey: string; onOp
   );
 }
 
-export function BookDetail({ studentKey: key, book: initial, onBack }: { studentKey: string; book: BookView; onBack: () => void }) {
+export function BookDetail({ api, book: initial, onBack, extra }: { api: BookApi; book: BookView; onBack: () => void; extra?: React.ReactNode }) {
   const [book, setBook] = useState(initial);
   const [only, setOnly] = useState<"round" | "review">("round");
   const [at, setAt] = useState<string | null>(null);
@@ -57,11 +75,11 @@ export function BookDetail({ studentKey: key, book: initial, onBack }: { student
     return `${book.parts.find((p) => p.id === pid)?.name ?? ""} ${n}번`;
   };
 
-  async function step(s: Parameters<typeof studentApi.bookStep>[2]) {
+  async function step(s: BookStepInput) {
     setBusy(true);
     setError(null);
     try {
-      const { book: next } = await studentApi.bookStep(key, book.id, s);
+      const { book: next } = await api.step(book.id, s);
       setBook(next);
       return next;
     } catch (caught) {
@@ -96,6 +114,7 @@ export function BookDetail({ studentKey: key, book: initial, onBack }: { student
         <span className="shrink-0 text-[14px] text-muted">
           {book.round}회독 · {book.summary.done}/{book.summary.total}
         </span>
+        {extra}
       </header>
       <div className="flex gap-2">
         <Chip on={only === "round"} onClick={() => setOnly("round")}>
@@ -106,6 +125,7 @@ export function BookDetail({ studentKey: key, book: initial, onBack }: { student
         </Chip>
       </div>
       <ErrorLine error={error} />
+      {only === "review" && book.review.length > 0 && <ReviewList title={book.title} lines={groupLabels(book, book.review)} />}
       {book.parts.map((p) => {
         const nums = Array.from({ length: p.to - p.from + 1 }, (_, i) => p.from + i).filter((n) => shown.has(itemKey(p.id, n)));
         if (!nums.length) return null;
@@ -205,6 +225,34 @@ export function BookDetail({ studentKey: key, book: initial, onBack }: { student
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 다시 볼 번호를 묶음별 한 줄로 — 복사해서 오답 목록으로. */
+function ReviewList({ title, lines }: { title: string; lines: string[] }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-start gap-3 rounded-xl bg-surface px-4 py-3 text-[14px]">
+      <ul className="min-w-0 flex-1 space-y-1">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <button
+        className="shrink-0 text-muted"
+        onClick={() =>
+          void navigator.clipboard.writeText(`${title} 다시 볼\n${lines.join("\n")}`).then(
+            () => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            },
+            () => undefined,
+          )
+        }
+      >
+        {copied ? "복사함" : "목록 복사"}
+      </button>
     </div>
   );
 }

@@ -266,7 +266,7 @@ export function itemLabel(book: Pick<Book, "parts">, key: string): string {
 }
 
 /** 번호 묶어 이름표: ["판별식 26, 29, 32번", "근과 계수 53번"] — 교재 순서. */
-export function groupLabels(book: Pick<Book, "parts">, keys: string[]): string[] {
+export function groupLabels(book: { parts: Pick<BookPart, "id" | "name" | "from" | "to">[] }, keys: string[]): string[] {
   const set = new Set(keys);
   return book.parts
     .map((p) => {

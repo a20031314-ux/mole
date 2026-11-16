@@ -1,8 +1,18 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { learnApi, type Book, type BookBoard } from "@/lib/learn/client";
-import { answersText, itemKey, parseAnswers, parseParts } from "@/lib/learn/book";
+import {
+  learnApi,
+  type AnswerRead,
+  type Book,
+  type BookBoard,
+} from "@/lib/learn/client";
+import {
+  answersText,
+  itemKey,
+  parseAnswers,
+  parseParts,
+} from "@/lib/learn/book";
 import type { LearnOutline } from "@/lib/learn/rules";
 import { photoToJpeg } from "@/lib/learn/photo";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
@@ -13,33 +23,89 @@ import { MiniButton } from "./Roster";
  * 📷 정답 사진으로 빠른 정답 쪽을 읽어 정답표(묶음이 없으면 묶음까지)를 채운다 — 저장은 확인 뒤.
  * 회독 보기: 반 학생마다 회독·진행·다시 볼 번호, 반에서 많이 틀린 번호(오답 번호 목록 복사).
  */
-type Run = (work: () => Promise<unknown>, after?: () => Promise<void>) => Promise<void>;
-type DraftPart = { id: string; name: string; from: number; to: number; concept: string; answers: string };
-type Draft = { id?: string; title: string; classIds: string[]; parts: DraftPart[] };
+type Run = (
+  work: () => Promise<unknown>,
+  after?: () => Promise<void>,
+) => Promise<void>;
+export type DraftPart = {
+  id: string;
+  name: string;
+  from: number;
+  to: number;
+  concept: string;
+  answers: string;
+};
+export type Draft = {
+  id?: string;
+  title: string;
+  classIds: string[];
+  parts: DraftPart[];
+};
 
-const partId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
+const partId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 
-function draftOf(book: Book | null): Draft {
+export function draftOf(book: Book | null): Draft {
   if (!book) return { title: "", classIds: [], parts: [] };
-  return { id: book.id, title: book.title, classIds: book.classIds, parts: book.parts.map((p) => ({ ...p, answers: answersText(book, p) })) };
+  return {
+    id: book.id,
+    title: book.title,
+    classIds: book.classIds,
+    parts: book.parts.map((p) => ({ ...p, answers: answersText(book, p) })),
+  };
 }
 
-function bookOf(draft: Draft) {
+export function bookOf(draft: Draft) {
   const answers: Record<string, string> = {};
-  for (const p of draft.parts) for (const [n, a] of Object.entries(parseAnswers(p.answers))) if (Number(n) >= p.from && Number(n) <= p.to) answers[itemKey(p.id, Number(n))] = a;
-  return { id: draft.id, title: draft.title, classIds: draft.classIds, parts: draft.parts.map(({ id, name, from, to, concept }) => ({ id, name, from, to, concept })), answers };
+  for (const p of draft.parts)
+    for (const [n, a] of Object.entries(parseAnswers(p.answers)))
+      if (Number(n) >= p.from && Number(n) <= p.to)
+        answers[itemKey(p.id, Number(n))] = a;
+  return {
+    id: draft.id,
+    title: draft.title,
+    classIds: draft.classIds,
+    parts: draft.parts.map(({ id, name, from, to, concept }) => ({
+      id,
+      name,
+      from,
+      to,
+      concept,
+    })),
+    answers,
+  };
 }
 
-const box = inputClass.replace("w-full", "w-full min-w-0").replace("px-4 py-3", "px-3 py-2");
-const answerCount = (p: DraftPart) => Object.keys(parseAnswers(p.answers)).filter((n) => Number(n) >= p.from && Number(n) <= p.to).length;
+const box = inputClass
+  .replace("w-full", "w-full min-w-0")
+  .replace("px-4 py-3", "px-3 py-2");
+const answerCount = (p: DraftPart) =>
+  Object.keys(parseAnswers(p.answers)).filter(
+    (n) => Number(n) >= p.from && Number(n) <= p.to,
+  ).length;
 
-export function BooksView({ outline, busy, run, ai }: { outline: LearnOutline; busy: boolean; run: Run; ai: boolean }) {
+export function BooksView({
+  outline,
+  busy,
+  run,
+  ai,
+}: {
+  outline: LearnOutline;
+  busy: boolean;
+  run: Run;
+  ai: boolean;
+}) {
   const [books, setBooks] = useState<Book[] | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [board, setBoard] = useState<string | null>(null);
   const load = async () => setBooks((await learnApi.books()).books);
   useEffect(() => {
-    learnApi.books().then((r) => setBooks(r.books), () => setBooks([]));
+    learnApi.books().then(
+      (r) => setBooks(r.books),
+      () => setBooks([]),
+    );
   }, []);
 
   if (!books) return <p className="text-muted">…</p>;
@@ -49,29 +115,49 @@ export function BooksView({ outline, busy, run, ai }: { outline: LearnOutline; b
         initial={editing}
         outline={outline}
         busy={busy}
-        ai={ai}
+        readAnswers={ai ? learnApi.readAnswers : undefined}
         onCancel={() => setEditing(null)}
-        onSave={(draft) => run(() => learnApi.saveBook(bookOf(draft)), async () => {
-          setEditing(null);
-          await load();
-        })}
+        onSave={(draft) =>
+          run(
+            () => learnApi.saveBook(bookOf(draft)),
+            async () => {
+              setEditing(null);
+              await load();
+            },
+          )
+        }
         onRemove={
           editing.id
             ? () => {
-                if (window.confirm(`'${editing.title}' 교재와 학생 회독 기록을 지울까요?`))
-                  void run(() => learnApi.removeBook(editing.id!), async () => {
-                    setEditing(null);
-                    await load();
-                  });
+                if (
+                  window.confirm(
+                    `'${editing.title}' 교재와 학생 회독 기록을 지울까요?`,
+                  )
+                )
+                  void run(
+                    () => learnApi.removeBook(editing.id!),
+                    async () => {
+                      setEditing(null);
+                      await load();
+                    },
+                  );
               }
             : undefined
         }
       />
     );
   const shown = books.find((b) => b.id === board);
-  if (shown) return <BookBoardView book={shown} outline={outline} onBack={() => setBoard(null)} />;
+  if (shown)
+    return (
+      <BookBoardView
+        book={shown}
+        outline={outline}
+        onBack={() => setBoard(null)}
+      />
+    );
 
-  const className = (id: string) => outline.classes.find((c) => c.id === id)?.name ?? "";
+  const className = (id: string) =>
+    outline.classes.find((c) => c.id === id)?.name ?? "";
   return (
     <div className="space-y-3">
       <Button className="h-10" onClick={() => setEditing(draftOf(null))}>
@@ -84,17 +170,26 @@ export function BooksView({ outline, busy, run, ai }: { outline: LearnOutline; b
           {books.map((b) => {
             const total = b.parts.reduce((s, p) => s + p.to - p.from + 1, 0);
             return (
-              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line p-4">
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line p-4"
+              >
                 <div className="min-w-0 flex-1">
                   <b className="text-[16px]">📘 {b.title}</b>
                   <p className="text-[13px] text-muted">
-                    {b.classIds.map(className).filter(Boolean).join(" · ") || "반 없음"} · {total}문제 · 정답 {Object.keys(b.answers).length}
+                    {b.classIds.map(className).filter(Boolean).join(" · ") ||
+                      "반 없음"}{" "}
+                    · {total}문제 · 정답 {Object.keys(b.answers).length}
                   </p>
                 </div>
                 <Button className="h-10" onClick={() => setBoard(b.id)}>
                   회독 보기
                 </Button>
-                <Button tone="quiet" className="h-10" onClick={() => setEditing(draftOf(b))}>
+                <Button
+                  tone="quiet"
+                  className="h-10"
+                  onClick={() => setEditing(draftOf(b))}
+                >
                   고치기
                 </Button>
               </li>
@@ -106,19 +201,23 @@ export function BooksView({ outline, busy, run, ai }: { outline: LearnOutline; b
   );
 }
 
-function BookForm({
+/** 교재 고치기 — 학원 관리자(반·개념 있음)와 혼자 쓰기(outline 없음: 반·개념 칸 숨김)가 같이 쓴다. readAnswers가 없으면 정답 사진 버튼을 숨긴다. */
+export function BookForm({
   initial,
   outline,
   busy,
-  ai,
+  readAnswers,
   onCancel,
   onSave,
   onRemove,
 }: {
   initial: Draft;
-  outline: LearnOutline;
+  outline?: LearnOutline;
   busy: boolean;
-  ai: boolean;
+  readAnswers?: (
+    parts: DraftPart[],
+    image: string,
+  ) => Promise<{ read: AnswerRead }>;
   onCancel: () => void;
   onSave: (draft: Draft) => Promise<void>;
   onRemove?: () => void;
@@ -132,10 +231,23 @@ function BookForm({
   const photo = useRef<HTMLInputElement>(null);
   const parsed = parseParts(lines);
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  const setPart = (id: string, patch: Partial<DraftPart>) => set({ parts: draft.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  const setPart = (id: string, patch: Partial<DraftPart>) =>
+    set({
+      parts: draft.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    });
 
   const addLines = () => {
-    set({ parts: [...draft.parts, ...parsed.parts.map((p) => ({ ...p, id: partId(), concept: "", answers: "" }))] });
+    set({
+      parts: [
+        ...draft.parts,
+        ...parsed.parts.map((p) => ({
+          ...p,
+          id: partId(),
+          concept: "",
+          answers: "",
+        })),
+      ],
+    });
     setLines("");
   };
 
@@ -146,12 +258,19 @@ function BookForm({
     setError(null);
     try {
       const image = await photoToJpeg(file);
-      const { read: got } = await learnApi.readAnswers(draft.parts, image);
+      const { read: got } = await readAnswers!(draft.parts, image);
       setDraft((d) => {
         const parts = d.parts.map((p) => {
           const merged = { ...parseAnswers(p.answers) };
-          for (const [k, a] of Object.entries(got.answers)) if (k.startsWith(`${p.id}:`)) merged[Number(k.split(":")[1])] = a;
-          return { ...p, answers: Object.entries(merged).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, a]) => `${n} ${a}`).join("\n") };
+          for (const [k, a] of Object.entries(got.answers))
+            if (k.startsWith(`${p.id}:`)) merged[Number(k.split(":")[1])] = a;
+          return {
+            ...p,
+            answers: Object.entries(merged)
+              .sort((a, b) => Number(a[0]) - Number(b[0]))
+              .map(([n, a]) => `${n} ${a}`)
+              .join("\n"),
+          };
         });
         const added = got.newParts.map((p) => ({
           id: partId(),
@@ -159,7 +278,9 @@ function BookForm({
           from: p.from,
           to: p.to,
           concept: "",
-          answers: Object.entries(p.answers).map(([n, a]) => `${n} ${a}`).join("\n"),
+          answers: Object.entries(p.answers)
+            .map(([n, a]) => `${n} ${a}`)
+            .join("\n"),
         }));
         return { ...d, parts: [...parts, ...added] };
       });
@@ -175,60 +296,138 @@ function BookForm({
   return (
     <div className="space-y-4">
       <Field label="교재 이름">
-        <input className={inputClass} value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={60} />
+        <input
+          className={inputClass}
+          value={draft.title}
+          onChange={(e) => set({ title: e.target.value })}
+          maxLength={60}
+        />
       </Field>
-      <div className="space-y-1.5">
-        <span className="block text-[13px] text-muted">쓰는 반</span>
-        <div className="flex flex-wrap gap-2">
-          {outline.classes.map((c) => (
-            <Chip key={c.id} on={draft.classIds.includes(c.id)} onClick={() => set({ classIds: draft.classIds.includes(c.id) ? draft.classIds.filter((x) => x !== c.id) : [...draft.classIds, c.id] })}>
-              {c.name}
-            </Chip>
-          ))}
+      {outline && (
+        <div className="space-y-1.5">
+          <span className="block text-[13px] text-muted">쓰는 반</span>
+          <div className="flex flex-wrap gap-2">
+            {outline.classes.map((c) => (
+              <Chip
+                key={c.id}
+                on={draft.classIds.includes(c.id)}
+                onClick={() =>
+                  set({
+                    classIds: draft.classIds.includes(c.id)
+                      ? draft.classIds.filter((x) => x !== c.id)
+                      : [...draft.classIds, c.id],
+                  })
+                }
+              >
+                {c.name}
+              </Chip>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <span className="text-[13px] text-muted">묶음 {draft.parts.length}</span>
-          {ai && (
+          <span className="text-[13px] text-muted">
+            묶음 {draft.parts.length}
+          </span>
+          {readAnswers && (
             <>
-              <input ref={photo} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void readPhoto(e.target.files?.[0])} aria-label="정답 사진" />
-              <Button tone="quiet" className="ml-auto h-9 text-[14px]" disabled={reading} onClick={() => photo.current?.click()}>
+              <input
+                ref={photo}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => void readPhoto(e.target.files?.[0])}
+                aria-label="정답 사진"
+              />
+              <Button
+                tone="quiet"
+                className="ml-auto h-9 text-[14px]"
+                disabled={reading}
+                onClick={() => photo.current?.click()}
+              >
                 {reading ? "읽는 중…" : "📷 정답 사진"}
               </Button>
             </>
           )}
         </div>
-        {read !== null && <p className="text-[14px] text-marigold">정답 {read}개 읽음</p>}
+        {read !== null && (
+          <p className="text-[14px] text-marigold">정답 {read}개 읽음</p>
+        )}
         <ErrorLine error={error} />
         {draft.parts.length > 0 && (
           <ul className="divide-y divide-line rounded-2xl border border-line">
             {draft.parts.map((p) => (
               <li key={p.id} className="space-y-2 p-3">
                 <div className="grid grid-cols-[1fr_4.5rem_auto_4.5rem_auto] items-center gap-2">
-                  <input className={`${box}`} value={p.name} onChange={(e) => setPart(p.id, { name: e.target.value })} maxLength={40} aria-label="묶음 이름" />
-                  <input className={`${box} text-center`} type="number" min={1} value={p.from} onChange={(e) => setPart(p.id, { from: Number(e.target.value) })} aria-label="첫 번호" />
+                  <input
+                    className={`${box}`}
+                    value={p.name}
+                    onChange={(e) => setPart(p.id, { name: e.target.value })}
+                    maxLength={40}
+                    aria-label="묶음 이름"
+                  />
+                  <input
+                    className={`${box} text-center`}
+                    type="number"
+                    min={1}
+                    value={p.from}
+                    onChange={(e) =>
+                      setPart(p.id, { from: Number(e.target.value) })
+                    }
+                    aria-label="첫 번호"
+                  />
                   <span className="text-muted">~</span>
-                  <input className={`${box} text-center`} type="number" min={1} value={p.to} onChange={(e) => setPart(p.id, { to: Number(e.target.value) })} aria-label="끝 번호" />
-                  <MiniButton label="묶음 지우기" onClick={() => set({ parts: draft.parts.filter((x) => x.id !== p.id) })}>
+                  <input
+                    className={`${box} text-center`}
+                    type="number"
+                    min={1}
+                    value={p.to}
+                    onChange={(e) =>
+                      setPart(p.id, { to: Number(e.target.value) })
+                    }
+                    aria-label="끝 번호"
+                  />
+                  <MiniButton
+                    label="묶음 지우기"
+                    onClick={() =>
+                      set({ parts: draft.parts.filter((x) => x.id !== p.id) })
+                    }
+                  >
                     ✕
                   </MiniButton>
                 </div>
                 <div className="flex items-center gap-3">
-                  <select className={`${box} flex-1`} value={p.concept} onChange={(e) => setPart(p.id, { concept: e.target.value })} aria-label="개념">
-                    <option value="">개념 없음</option>
-                    {outline.units.map((u) => (
-                      <optgroup key={u.id} label={u.name}>
-                        {u.concepts.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <button className="shrink-0 text-[14px] text-muted" onClick={() => setOpen(open === p.id ? null : p.id)} aria-expanded={open === p.id}>
+                  {outline ? (
+                    <select
+                      className={`${box} flex-1`}
+                      value={p.concept}
+                      onChange={(e) =>
+                        setPart(p.id, { concept: e.target.value })
+                      }
+                      aria-label="개념"
+                    >
+                      <option value="">개념 없음</option>
+                      {outline.units.map((u) => (
+                        <optgroup key={u.id} label={u.name}>
+                          {u.concepts.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="flex-1" />
+                  )}
+                  <button
+                    className="shrink-0 text-[14px] text-muted"
+                    onClick={() => setOpen(open === p.id ? null : p.id)}
+                    aria-expanded={open === p.id}
+                  >
                     정답 {answerCount(p)}/{Math.max(0, p.to - p.from + 1)}
                   </button>
                 </div>
@@ -246,23 +445,46 @@ function BookForm({
           </ul>
         )}
         <div className="flex gap-2">
-          <textarea className={`${inputClass} min-h-12 py-2`} value={lines} onChange={(e) => setLines(e.target.value)} placeholder={"이차방정식 1~48\n이차함수 49~96"} aria-label="묶음 추가" />
-          <Button tone="quiet" className="h-10 shrink-0 self-end" disabled={!parsed.parts.length} onClick={addLines}>
+          <textarea
+            className={`${inputClass} min-h-12 py-2`}
+            value={lines}
+            onChange={(e) => setLines(e.target.value)}
+            placeholder={"이차방정식 1~48\n이차함수 49~96"}
+            aria-label="묶음 추가"
+          />
+          <Button
+            tone="quiet"
+            className="h-10 shrink-0 self-end"
+            disabled={!parsed.parts.length}
+            onClick={addLines}
+          >
             추가
           </Button>
         </div>
-        {parsed.errors.length > 0 && <p className="text-[14px] text-muted">{parsed.errors.join(", ")}번째 줄을 읽지 못했어요</p>}
+        {parsed.errors.length > 0 && (
+          <p className="text-[14px] text-muted">
+            {parsed.errors.join(", ")}번째 줄을 읽지 못했어요
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy || !draft.title.trim()} onClick={() => void onSave(draft)}>
+        <Button
+          disabled={busy || !draft.title.trim()}
+          onClick={() => void onSave(draft)}
+        >
           저장
         </Button>
         <Button tone="quiet" onClick={onCancel}>
           취소
         </Button>
         {onRemove && (
-          <Button tone="danger" className="ml-auto" disabled={busy} onClick={onRemove}>
+          <Button
+            tone="danger"
+            className="ml-auto"
+            disabled={busy}
+            onClick={onRemove}
+          >
             지우기
           </Button>
         )}
@@ -271,7 +493,15 @@ function BookForm({
   );
 }
 
-function BookBoardView({ book, outline, onBack }: { book: Book; outline: LearnOutline; onBack: () => void }) {
+function BookBoardView({
+  book,
+  outline,
+  onBack,
+}: {
+  book: Book;
+  outline: LearnOutline;
+  onBack: () => void;
+}) {
   const classes = outline.classes.filter((c) => book.classIds.includes(c.id));
   const [classId, setClassId] = useState(classes[0]?.id ?? "all");
   const [board, setBoard] = useState<BookBoard | null>(null);
@@ -308,7 +538,11 @@ function BookBoardView({ book, outline, onBack }: { book: Book; outline: LearnOu
       </div>
       <div className="flex flex-wrap gap-2">
         {classes.map((c) => (
-          <Chip key={c.id} on={classId === c.id} onClick={() => setClassId(c.id)}>
+          <Chip
+            key={c.id}
+            on={classId === c.id}
+            onClick={() => setClassId(c.id)}
+          >
             {c.name}
           </Chip>
         ))}
@@ -325,13 +559,24 @@ function BookBoardView({ book, outline, onBack }: { book: Book; outline: LearnOu
             <section className="space-y-2 rounded-2xl border border-line p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <b className="text-[15px]">많이 틀린 번호</b>
-                <button className="text-[14px] text-muted" onClick={() => void copy("missed", `${book.title} 오답\n${board.missed.map((m) => `${m.label} (${m.count}명)`).join("\n")}`)}>
+                <button
+                  className="text-[14px] text-muted"
+                  onClick={() =>
+                    void copy(
+                      "missed",
+                      `${book.title} 오답\n${board.missed.map((m) => `${m.label} (${m.count}명)`).join("\n")}`,
+                    )
+                  }
+                >
                   {copied === "missed" ? "복사함" : "목록 복사"}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5 text-[14px]">
                 {board.missed.slice(0, 12).map((m) => (
-                  <span key={m.key} className="rounded-full bg-surface px-3 py-1">
+                  <span
+                    key={m.key}
+                    className="rounded-full bg-surface px-3 py-1"
+                  >
                     {m.label} <span className="text-marigold">{m.count}</span>
                   </span>
                 ))}
@@ -360,9 +605,20 @@ function BookBoardView({ book, outline, onBack }: { book: Book; outline: LearnOu
                       <td className="text-muted">
                         {r.summary.done}/{r.summary.total}
                       </td>
-                      <td className="text-muted">{r.summary.done ? `${Math.round((r.summary.right / r.summary.done) * 100)}%` : "—"}</td>
+                      <td className="text-muted">
+                        {r.summary.done
+                          ? `${Math.round((r.summary.right / r.summary.done) * 100)}%`
+                          : "—"}
+                      </td>
                       <td>
-                        <button disabled={!r.count} className={r.count ? "text-marigold" : "text-muted"} onClick={() => setOpen(open === r.student ? null : r.student)} aria-expanded={open === r.student}>
+                        <button
+                          disabled={!r.count}
+                          className={r.count ? "text-marigold" : "text-muted"}
+                          onClick={() =>
+                            setOpen(open === r.student ? null : r.student)
+                          }
+                          aria-expanded={open === r.student}
+                        >
                           {r.count}
                         </button>
                       </td>
@@ -376,7 +632,15 @@ function BookBoardView({ book, outline, onBack }: { book: Book; outline: LearnOu
                                 <li key={line}>{line}</li>
                               ))}
                             </ul>
-                            <button className="shrink-0 text-[14px] text-muted" onClick={() => void copy(r.student, `${r.name} · ${book.title} 다시 볼\n${r.review.join("\n")}`)}>
+                            <button
+                              className="shrink-0 text-[14px] text-muted"
+                              onClick={() =>
+                                void copy(
+                                  r.student,
+                                  `${r.name} · ${book.title} 다시 볼\n${r.review.join("\n")}`,
+                                )
+                              }
+                            >
                               {copied === r.student ? "복사함" : "목록 복사"}
                             </button>
                           </div>
