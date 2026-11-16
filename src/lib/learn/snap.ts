@@ -45,6 +45,9 @@ export type Snap = SnapRead & {
   question: string; // 학생이 선생님께 남긴 말
   reply: string;
   doneAt: number | null;
+  /** 사진 위 필기(ink.ts 글): 학생 표시 · 강사 답장 필기. 예전 질문은 없음. */
+  ink?: string;
+  replyInk?: string;
 };
 
 /** 학생에게 보이는 것: 정답·풀이는 빼고, 연 힌트만. */
@@ -61,6 +64,8 @@ export type SnapView = {
   status: SnapStatus;
   question: string;
   reply: string;
+  ink: string;
+  replyInk: string;
 };
 
 export function snapView(snap: Snap, withImage = true): SnapView {
@@ -77,6 +82,8 @@ export function snapView(snap: Snap, withImage = true): SnapView {
     status: snap.status,
     question: snap.question,
     reply: snap.reply,
+    ink: snap.ink ?? "",
+    replyInk: snap.replyInk ?? "",
   };
 }
 

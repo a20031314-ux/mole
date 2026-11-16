@@ -81,6 +81,11 @@ test("교재 회독: 등록 → 학생 채점(정답표·직접) → 진단 기�
     assert.deepEqual(view.review, [`${p2.id}:5`]);
     assert.equal((await readAttempts(minji.id)).length, 2);
 
+    // 오답노트: 틀린 이유·메모·필기
+    view = ok(await bookStep(minji, { book: book.id, op: "note", key: `${p2.id}:5`, reason: "calc", text: "부호", ink: '[{"t":0,"p":[1,2,3,4]}]' }));
+    assert.deepEqual(view.notes[`${p2.id}:5`], { text: "부호", reason: "calc", ink: '[{"t":0,"p":[1,2,3,4]}]' });
+    assert.deepEqual(view.reasons, [{ reason: "calc", count: 1 }]);
+    assert.deepEqual(await bookStep(minji, { book: book.id, op: "note", key: `${p2.id}:5`, ink: "x".repeat(50_000) }), { ok: false, error: "INK_TOO_BIG" });
     ok(await bookStep(junho, { book: book.id, op: "star", key: `${p2.id}:5`, on: true }));
     const board = ok(await bookBoard(book.id, klass.id));
     assert.deepEqual(
@@ -91,6 +96,8 @@ test("교재 회독: 등록 → 학생 채점(정답표·직접) → 진단 기�
       ],
     );
     assert.deepEqual(board.missed[0], { key: `${p2.id}:5`, label: "근과 계수 5번", count: 2 });
+    assert.deepEqual(board.reasons, [{ reason: "calc", count: 1 }]);
+    assert.deepEqual(board.rows[0].reasons, [{ reason: "calc", count: 1 }]);
 
     // 묶음 범위를 줄여도 없는 번호는 버린다
     ok(await saveBook({ ...book, parts: [{ ...p1, to: 2 }, p2] }));

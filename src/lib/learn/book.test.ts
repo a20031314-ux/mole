@@ -15,12 +15,15 @@ import {
   parseAnswers,
   parseParts,
   placeAnswers,
+  reasonCounts,
+  setNote,
   reviewOf,
   startRound,
   summaryOf,
   targetsOf,
   toggleStar,
   type Book,
+  type Progress,
 } from "./book.ts";
 
 const book: Book = {
@@ -141,4 +144,25 @@ test("PDF 글자 줄 → 정답(AI 없이)", () => {
   assert.deepEqual(parseAnswerLines(["5 ① 3 ②"]), []);
   // 문제 본문 줄은 정답이 아님
   assert.deepEqual(parseAnswerLines(["1. 이차부등식", "01 다음 부등식을 푸시오. x² - 5x + 6 < 0"]), []);
+});
+
+test("번호 메모(오답노트): 메모·틀린 이유·필기, 다 비우면 지움, 이유별 수", () => {
+  let p = emptyProgress();
+  let r = setNote(book, p, "p1:2", { text: "부호 실수", reason: "calc", ink: "" }, 5);
+  assert.ok(r.ok);
+  p = r.progress;
+  assert.deepEqual(p.notes, { "p1:2": { text: "부호 실수", reason: "calc", ink: "", at: 5 } });
+  // 일부만 고치면 나머지는 그대로
+  r = setNote(book, p, "p1:2", { ink: '[{"t":0,"p":[1,1,2,2]}]' }, 6);
+  assert.ok(r.ok && r.progress.notes!["p1:2"].reason === "calc" && r.progress.notes!["p1:2"].text === "부호 실수");
+  p = r.progress;
+  r = setNote(book, p, "p2:6", { reason: "이상한값", text: "그래프" }, 7);
+  assert.ok(r.ok && r.progress.notes!["p2:6"].reason === "");
+  p = r.progress;
+  assert.deepEqual(setNote(book, p, "p9:1", { text: "x" }, 8), { ok: false, error: "NOT_FOUND" });
+  const q = toggleStar(setNote(book, emptyProgress(), "p1:1", { reason: "calc" }, 9).ok ? (setNote(book, emptyProgress(), "p1:1", { reason: "calc" }, 9) as { progress: Progress }).progress : emptyProgress(), "p1:1", true);
+  assert.deepEqual(reasonCounts([p, q]), [{ reason: "calc", count: 2 }]);
+  r = setNote(book, p, "p1:2", { text: "", reason: "", ink: "" }, 10);
+  assert.ok(r.ok && !("p1:2" in r.progress.notes!));
+  assert.deepEqual(cleanProgress({ rounds: [{}], notes: { "p1:1": { text: "a", reason: "", ink: "", at: 1 } } }).notes, { "p1:1": { text: "a", reason: "", ink: "", at: 1 } });
 });

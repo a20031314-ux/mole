@@ -60,6 +60,13 @@ test("사진 질문: 찍기 → 힌트 → 질문 → 강사 답장, 정답은 �
     assert.equal(back.status, "answered");
     assert.equal(back.reply, "내일 수업에서 같이 봐요");
     assert.ok(back.image.startsWith("data:image/jpeg"));
+    // 사진 위 필기: 학생 표시 · 강사 답장 필기(글 없이 필기만으로도 답장)
+    const marked = ok(await askSnap(minji, snap.id, "", '[{"t":0,"p":[100,100,300,300]}]'));
+    assert.equal(marked.ink, '[{"t":0,"p":[100,100,300,300]}]');
+    assert.deepEqual(await askSnap(minji, snap.id, "", ""), { ok: false, error: "NO_TEXT" });
+    assert.deepEqual(await askSnap(minji, snap.id, "x", "x".repeat(50_000)), { ok: false, error: "INK_TOO_BIG" });
+    ok(await settleSnap(snap.id, "answered", "", Date.now(), '[{"t":1,"p":[400,400,500,500]}]'));
+    assert.equal(ok(await openSnap(minji, snap.id)).replyInk, '[{"t":1,"p":[400,400,500,500]}]');
 
     const list = await mySnaps(minji);
     assert.equal(list.snaps.length, 1);

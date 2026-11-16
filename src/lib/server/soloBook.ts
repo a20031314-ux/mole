@@ -59,7 +59,7 @@ export async function soloBook(service: ServiceDef, accountId: string, action: s
         return r.ok ? { ok: true as const, value: { ok: true } } : r;
       }
       case "book.step": {
-        const r = await bookStep(student, { book: body.book, op: body.op, key: body.item, given: body.given, result: body.result, on: body.on });
+        const r = await bookStep(student, { book: body.book, op: body.op, key: body.item, given: body.given, result: body.result, on: body.on, text: body.text, reason: body.reason, ink: body.ink });
         return r.ok ? { ok: true as const, value: { book: r.value } } : r;
       }
       case "book.answers": {

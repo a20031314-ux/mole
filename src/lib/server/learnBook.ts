@@ -11,6 +11,8 @@ import {
   markItem,
   missedOf,
   placeAnswers,
+  reasonCounts,
+  setNote,
   reviewOf,
   startRound,
   summaryOf,
@@ -19,9 +21,12 @@ import {
   type Book,
   type BookPart,
   type BookSummary,
+  type Note,
+  type Reason,
   type Progress,
   type Result,
 } from "../learn/book.ts";
+import { cleanInk } from "../learn/ink.ts";
 import { cleanLine, type Student } from "../learn/rules.ts";
 import { readImage, SNAP_LIMITS } from "../learn/snap.ts";
 import { aiReady, readAnswerPhoto } from "./learnAi.ts";
@@ -138,8 +143,8 @@ export async function readAnswerKey(
   return done(placeAnswers(parts, read.value));
 }
 
-export type BookRow = { student: string; name: string; summary: BookSummary; review: string[]; count: number };
-export type BookBoard = { book: Book; rows: BookRow[]; missed: { key: string; label: string; count: number }[] };
+export type BookRow = { student: string; name: string; summary: BookSummary; review: string[]; count: number; reasons: { reason: Reason; count: number }[] };
+export type BookBoard = { book: Book; rows: BookRow[]; missed: { key: string; label: string; count: number }[]; reasons: { reason: Reason; count: number }[] };
 
 /** 관리자: 반(또는 "all"·"none")의 그 교재 회독 — 학생마다 회독·진행·다시 볼 목록, 많이 틀린 번호. */
 export async function bookBoard(bookId: unknown, classId: unknown): Promise<LearnResult<BookBoard>> {
@@ -150,7 +155,7 @@ export async function bookBoard(bookId: unknown, classId: unknown): Promise<Lear
   const progresses = raws.map((r) => (r ? cleanProgress(r) : null));
   const rows = students.map((s, i) => {
     const p = progresses[i] ?? emptyProgress();
-    return { student: s.id, name: s.name, summary: summaryOf(book, p), review: groupLabels(book, reviewOf(book, p)), count: reviewOf(book, p).length };
+    return { student: s.id, name: s.name, summary: summaryOf(book, p), review: groupLabels(book, reviewOf(book, p)), count: reviewOf(book, p).length, reasons: reasonCounts([p]) };
   });
   const missed = missedOf(
     book,
@@ -158,7 +163,7 @@ export async function bookBoard(bookId: unknown, classId: unknown): Promise<Lear
   )
     .slice(0, 30)
     .map((m) => ({ ...m, label: itemLabel(book, m.key) }));
-  return done({ book, rows, missed });
+  return done({ book, rows, missed, reasons: reasonCounts(progresses.filter((p): p is Progress => p !== null)) });
 }
 
 // ── 학생 ─────────────────────────
@@ -186,6 +191,9 @@ export type BookView = {
   star: string[];
   review: string[];
   answers: Record<string, string>;
+  /** 번호 메모(오답노트) — 메모·틀린 이유·손풀이 필기. */
+  notes: Record<string, Omit<Note, "at">>;
+  reasons: { reason: Reason; count: number }[];
   summary: BookSummary;
 };
 
@@ -206,6 +214,8 @@ function viewOf(book: Book, p: Progress): BookView {
     star: p.star,
     review: reviewOf(book, p),
     answers: Object.fromEntries(Object.entries(book.answers).filter(([k]) => tried.has(k))),
+    notes: Object.fromEntries(Object.entries(p.notes ?? {}).map(([k, n]) => [k, { text: n.text, reason: n.reason, ink: n.ink }])),
+    reasons: reasonCounts([p]),
     summary: summaryOf(book, p),
   };
 }
@@ -224,12 +234,12 @@ export async function openBook(student: Student, id: unknown): Promise<LearnResu
 const sessionOf = (book: Book, round: number) => `${book.title} ${round}회독`.slice(0, 60);
 
 /**
- * 학생: 번호 하나 — mark(정답표면 given, 아니면 result o·x) · clear(이번 회독에서 지움) · star(on) · round(다음 회독).
+ * 학생: 번호 하나 — mark(정답표면 given, 아니면 result o·x) · clear(이번 회독에서 지움) · star(on) · note(text·reason·ink, 오답노트) · round(다음 회독).
  * 개념이 이어진 묶음이면 풀이 기록에도(진단).
  */
 export async function bookStep(
   student: Student,
-  input: { book: unknown; op: unknown; key?: unknown; given?: unknown; result?: unknown; on?: unknown },
+  input: { book: unknown; op: unknown; key?: unknown; given?: unknown; result?: unknown; on?: unknown; text?: unknown; reason?: unknown; ink?: unknown },
   now = Date.now(),
 ): Promise<LearnResult<BookView>> {
   const book = await mine(student, input.book);
@@ -255,6 +265,14 @@ export async function bookStep(
       if (!itemsOf(book).includes(key)) return fail("NOT_FOUND");
       p = toggleStar(p, key, input.on === true);
       break;
+    case "note": {
+      const ink = input.ink === undefined ? undefined : cleanInk(input.ink);
+      if (ink === null) return fail("INK_TOO_BIG");
+      const r = setNote(book, p, key, { text: input.text, reason: input.reason, ink }, now);
+      if (!r.ok) return fail(r.error);
+      p = r.progress;
+      break;
+    }
     case "round": {
       const next = startRound(book, p);
       if (!next) return fail("TOO_MANY");

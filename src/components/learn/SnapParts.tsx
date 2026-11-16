@@ -5,9 +5,11 @@ import { studentApi, type SnapView } from "@/lib/learn/client";
 import { photoToJpeg } from "@/lib/learn/photo";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { GraphTool } from "./GraphTool";
+import { InkPad } from "./InkPad";
 
 /**
- * 📷 사진 질문(학생): 모르는 문제를 찍으면 AI가 문제·그래프를 읽고 단계 힌트, 그래도 모르면 선생님께 질문.
+ * 📷 사진 질문(학생): 모르는 문제를 찍으면 AI가 문제·그래프를 읽고 단계 힌트, 그래도 모르면 선생님께 질문(✏️ 사진 위에 표시해서 같이).
+ * 강사 답장 필기(강조색)는 사진 위에 겹쳐 보인다.
  * 사진 읽기가 꺼져 있으면(ANTHROPIC_API_KEY 없음) 아무것도 보이지 않는다.
  */
 const STATUS: Record<SnapView["status"], string> = { new: "", asked: "질문함", class: "수업에서 다룸", answered: "답장" };
@@ -75,6 +77,8 @@ export function SnapDetail({ studentKey: key, snap: initial, onBack }: { student
   const [question, setQuestion] = useState(initial.question);
   const [asking, setAsking] = useState(false);
   const [big, setBig] = useState(false);
+  const [ink, setInk] = useState(initial.ink);
+  const [marking, setMarking] = useState(false);
 
   async function step(work: () => Promise<{ snap: SnapView }>) {
     setBusy(true);
@@ -100,10 +104,26 @@ export function SnapDetail({ studentKey: key, snap: initial, onBack }: { student
         {STATUS[snap.status] && <span className="text-[14px] text-muted">{STATUS[snap.status]}</span>}
       </header>
 
-      {snap.image && (
-        <button onClick={() => setBig(!big)} className="block w-full overflow-hidden rounded-2xl border border-line" aria-label={big ? "작게" : "크게"}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- 학생이 찍은 사진(data URL) */}
-          <img src={snap.image} alt="찍은 문제" className={`w-full object-contain ${big ? "" : "max-h-48"}`} />
+      {snap.image &&
+        (marking ? (
+          <InkPad key="edit" image={snap.image} value={ink} onChange={setInk} layers={[snap.replyInk]} tools={[0, 2]} />
+        ) : snap.ink || snap.replyInk ? (
+          <InkPad key="view" image={snap.image} value={snap.ink} layers={[snap.replyInk]} />
+        ) : (
+          <button onClick={() => setBig(!big)} className="block w-full overflow-hidden rounded-2xl border border-line" aria-label={big ? "작게" : "크게"}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 학생이 찍은 사진(data URL) */}
+            <img src={snap.image} alt="찍은 문제" className={`w-full object-contain ${big ? "" : "max-h-48"}`} />
+          </button>
+        ))}
+      {snap.image && !marking && (
+        <button
+          className="text-[14px] text-marigold"
+          onClick={() => {
+            setMarking(true);
+            setAsking(true);
+          }}
+        >
+          ✏️ 표시
         </button>
       )}
 
@@ -141,11 +161,15 @@ export function SnapDetail({ studentKey: key, snap: initial, onBack }: { student
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void step(() => studentApi.snapAsk(key, snap.id, question)).then((ok) => ok && setAsking(false));
+            void step(() => studentApi.snapAsk(key, snap.id, question, marking ? ink : undefined)).then((ok) => {
+              if (!ok) return;
+              setAsking(false);
+              setMarking(false);
+            });
           }}
         >
           <textarea className={`${inputClass} min-h-20`} value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300} aria-label="질문" />
-          <Button className="w-full" disabled={busy}>
+          <Button className="w-full" disabled={busy || (!question.trim() && !(marking && ink))}>
             선생님께 질문
           </Button>
         </form>
