@@ -8,6 +8,8 @@ import { addAsk, makePractice, openSheet, playStep, studentFromKey, studentHome,
 import { addSnap, askSnap, mySnaps, openSnap, snapHint } from "@/lib/server/learnSnap";
 import { bookStep, myBooks, openBook } from "@/lib/server/learnBook";
 import { checkInWithCode, codeOpenFor } from "@/lib/server/attendCode";
+import { readNotices } from "@/lib/server/clubStore";
+import { currentTenantConfig } from "@/lib/server/tenantConfig";
 import { notifyAttendance } from "@/lib/server/attendNotify";
 import { brand } from "../../../../../brand.config";
 
@@ -19,7 +21,7 @@ export const dynamic = "force-dynamic";
  *
  *   login { code }                              → { key, name }   같은 곳에서 한 시간 20번(TOO_MANY_TRIES)
  *   academy                                     → { academy }     입장 화면 머리말(가게 이름)
- *   home { key }                                → { academy, name, className, sheets, practiceLeft, attendOpen }   내 시험지 + 반 공통(진행 수), 내 반 출결이 열려 있는지
+ *   home { key }                                → { academy, name, className, sheets, practiceLeft, attendOpen, notices }   내 시험지 + 반 공통(진행 수), 내 반 출결이 열려 있는지, 학원 공지 3개
  *   attend.state { key }                        → { open }
  *   attend { key, code }                        → { status: "in"|"late", already }   수업 출결 번호(틀리면 WRONG_ATTEND_CODE, 5번 넘으면 TOO_MANY_TRIES, 닫혔으면 ATTEND_CLOSED)
  *   sheet { key, id }                           → { id, title, mask, items }   문항: 연 힌트만, 답·해설은 다 푼 뒤에만
@@ -81,7 +83,13 @@ async function handlePOST(request: NextRequest) {
   if (!student) return bad(request, "SIGNED_OUT", 401);
   switch (action) {
     case "home":
-      return jsonWithCors(request, { academy: await academy(), ...(await studentHome(student)), attendOpen: await codeOpenFor(student.classId) });
+      return jsonWithCors(request, {
+        academy: await academy(),
+        ...(await studentHome(student)),
+        attendOpen: await codeOpenFor(student.classId),
+        // 학원 공지(동호회 모듈이 켜져 있으면) — 최근 3개, 쓴 사람 없이.
+        notices: (await currentTenantConfig()).modules.club ? (await readNotices()).slice(0, 3).map(({ id, text, at }) => ({ id, text, at })) : [],
+      });
     case "attend.state":
       return jsonWithCors(request, { open: await codeOpenFor(student.classId) });
     case "attend": {

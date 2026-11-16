@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { studentApi, studentKey, type BookView, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
+import { studentApi, studentKey, type BookView, type HomeSheet, type ItemView, type MyAsk, type PlaySheet, type SnapView, type StudentHome } from "@/lib/learn/client";
 import { maskParts } from "@/lib/learn/solve";
 import { ApiError } from "@community/core/api.ts";
 import { clientTenant } from "@community/core/tenantClient.ts";
@@ -169,8 +169,27 @@ function Home({
   onLogout: () => void;
 }) {
   const bookApi = useMemo(() => studentBookApi(key), [key]);
+  // 오늘 할 것 = 아직 다 안 푼 시험지(내 시험지 먼저, 새것 먼저). 끝낸 것은 아래 접어 둔다.
+  const todo = home.sheets.filter((s) => s.total === 0 || s.done < s.total).sort((a, b) => Number(b.mine) - Number(a.mine) || b.at - a.at);
+  const finished = home.sheets.filter((s) => s.total > 0 && s.done === s.total).sort((a, b) => b.at - a.at);
+  const sheetCard = (s: HomeSheet) => {
+    const over = s.total > 0 && s.done === s.total;
+    return (
+      <li key={s.id}>
+        <button disabled={busy} onClick={() => onOpen(s.id)} className="w-full space-y-2 rounded-2xl border border-line bg-surface p-4 text-left disabled:opacity-60">
+          <div className="flex items-baseline justify-between gap-3">
+            <b className="text-[16px]">{s.title}</b>
+            <span className="text-[14px] text-muted">{over ? `${s.correct}/${s.total}` : `${s.done}/${s.total}`}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
+            <div className="h-full bg-marigold" style={{ width: `${s.total ? (s.done / s.total) * 100 : 0}%` }} />
+          </div>
+        </button>
+      </li>
+    );
+  };
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header className="flex items-end justify-between gap-3">
         <div>
           <p className="text-[13px] text-muted">{home.academy}</p>
@@ -185,32 +204,39 @@ function Home({
       </header>
       <ErrorLine error={error} />
       <AttendCode studentKey={key} open={Boolean(home.attendOpen)} />
-      <Button className="w-full" disabled={busy || home.practiceLeft === 0} onClick={onPractice}>
-        맞춤 연습 {home.practiceLeft}/3
-      </Button>
-      <SnapHome studentKey={key} onOpen={onSnap} />
+
+      <section className="space-y-2">
+        <h2 className="text-[15px] font-semibold">오늘 할 것 {todo.length > 0 && <span className="text-muted">{todo.length}</span>}</h2>
+        {todo.length > 0 ? <ul className="space-y-2">{todo.map(sheetCard)}</ul> : <p className="rounded-2xl border border-line px-4 py-3 text-[15px] text-muted">다 했어요</p>}
+        <Button tone="quiet" className="w-full" disabled={busy || home.practiceLeft === 0} onClick={onPractice}>
+          맞춤 연습 {home.practiceLeft}/3
+        </Button>
+      </section>
+
       <BookHome api={bookApi} onOpen={onBook} />
-      {home.sheets.length === 0 ? (
-        <p className="py-10 text-center text-muted">시험지 없음</p>
-      ) : (
-        <ul className="space-y-2">
-          {home.sheets.map((s) => {
-            const finished = s.total > 0 && s.done === s.total;
-            return (
-              <li key={s.id}>
-                <button disabled={busy} onClick={() => onOpen(s.id)} className="w-full space-y-2 rounded-2xl border border-line bg-surface p-4 text-left disabled:opacity-60">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <b className="text-[16px]">{s.title}</b>
-                    <span className="text-[14px] text-muted">{finished ? `${s.correct}/${s.total}` : `${s.done}/${s.total}`}</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-                    <div className="h-full bg-marigold" style={{ width: `${s.total ? (s.done / s.total) * 100 : 0}%` }} />
-                  </div>
-                </button>
+      <SnapHome studentKey={key} onOpen={onSnap} />
+
+      {home.notices && home.notices.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-[15px] font-semibold">공지</h2>
+          <ul className="space-y-2">
+            {home.notices.map((n) => (
+              <li key={n.id} className="space-y-1 rounded-2xl border border-marigold/40 bg-marigold/5 p-4">
+                <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{n.text}</p>
+                <p className="text-[12px] text-muted">{new Date(n.at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}</p>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {finished.length > 0 && (
+        <details className="group space-y-2">
+          <summary className="cursor-pointer list-none text-[15px] font-semibold">
+            끝낸 시험지 <span className="text-muted">{finished.length}</span>
+          </summary>
+          <ul className="mt-2 space-y-2">{finished.map(sheetCard)}</ul>
+        </details>
       )}
     </div>
   );

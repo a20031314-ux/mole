@@ -122,7 +122,7 @@ export const studentKey = {
 const play = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn/student", { action, ...body });
 
 export type HomeSheet = { id: string; title: string; at: number; total: number; done: number; correct: number; mine: boolean };
-export type StudentHome = { academy: string; name: string; className: string; sheets: HomeSheet[]; practiceLeft: number; attendOpen?: boolean };
+export type StudentHome = { academy: string; name: string; className: string; sheets: HomeSheet[]; practiceLeft: number; attendOpen?: boolean; notices?: { id: string; text: string; at: number }[] };
 export type ItemView = {
   problem: string;
   number: number;

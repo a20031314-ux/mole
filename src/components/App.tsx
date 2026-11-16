@@ -160,7 +160,7 @@ export function App() {
         </div>
       ) : (
         <>
-          {tab === "club" && <Club description={tenant.config.description} kind={tenant.config.kind} />}
+          {tab === "club" && <Club description={tenant.config.description} kind={tenant.config.kind} learn={Boolean(tenant.config.modules.learn)} />}
           {tab === "book" && <Book />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}

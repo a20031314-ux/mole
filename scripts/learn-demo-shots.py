@@ -34,7 +34,11 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg.goto(f"{B}/learn?t={T}")
         pg.fill("input[aria-label='입장 코드']", code); pg.click("text=입장"); pg.wait_for_selector("text=맞춤 연습"); pg.wait_for_timeout(800)
         return pg
-    st = phone(d["students"]["준호"]["code"]); shot(st, "solve-1")
+    # 첫 화면: 수업 출결 번호가 열린 순간(출결 칸이 맨 위) → 닫고 평소 첫 화면
+    api("/api/learn", {"action": "attend.code.start", "classId": d["classA"], "minutes": 10, "lateAfter": 5, "rotate": False}, {"x-auth-token": token, "x-tenant": T})
+    st = phone(d["students"]["준호"]["code"]); shot(st, "home-1")
+    api("/api/learn", {"action": "attend.code.stop", "classId": d["classA"]}, {"x-auth-token": token, "x-tenant": T})
+    st.reload(); st.wait_for_selector("text=맞춤 연습"); shot(st, "solve-1")
     st.locator("button:has-text('11/15 맞춤 숙제')").click(); st.wait_for_selector("text=제출"); st.wait_for_timeout(600)
     # 그래프가 있는 문제를 찾아 연다(없으면 첫 문제)
     for i in range(st.locator("nav button").count()):

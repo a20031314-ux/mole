@@ -10,6 +10,7 @@
   - 고1 A반: 학생마다 맞춤 숙제 + 반 공통 숙제, 학생 몇 명이 앱에서 풀고 공통 숙제 문제에 질문
   - 질문 셋 중 하나는 "수업에서 다룸", 하나는 답장, 하나는 처리 전
   - 민지 학부모 리포트 링크
+  - 공지 2개(학생 첫 화면에 뜸)
 
 다시 돌리면 가게가 이미 있으니 멈춘다(같은 가게에 기록이 두 번 쌓이지 않게). 새로 하려면 다른 가게 주소로.
 출력(JSON): 가게·관리자 계정·학생 입장 코드·시험지·학부모 링크 열쇠 — 스크린샷 스크립트가 읽는다. 운영 키는 찍지 않는다.
@@ -67,6 +68,11 @@ must((s, r), f"가게 {TENANT}")
 
 def learn(action, **body):
     return call("/api/learn", {"action": action, **body}, token=token, tenant=TENANT)
+
+
+# 공지 — 학생 첫 화면 아래에 뜬다
+for text in ["11월 모의고사 대비 보충 수업: 토요일 오후 2시", "이번 주 숙제는 금요일 수업 전까지 앱에서 풀어 오세요"]:
+    must(call("/api/club", {"action": "post", "text": text, "notice": True}, token=token, tenant=TENANT), "공지")
 
 
 def student(action, **body):

@@ -7,11 +7,12 @@ import { clubApi } from "@/lib/club/client";
 import { CLUB_POST_MAX, type ClubHome, type ClubPerson, type ClubPostView } from "@/lib/club/rules";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "./ui";
 import { INDUSTRIES, type IndustryId } from "@/lib/industry";
+import { clientTenant } from "@community/core/tenantClient.ts";
 
 /**
  * 동호회 홈 탭(가게 이름은 상단 제목): 가입(바로/승인제) · 공지 · 글쓰기 · 게시판 · 회원 목록 · (관리자) 가입 신청 수락.
  */
-export function Club({ description, kind = "default" }: { description: string; kind?: IndustryId }) {
+export function Club({ description, kind = "default", learn = false }: { description: string; kind?: IndustryId; learn?: boolean }) {
   const ui = INDUSTRIES[kind];
   const words = ui.words;
   const [home, setHome] = useState<ClubHome | null>(null);
@@ -84,6 +85,15 @@ export function Club({ description, kind = "default" }: { description: string; k
       </section>
 
       <ErrorLine error={error} />
+
+      {learn && (
+        <a
+          className="flex h-12 items-center justify-center rounded-full bg-marigold px-5 text-[15px] font-semibold text-night"
+          href={`/learn${clientTenant() ? `?t=${encodeURIComponent(clientTenant()!)}` : ""}`}
+        >
+          숙제·시험지
+        </a>
+      )}
 
       {home.role === "owner" && home.pending.length > 0 && (
         <section className="space-y-2">
