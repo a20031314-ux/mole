@@ -7,6 +7,7 @@ import type { AskGroup, AskStatus } from "./ask";
 import type { SnapRead, SnapStatus, SnapView } from "./snap";
 import type { Book, BookPart, BookSummary, Note, Reason, Result } from "./book";
 import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
+import type { StudentAttendance } from "../record/client";
 
 /** 화면 → /api/learn(가게 관리자). 서버 동작 설명은 app/api/learn/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/learn", { action, ...body });
@@ -167,6 +168,7 @@ export const studentApi = {
 };
 
 export type ParentView = {
+  attendance: StudentAttendance;
   academy: string;
   name: string;
   className: string;

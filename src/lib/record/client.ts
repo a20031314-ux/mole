@@ -65,8 +65,8 @@ export type RecordParentView = Omit<RecordStudentDetail, "student" | "standards"
 export const recordShareApi = { report: (key: string) => postAction<RecordParentView>("/api/record/share", { action: "report", key }) };
 
 /** 학부모 링크 화면의 알림 켜기: 이 기기를 그 학생 보호자 알림에 묶는다. */
-export function parentPushTarget(key: string): PushTarget {
-  const share = <T,>(action: string, body: Record<string, unknown>) => postAction<T>("/api/record/share", { action, key, ...body });
+export function parentPushTarget(key: string, path: "/api/record/share" | "/api/learn/share" = "/api/record/share"): PushTarget {
+  const share = <T,>(action: string, body: Record<string, unknown>) => postAction<T>(path, { action, key, ...body });
   return {
     subscribe: (subscription) => share("push.on", { subscription }),
     unsubscribe: (endpoint) => share("push.off", { endpoint }),

@@ -1,23 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { shareApi, type ParentView } from "@/lib/learn/client";
+import { parentPushTarget } from "@/lib/record/client";
+import { AttendCard } from "../record/AttendCard";
+import { ParentPushRow } from "../record/ParentPushRow";
 import { loadTenantConfig } from "@/lib/tenant/client";
 import { errorText } from "../ui";
 import { Trend } from "./Trend";
 
 /**
- * 학부모 리포트(/learn/report?t=<가게>&k=<열쇠>): 문장 리포트, 회차별 추이, 약점(반 평균), 개념 숙달도, 회차별 맞힌 수.
+ * 학부모 리포트(/learn/report?t=<가게>&k=<열쇠>): 출석 알림 켜기, 이번 달 출석, 문장 리포트, 회차별 추이, 약점(반 평균), 개념 숙달도, 회차별 맞힌 수.
  * 로그인 없음. 문제 본문·답은 보이지 않는다.
  */
 export function ParentReport() {
   const [data, setData] = useState<ParentView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [key, setKey] = useState("");
+  const pushTarget = useMemo(() => (key ? parentPushTarget(key, "/api/learn/share") : null), [key]);
 
   useEffect(() => {
     void loadTenantConfig({ install: false }); // 가게 색·창 제목(설치 안내는 띄우지 않음)
-    const key = new URLSearchParams(window.location.search).get("k") ?? "";
-    shareApi.report(key).then(setData, (e) => setError(errorText(e)));
+    const found = new URLSearchParams(window.location.search).get("k") ?? "";
+    shareApi.report(found).then(
+      (report) => {
+        setKey(found);
+        setData(report);
+      },
+      (e) => setError(errorText(e)),
+    );
   }, []);
 
   if (error) return <p className="p-8 text-center text-muted">{error}</p>;
@@ -35,6 +46,8 @@ export function ParentReport() {
           {data.className && <span className="ml-2 text-[15px] text-muted">{data.className}</span>}
         </h1>
       </header>
+      {pushTarget && <ParentPushRow target={pushTarget} />}
+      {(data.attendance.stats.rate !== null || data.attendance.prev.stats.rate !== null || data.attendance.stats.excused > 0) && <AttendCard attendance={data.attendance} />}
       <p className="rounded-2xl bg-surface p-4 text-[16px] leading-relaxed">{report.sentence}</p>
       <p className="text-[13px] text-muted">
         풀이 {report.attempts} · 정답률 {report.correctRate ?? "-"}% · 회차 {report.sessions.length}
