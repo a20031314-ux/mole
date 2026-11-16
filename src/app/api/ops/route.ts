@@ -10,6 +10,7 @@ import { billingConfigured, publicBilling, readBilling, setMonthlyPrice } from "
 import { readUsage } from "@community/core/server/usageStore.ts";
 import { MODULES } from "@/lib/modules";
 import { TEMPLATES, findTemplate } from "@/lib/templates";
+import { isIndustry } from "@/lib/industry";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
 import { publicConfigOf } from "@/lib/server/tenantConfig";
 
@@ -23,7 +24,7 @@ export const dynamic = "force-dynamic";
  *   tenants                                  → { tenants: (TenantRecord & { resolved, members })[] }
  *   templates                                → { templates }   업종 템플릿(lib/templates.ts)
  *   create { id, template?, brand?, modules?, owners? } → { tenant }   템플릿 위에 brand·modules를 덮음. owners: 계정 id·아이디·이메일
- *   update { id, brand?, modules?, owners?, disabled? } → { tenant }
+ *   update { id, brand?, modules?, owners?, disabled?, kind? } → { tenant }   kind = 업종(lib/industry.ts)
  *   reports { tenant }                       → { reports }     그 가게 신고(새것부터)
  *   members { tenant }                       → { members }
  *   find { q }                               → { person | null }
@@ -101,7 +102,8 @@ async function POST(request: NextRequest) {
       id: body.id,
       brand,
       modules: { ...(template?.modules ?? {}), ...(moduleFlags(body.modules) ?? {}) },
-      settings: template?.settings,
+      // 업종 = 고른 템플릿(앱 탭·말·관리자 탭이 이걸 따른다, lib/industry.ts).
+      settings: template ? { ...template.settings, app: { kind: template.id } } : undefined,
       owners: owners.ids,
     });
     if (!made.ok) return bad(request, made.error, made.error === "TAKEN" ? 409 : 400);
@@ -116,7 +118,10 @@ async function POST(request: NextRequest) {
       if (found.missing.length) return bad(request, "OWNER_NOT_FOUND", 404, { missing: found.missing });
       owners = found.ids;
     }
+    if (body.kind !== undefined && !isIndustry(body.kind)) return bad(request, "BAD_KIND");
+    const current = body.kind !== undefined ? await readTenant(body.id) : null;
     const tenant = await updateTenant(body.id, {
+      ...(isIndustry(body.kind) ? { settings: { app: { ...(current?.settings.app ?? {}), kind: body.kind } } } : {}),
       brand: body.brand,
       modules: moduleFlags(body.modules),
       owners,

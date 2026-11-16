@@ -25,6 +25,7 @@ export const DEFAULT_CONFIG: PublicTenantConfig = {
   colors: {},
   modules: { ...MODULE_DEFAULTS },
   iconAt: null,
+  kind: "default",
 };
 
 let current: TenantState = { state: "loading", config: DEFAULT_CONFIG };

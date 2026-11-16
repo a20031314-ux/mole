@@ -6,11 +6,14 @@ import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { clubApi } from "@/lib/club/client";
 import { CLUB_POST_MAX, type ClubHome, type ClubPerson, type ClubPostView } from "@/lib/club/rules";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "./ui";
+import { INDUSTRIES, type IndustryId } from "@/lib/industry";
 
 /**
  * 동호회 홈 탭(가게 이름은 상단 제목): 가입(바로/승인제) · 공지 · 글쓰기 · 게시판 · 회원 목록 · (관리자) 가입 신청 수락.
  */
-export function Club({ description }: { description: string }) {
+export function Club({ description, kind = "default" }: { description: string; kind?: IndustryId }) {
+  const ui = INDUSTRIES[kind];
+  const words = ui.words;
   const [home, setHome] = useState<ClubHome | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -62,11 +65,11 @@ export function Club({ description }: { description: string }) {
         {description && <p className="text-[15px]">{description}</p>}
         <div className="flex items-center justify-between">
           <button className="text-[14px] text-muted" onClick={() => inside && setMembersOpen(true)} disabled={!inside}>
-            회원 {home.memberCount.toLocaleString("ko-KR")}명
+            {words.members} {home.memberCount.toLocaleString("ko-KR")}명
           </button>
           {home.role === "none" && (
             <Button className="h-10" disabled={busy} onClick={() => run(clubApi.join)}>
-              {home.joinMode === "open" ? "가입하기" : "가입 신청"}
+              {home.joinMode === "open" ? words.joinOpen : words.join}
             </Button>
           )}
           {home.role === "pending" && (
@@ -84,7 +87,9 @@ export function Club({ description }: { description: string }) {
 
       {home.role === "owner" && home.pending.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-[13px] text-muted">가입 신청 {home.pending.length}</h2>
+          <h2 className="text-[13px] text-muted">
+            {words.join} {home.pending.length}
+          </h2>
           <ul className="divide-y divide-line rounded-2xl border border-line">
             {home.pending.map((person) => (
               <li key={person.id} className="flex items-center gap-3 px-4 py-3">
@@ -111,7 +116,7 @@ export function Club({ description }: { description: string }) {
         </section>
       )}
 
-      {inside && <Composer owner={home.role === "owner"} busy={busy} onPost={(text, notice) => run(() => clubApi.post(text, notice))} />}
+      {(home.role === "owner" || (home.role === "member" && ui.board)) && <Composer owner={home.role === "owner"} busy={busy} onPost={(text, notice) => run(() => clubApi.post(text, notice))} />}
 
       {inside && (
         <section className="space-y-2">
@@ -127,7 +132,7 @@ export function Club({ description }: { description: string }) {
         </section>
       )}
 
-      <MembersSheet open={membersOpen} owner={home.role === "owner"} joinMode={home.joinMode} onClose={() => setMembersOpen(false)} onChanged={reload} />
+      <MembersSheet title={words.members} open={membersOpen} owner={home.role === "owner"} joinMode={home.joinMode} onClose={() => setMembersOpen(false)} onChanged={reload} />
     </div>
   );
 }
@@ -201,7 +206,7 @@ function Composer({ owner, busy, onPost }: { owner: boolean; busy: boolean; onPo
   );
 }
 
-function MembersSheet({ open, owner, joinMode, onClose, onChanged }: { open: boolean; owner: boolean; joinMode: ClubHome["joinMode"]; onClose: () => void; onChanged: () => void }) {
+function MembersSheet({ title, open, owner, joinMode, onClose, onChanged }: { title: string; open: boolean; owner: boolean; joinMode: ClubHome["joinMode"]; onClose: () => void; onChanged: () => void }) {
   const [members, setMembers] = useState<ClubPerson[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
@@ -230,7 +235,7 @@ function MembersSheet({ open, owner, joinMode, onClose, onChanged }: { open: boo
   return (
     <Sheet open={open} onClose={onClose}>
       <div className="max-h-[70vh] space-y-4 overflow-y-auto">
-        <h2 className="font-serif text-[22px]">회원</h2>
+        <h2 className="font-serif text-[22px]">{title}</h2>
         {owner && (
           <div className="flex gap-2">
             <Chip on={joinMode === "approval"} onClick={() => act(() => clubApi.mode("approval"))}>

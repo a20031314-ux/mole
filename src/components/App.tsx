@@ -19,6 +19,7 @@ import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { needsDatingProfile, type ModuleId } from "@/lib/modules";
+import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
 
 type Tab = "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
@@ -37,8 +38,9 @@ const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode
  * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant).
  * 동호회가 켜져 있으면 홈 탭 제목은 가게 이름, 모임 탭은 "일정"(동호회의 정기 모임).
  */
-function tabsFor(modules: Record<string, boolean>, name: string) {
-  return ALL_TABS.filter((t) => !t.feature || modules[t.feature]).map((t) => {
+function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryId) {
+  const shown = ALL_TABS.filter((t) => !t.feature || modules[t.feature]);
+  return orderBy(shown, (t) => t.id, INDUSTRIES[kind].appTabs).map((t) => {
     if (!modules.club) return t;
     if (t.id === "club") return { ...t, label: name };
     if (t.id === "meet") return { ...t, label: "일정" };
@@ -54,7 +56,7 @@ function tabsFor(modules: Record<string, boolean>, name: string) {
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
   const tenant = useSyncExternalStore(subscribeTenant, readTenantState, serverTenantState);
-  const TABS = tabsFor(tenant.config.modules, tenant.config.name);
+  const TABS = tabsFor(tenant.config.modules, tenant.config.name, tenant.config.kind);
   const dating = Boolean(tenant.config.modules.dating);
   const full = needsDatingProfile(tenant.config.modules);
   const [ready, setReady] = useState(false);
@@ -158,7 +160,7 @@ export function App() {
         </div>
       ) : (
         <>
-          {tab === "club" && <Club description={tenant.config.description} />}
+          {tab === "club" && <Club description={tenant.config.description} kind={tenant.config.kind} />}
           {tab === "book" && <Book />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}

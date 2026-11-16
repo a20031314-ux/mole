@@ -9,6 +9,7 @@ import type { ReportView } from "@/lib/server/manage";
 import type { TenantTemplate } from "@/lib/templates";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
+import { INDUSTRIES, industryOf, type IndustryId } from "@/lib/industry";
 
 /**
  * 운영자 화면(/ops): 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
@@ -158,6 +159,7 @@ export function OpsScreen() {
                     <span className="block truncate text-[15px]">{tenant.brand?.name || tenant.id}</span>
                     <span className="block truncate text-[12px] text-muted">
                       {tenant.id}
+                      {tenant.resolved ? ` · ${industryOf(tenant.settings?.app?.kind, tenant.resolved).label}` : ""}
                       {tenant.resolved ? ` · ${modules.filter((m) => tenant.resolved[m.id]).map((m) => m.id).join(", ") || "모듈 없음"}` : ""}
                       {typeof tenant.members === "number" ? ` · ${tenant.members}명` : ""}
                       {tenant.billing?.status === "past_due" ? " · 결제 실패" : ""}
@@ -185,6 +187,7 @@ function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; t
   const [tab, setTab] = useState<"settings" | "people" | "money">("settings");
   const [flags, setFlags] = useState<Record<string, boolean>>(tenant.resolved);
   const [owners, setOwners] = useState(tenant.owners.join(", "));
+  const kind = industryOf(tenant.settings?.app?.kind, tenant.resolved).id;
   const save = (change: Record<string, unknown>) => run(() => ops(opsKey, { action: "update", id: tenant.id, ...change }));
   const link = `${typeof window === "undefined" ? "" : window.location.origin}/?t=${tenant.id}`;
 
@@ -214,6 +217,18 @@ function TenantPanel({ opsKey, tenant, modules, busy, run }: { opsKey: string; t
         <TenantPeople opsKey={opsKey} tenant={tenant.id} busy={busy} run={run} />
       ) : (
         <div className="space-y-5">
+          <div className="space-y-2">
+            <p className="text-[13px] text-muted">업종</p>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(INDUSTRIES) as IndustryId[])
+                .filter((id) => id !== "default")
+                .map((id) => (
+                  <Chip key={id} on={kind === id} onClick={() => void save({ kind: id })}>
+                    {INDUSTRIES[id].label}
+                  </Chip>
+                ))}
+            </div>
+          </div>
           <div className="space-y-2">
             <p className="text-[13px] text-muted">모듈</p>
             <div className="flex flex-wrap gap-2">

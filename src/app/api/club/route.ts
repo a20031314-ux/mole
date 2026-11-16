@@ -15,6 +15,8 @@ import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import { cleanPostText, isJoinMode, type ClubHome, type ClubJoinMode, type ClubPerson, type ClubPost, type ClubPostView } from "@/lib/club/rules";
 import { clubMembers, clubPending, clubRole, decideJoin, joinClub, leaveClub, readNotices, readPosts, removePost, writePost } from "@/lib/server/clubStore";
+import { INDUSTRIES } from "@/lib/industry";
+import { currentTenantConfig } from "@/lib/server/tenantConfig";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export const dynamic = "force-dynamic";
  *
  *   home                         → ClubHome   (공지는 누구나, 글·가입 신청은 회원·관리자에게만)
  *   join / leave                 → { role }
- *   post { text, notice? }       → { post }   (공지는 관리자만, 공지는 회원에게 알림)
+ *   post { text, notice? }       → { post }   (공지는 관리자만, 공지는 회원에게 알림. 업종이 board=false면 글쓰기도 관리자만)
  *   remove { id }                → { ok }     (쓴 사람·관리자)
  *   members                      → { members: ClubPerson[] }   (회원·관리자)
  *   approve / reject / kick { target }   (관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림)
@@ -128,6 +130,8 @@ async function handlePOST(request: NextRequest) {
     if (!text) return bad(request, "NO_TEXT");
     const notice = body.notice === true;
     if (notice && !isOwner) return bad(request, "NOT_OWNER", 403);
+    // 학원·체대입시·헬스장은 관리자 공지만(회원 게시판 없음, lib/industry.ts board).
+    if (!isOwner && !INDUSTRIES[(await currentTenantConfig()).kind].board) return bad(request, "NOT_OWNER", 403);
     const post = await writePost({ author: me, text, notice });
     await countUsage({ post: 1 });
     if (notice) {
