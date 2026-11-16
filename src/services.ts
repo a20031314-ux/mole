@@ -26,7 +26,7 @@ export type ServiceDef = {
 export const SERVICES: Record<ServiceId, ServiceDef> = {
   "exam-book": {
     id: "exam-book",
-    name: "회독노트",
+    name: "수험생도구",
     description: "문제집 번호로 회독을 체크하고, 다음 회독은 틀린 것만",
     headline: ["문제집은", "그대로,", "회독은 번호로"],
     modules: ["learn.book"],
