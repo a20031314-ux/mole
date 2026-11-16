@@ -128,6 +128,8 @@
 | `record:v1:m:<학생>` (가게별) | 기록(종목·회차·값·시각, 최근 3,000개, 같은 종목·회차는 바꿔 씀) | 학생을 지울 때까지 |
 | `record:v1:targets` · `record:v1:notes` (가게별) | 학생별 목표 기준표, 코치 한 줄(학부모 리포트에 보임) | 학생을 지울 때까지 |
 | `record:v1:share:<열쇠>` · `record:v1:shareOf:<학생>` (가게별) | 기록 학부모 리포트 링크 | 180일 |
+| `record:v1:att:<학생>:<YYYYMM>` · `record:v1:attm:<학생>` (가게별) | 출석부(날짜 → 출석·지각·결석·사유), 출석부가 있는 달 목록 | 학생을 지울 때까지 |
+| `push:v1:subs:rparent:<학생>` (가게별) | 학부모 링크에서 켠 보호자 기기(출석 알림). 링크를 새로 만들거나 끊으면 지움 | 링크를 바꿀 때까지 |
 | `comp:v1:list` · `comp:v1:c:<대회>` (가게별) | 대회 목록(새것부터, 60개), 대회 하나 통째로(참가자·조·경기·결과, 고칠 때마다 rev +1) | 지울 때까지 |
 | `comp:v1:share:<열쇠>` (가게별) | 대회 공개 링크 → 대회 id | 링크를 바꾸거나 대회를 지울 때까지 |
 | `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
@@ -153,6 +155,157 @@
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
 **학습 모듈(`learn`, 학원)**: 관리자 화면 "학습" 탭 — ① 문제은행: 단원 → 개념 → 문제(난이도 기본·중간·심화, 정답, 보기, 힌트 3단계, 해설 단계, 출처). 문제가 남은 단원·개념은 지우지 않음. ② 가져오기: 엑셀에서 복사해 붙여넣기(탭) 또는 CSV 파일, 머리줄 이름으로 칸을 찾음(`단원·개념·난이도·문제·정답·보기·힌트1~3·해설·출처·그래프`, 보기·해설은 `|`로 나눔). 미리 보기 → 넣기, 오류 줄은 줄 번호와 함께 건너뜀, 없는 단원·개념은 새로 만듦. "양식 받기"로 CSV 양식. ③ 반·학생: 명단 붙여넣기(`이름` 또는 `이름, 반`, 없는 반은 만듦), 학생마다 6자리 입장 코드(헷갈리는 글자 뺌, 바꾸면 옛 코드는 바로 못 씀), 코드 목록 복사. ④ 반(처음 화면): 반 카드(학생 수·채점한 학생·반 평균·가장 낮은 개념, 반 없는 학생 묶음 포함) → 반을 누르면 학생 프로필 카드(평균 숙달도·첫 회차 대비 변화·가장 낮은 개념·마지막 회차·입장 코드), "표"로 학생 × 개념 숙달도 표(부족할수록 강조색 진함, 개념별 반 평균) → 학생을 누르면 리포트(문장 한 줄, 풀이 수·정답률, 회차별 평균 추이, 개념 × 회차 숙달도, 70 미만 약점과 반 평균)와 회차별 채점 기록(칸을 누르면 그 자리에서 O ↔ X). 반 화면의 "채점하기": 개념·회차(비우면 오늘 날짜)를 고르면 그 반 학생 × 문제 표, 칸을 눌러 O → X → 비움, 바뀐 칸만 저장(같은 회차·문제는 바꿔 씀). 학습 모듈이 켜진 가게는 관리자 화면이 "학습" 탭부터 열리고 화면이 넓어짐(PC). ⑤ 시험지(자동 조합): 반 화면 "시험지 만들기"(학생마다 각자 / 반 공통 한 장), 학생 화면 "맞춤 시험지". 유형(보충형 50·20·20·10 / 내신 대비형 25·15·50·10 / 상위권형 20·10·40·30, 취약·복습·진도·도전 %) 또는 직접 비율, 문항 수(3~40), 이번 진도 개념. 취약 = 숙달도 70 미만 개념을 부족한 만큼 더, 복습 = 익힌 개념을 오래 안 본 것부터, 도전 = 강한 개념의 심화. 난이도는 숙달도로(45 미만 기본·70 미만 중간·그 위 심화), 14일 안에 푼 문제는 되도록 빼고, 모자란 몫은 다른 몫으로(`src/lib/learn/compose.ts`, 같은 시드면 같은 시험지). 시험지 보기: 문항마다 몫·난이도·고른 이유·정답, 그 자리 채점(O/X → 회차 = 시험지 이름으로 풀이 기록에). 인쇄: `/learn/print?t=<가게>&ids=…` 또는 `&batch=<묶음>`(반 전체 한 번에), `&answers=1`이면 정답·해설 쪽 추가, A4·학생마다 쪽 나눔, 브라우저 인쇄로 PDF 저장. 숙달도 = 그 개념 최근 풀이 20개를 새것일수록 무겁게(0.8배씩) 평균, 맞음은 힌트를 덜 볼수록 높게(없음 1 · 1단계 0.85 · 2단계 0.7 · 3단계 0.55 · 해설 0.3), 틀림 0(`src/lib/learn/diagnose.ts`). ⑥ 풀이(공개 설정): 학생 화면 주소 복사, 힌트(바로 / 한 번 틀린 뒤 / 강사 허용 — 시험지 화면 "힌트 허용" 칩), 답 기회 1·2번, 해설(다 푼 뒤 단계별 / 안 보임), 해설 숫자 가리기. ⑦ 학생 화면 `/learn?t=<가게>`: 계정 없이 6자리 입장 코드(열쇠는 그 기기 브라우저에만), 내 시험지 + 반 공통(진행 막대), "맞춤 연습"(보충형 10문제, 하루 3장), 한 문제씩: 객관식 보기 또는 답 칸, 힌트 단계 열기, 틀리면 남은 기회, 다 풀면 정답·내 답·해설 한 단계씩(숫자는 눌러야 보임). 정답·힌트·해설은 연 만큼만 서버가 보냄. 다 푼 문제는 시험지 이름을 회차로 풀이 기록에 들어감(힌트 값 = 본 힌트 수 + 다시 풀어 맞혔으면 1, 걸린 시간 포함) — 관리자 화면 리포트·채점 기록에 그대로. ⑧ 학부모 리포트: 학생 화면 "학부모 리포트"에서 링크 만들기·복사·새 링크·끊기 → `/learn/report?t=<가게>&k=<열쇠>`(로그인 없음): 문장 리포트, 회차 추이, 보충할 개념(반 평균), 개념별 숙달도, 회차별 맞힌 수. 문제 본문·답은 없음. **그래프**: 문제마다 글로 적은 그림 설명(줄마다 하나 — `범위 x -1~5, y -4~4` · `곡선 y = x² - 4x + 1` · `직선 y = -x + 1 : 이름`(": "만 쓰면 이름 없음) · `곡선 … [0~3]`(구간만) · `점 A(0, 1) B(3, -2)` · `선분 A B` · `점선 P → x축`·`점선 A B`·`점선 y = …` · `다각형 A B C` · `원 (0, 0) 2` · `색칠 0~3`(처음 두 그래프 사이, `1 3`처럼 번호 또는 `x축`) · `색칠 다각형 A B C` · `글자 (2, 3) S` · `눈금 없음`)을 좌표평면 SVG로 그림(`src/lib/learn/graph.ts` — 식은 자체 파서, eval 없음, 원이 없으면 세로가 길 때 y만 줄임 / `components/learn/GraphView.tsx` — 글자색만 써서 인쇄는 검정). 문제은행·문제 고치기(미리 보기, 못 읽는 줄 번호)·시험지 보기·학생 화면·인쇄에 같은 그림. 못 읽는 줄이 있으면 저장 안 됨(`BAD_GRAPH`). 그림 파일은 저장하지 않음(문제의 `graph` 글만). **그래프 도구**(`components/learn/GraphTool.tsx`, 계산 `src/lib/learn/graphTool.ts`): 끌어서 이동·두 손가락/휠/＋－ 확대(0.5~200 폭), 점(격자 반 칸 맞춤), 잇기(두 점 → 기울기·식, 시작 그림의 점에 붙음), 식 입력해 그리기(6개까지), 찾기(교점·꼭짓점·x절편, 수치로 찾아 분수로 표시), ↺ 처음으로. 학생이 그린 것은 강조색, 저장하지 않음. 학생 화면은 그래프가 있는 문제에서 이 도구로 보이고, 강사가 `눈금 없음`으로 둔 그래프는 다 풀기 전까지 좌표·기울기·찾기를 숨김. 관리자 '학습 → 그래프' 탭과 `/learn/graph`(수업 화면용, 로그인 없음). **📷 사진 질문**(`src/lib/learn/snap.ts` 지시·응답 읽기, `server/learnAi.ts` Anthropic 호출(fetch, 의존성 없음), `server/learnSnap.ts` 저장): 학생 화면 "📷 모르는 문제 찍기 n/5" — 종이로 풀다 막힌 문제만 찍음(화면에서 긴 변 1600px JPEG로 줄여 보냄) → AI가 문제 글(수식은 평문)·좌표 그래프(그래프 줄 형식, 못 읽으면 버림)·개념(그 학원 문제은행 개념 중에서)·난이도·정답 없는 힌트 3단계·풀이·정답을 읽음 → 학생은 사진·읽은 문제·그래프 도구·힌트 한 단계씩, "선생님께 질문"(정답·풀이는 학생에게 안 감). 못 읽은 사진은 하루 수에 안 셈. 관리자 '학습 → 📷 질문' 탭: 반별, 질문 먼저, 개념별 수, 사진·읽은 문제·힌트·풀이·정답, 답장 / 수업에서 다룸 / 문제은행에 넣기(개념 골라 문제 고치기 칸에 채워 줌). 문제은행 개념 화면 "📷 사진으로": 강사가 수업 문제를 찍으면 같은 인식으로 문제 고치기 칸을 채움(저장 전 확인). 사진은 그 질문에만 쓰고 30일 뒤 지워짐, 공용 문제은행에는 강사가 넣을 때만 글로. 키가 없으면 버튼이 숨음. 로컬 장면 캡처는 `scripts/fake-anthropic.py`(가짜 AI)·`scripts/learn-demo-photos.py`(직접 만든 가상 문제 사진). ⑨ 질문·피드백: 학생이 문제 아래 "질문 남기기"(문제 또는 연 해설 단계를 골라 한 줄, 하루 20개) → 관리자 반 화면 "질문"에 문제별로 모임(같은 문제를 묻는 학생 수, 해설 단계 표시, 반 카드에 처리 전 질문 수) → 묶음째 "수업에서 다룸"(수업 메모) 또는 "답장"(글 필수), 되돌리기 → 학생 화면 문제 옆에 상태와 메모. 학생·학부모 화면도 가게 색·이름. 판매용 가상 데이터: `scripts/learn-demo-seed.py`(고1 수학 이차방정식·이차함수 문제 45개 — 그래프 문제 10개·학생 11명·`FAKE_AI`가 있으면 사진 질문 3개·지난 회차 4번·시험지·질문·학부모 링크, 끝에 입장 코드 등을 JSON으로), 장면 스크린샷: `scripts/learn-demo-shots.py`(순서는 파일 머리 주석). 규칙은 `src/lib/learn/rules.ts`·`solve.ts`(공개 규칙), 저장은 `src/lib/server/learnStore.ts`·`learnPlay.ts`(학생 풀기·링크).
-**기록 모듈(`record`, 체대입시·유소년 스포츠·태권도)**: 관리자 화면 "기록" 탭(기록 모듈이 켜진 가게는 이 탭부터, PC에서 넓게) — ① 반(처음 화면): 반 카드(학생 수·기록 있는 학생·마지막 회차·종목별 반 평균) → 학생 카드(목표 기준표 점수·가장 많이 좋아진 종목·마지막 회차), "표"로 학생 × 종목 최근 값(반 평균보다 좋으면 강조색)과 평균 줄 → 학생: 문장 한 줄, 목표 점수(종목별 점수 막대, 다음 점수 줄까지 남은 값, 집중 종목 2개 = 잃은 점수가 크고 다음 줄에 가까운 것), 종목별 추이(좋은 방향이 위 — 작을수록 좋은 종목은 축을 뒤집음, 반 평균·목표 점선), 목표 고르기, 코치 한 줄, 학부모 링크(`/record/report?t=<가게>&k=<열쇠>`, 로그인 없음, 다른 학생 이름·기준표 원본은 안 보냄), 회차별 기록 표. ② 기록 입력: 반 × 종목 표에 회차(비우면 오늘 "11/15", 최근 회차 칩)를 골라 숫자 입력, 바꾼 칸만 저장(빈칸 = 지우기, 숫자가 아니면 하나도 저장 안 함). ③ 종목·기준표: 종목(단위·클수록/작을수록 좋음·소수 자리, 순서·지우기 — 지워도 기록은 남음), 기준표(이름 + 종목마다 "값 점수" 줄). ④ 명단: 학습 모듈과 같은 반·학생 명단(`learn:v1:classes`·`students`, 입장 코드는 안 보임). 학생을 지우면(학습·기록 어느 쪽에서든) 기록·목표·메모·링크도 같이 지움. 규칙은 `src/lib/record/rules.ts`, 저장은 `src/lib/server/recordStore.ts`. 업종 템플릿 "체대입시·유소년 스포츠"(`sports`: 동호회 공지 + 기록).
+**기록 모듈(`record`, 체대입시·유소년 스포츠·태권도)**: 관리자 화면 "기록" 탭(기록 모듈이 켜진 가게는 이 탭부터, PC에서 넓게) — ① 반(처음 화면): 반 카드(학생 수·기록 있는 학생·마지막 회차·종목별 반 평균) → 학생 카드(목표 기준표 점수·가장 많이 좋아진 종목·마지막 회차), "표"로 학생 × 종목 최근 값(반 평균보다 좋으면 강조색)과 평균 줄 → 학생: 문장 한 줄, 목표 점수(종목별 점수 막대, 다음 점수 줄까지 남은 값, 집중 종목 2개 = 잃은 점수가 크고 다음 줄에 가까운 것), 종목별 추이(좋은 방향이 위 — 작을수록 좋은 종목은 축을 뒤집음, 반 평균·목표 점선), 이번 달 출석(출석률·상태별 횟수·지난달 출석률·달력), 목표 고르기, 코치 한 줄, 학부모 링크(`/record/report?t=<가게>&k=<열쇠>`, 로그인 없음, 다른 학생 이름·기준표 원본은 안 보냄, 이번 달 출석과 "출석 알림" 켜기 — 아이폰 Safari는 숨김), 회차별 기록 표. ②′ 출석: 반 × 날짜(‹ › 로 하루씩, 내일 이후는 못 찍음) 학생마다 출석·지각·결석·사유(다시 누르면 지우기), "모두 출석", 바꾼 학생만 저장. 출석률 = (출석+지각) ÷ (출석+지각+결석), 사유는 뺌. 오늘 것을 저장하면 알림을 켠 보호자에게 웹 푸시(사유는 안 보냄). 유소년은 앱 계정이 없어서 예약·QR 출석(`book`) 대신 명단에서 찍는다. ② 기록 입력: 반 × 종목 표에 회차(비우면 오늘 "11/15", 최근 회차 칩)를 골라 숫자 입력, 바꾼 칸만 저장(빈칸 = 지우기, 숫자가 아니면 하나도 저장 안 함). ③ 종목·기준표: 종목(단위·클수록/작을수록 좋음·소수 자리, 순서·지우기 — 지워도 기록은 남음), 기준표(이름 + 종목마다 "값 점수" 줄). ④ 명단: 학습 모듈과 같은 반·학생 명단(`learn:v1:classes`·`students`, 입장 코드는 안 보임). 학생을 지우면(학습·기록 어느 쪽에서든) 기록·목표·메모·링크도 같이 지움. 규칙은 `src/lib/record/rules.ts`·`attend.ts`, 저장은 `src/lib/server/recordStore.ts`. 업종 템플릿 "체대입시·유소년 스포츠"(`sports`: 동호회 공지 + 기록).
 
 **대회 모듈(`comp`, 체대입시·유소년 스포츠·동호회 대회)**: 관리자 화면 "대회" 탭 — 대회 카드(날짜·방식·참가자 수·준비/진행 중/본선/끝·우승) + 새 대회(이름·날짜·방식). 대회 하나: ① 참가자 — "이름, 소속" 줄 글(순서 = 시드), 명단(학습·기록 모듈 반)에서 불러오기(소속 = 반 이름), 방식(토너먼트 · 리그 · 조별 리그 + 토너먼트: 조 수·조 몇 위까지 본선), 순서대로/섞어서 편성. ② 경기 — 토너먼트 대진표(라운드마다 열, 부족한 자리는 높은 시드 부전승), 조마다 순위표(승점 3·1·0 → 득실차 → 다득점) + 라운드별 경기, 경기를 누르면 점수(토너먼트 동점은 이긴 쪽 고르기, 다음 경기를 했으면 앞 경기는 못 바꿈), 조별이 다 끝나면 "본선 대진 만들기"(A1-B2처럼 같은 조는 1회전에서 안 만남). 공개 링크(`/comp?t=<가게>&k=<열쇠>`, 로그인 없음, 1분마다 새로), 편성 지우기(참가자는 남음), 대회 지우기. 조 편성은 뱀 모양으로 크기 차이 1 이하, 같은 소속은 되도록 다른 조. 규칙은 `src/lib/comp/rules.ts`, 저장은 `src/lib/server/compStore.ts`. 업종 템플릿 "체대입시·유소년 스포츠"에 켜져 있음.
+데이팅이 꺼진 가게(동호회·모임만)에서는 프로필에 "만나고 싶은 사람"·추천 보이기·본인인증 줄을 숨깁니다(성별·태어난 해·지역은 모임 자리·목록에 써서 남김).
+
+**업종 템플릿**(`src/lib/templates.ts`): 동호회·러닝 크루·스터디·학원(동호회 공지 + 학습)·체대입시·유소년 스포츠(동호회 공지 + 기록)·헬스장·PT(동호회 공지 + 예약, 바로 가입)·지역 번개·소개팅. `/ops`에서 새 가게를 만들 때 고르면 모듈·이름·설명·문구·색·설정이 채워짐(직접 적은 칸이 우선).
+
+**가게 안 프로필**: 데이팅 프로필(성별·지역·사진)도 가게마다 따로입니다 — 같은 계정이라도 가게에 처음 들어오면 프로필부터 만듭니다(가게끼리 사진·나이가 새지 않게).
+
+**처음부터 끝까지 확인**: `scripts/e2e-tenant.py`(로컬 서버) — 가게 만들기부터 모임·단체방·신고·정지·사용량·결제 화면 값까지.
+
+**체대입시 장면 스크린샷**(판매 사이트 `/demo/sports`용, 로컬 서버 전용): `scripts/sports-demo-seed.py`가 가상 학원 `sports-shots`(종목 6개, 입시 A반 12명·B반 8명, 매주 토요일 8회차, **가상** 기준표 3개 — 실제 대학 배점표 아님, 목표·코치 한 줄·학부모 링크)를 만들고 `scripts/sports-demo-shots.py`가 장면을 찍습니다. 회차 시각은 `scripts/demo-clock.cjs`로 서버 시계를 과거로 옮겨서(시계를 옮긴 뒤엔 다시 로그인). 순서는 두 파일 머리 주석.
+
+**판매용 데모 가게**: `BASE=<배포 주소> OPS_KEY=<운영자 키> python3 scripts/demo-seed.py` — `demo-club`(동호회 "마포 클라이밍 클럽": 바로 가입·공지·게시글·일정 2개)과 `demo-date`(소개팅 "오늘의 인연": 추천에 나올 데모 회원 8명)를 채웁니다. 체험 주소는 `<배포 주소>/?t=demo-club`·`/?t=demo-date`, 방문자는 직접 가입해서 씁니다. 다시 돌려도 됨(있는 건 두고 지난 일정만 새로 — 일정은 7일 안이라 **주 1회** 돌림). 먼저 운영자 키를 확인하고 틀리면 아무것도 만들지 않음. 데모 계정은 `demo_<4자>_`로 시작하고 4자·비밀번호는 `OPS_KEY`에서 만들어짐(키를 바꾸면 새 묶음). 동호회 관리자(`demo_<4자>_owner`) 로그인은 끝에 찍힘. 데모 소개팅에서 추천을 보려면 `ADULT_VERIFY_REQUIRED`가 꺼져 있어야 함.
+
+**헬스장 장면 스크린샷**(판매 사이트 `software-market` `/demo/gym`용, 로컬 서버 전용): `scripts/fake-portone.py`(가짜 포트원, 결제됨 장면용) + 시계 옮기기 서버 → `scripts/gym-demo-seed.py`(가상 헬스장 `gym-shots` "모아 피트니스": 이용권 4종·시간표 6개·관리자/매니저/코치·회원 24명, 가장 최근 평일 하루의 예약·QR 출석·코치 출석 표시를 그날 시계로, 앞으로 수업 예약(정원 찬 수업 대기), 청구 결제됨·결제 전·기한 지남) → `scripts/gym-demo-shots.py`(장면 `book-*`·`checkin-*`·`pay-*`·`manage-*`). 예약·결제·역할 모듈이 다 들어간 코드로 찍는다. 순서는 파일 머리 주석.
+**동호회 장면 스크린샷**(판매 사이트 `software-market` `/demo/club`용, 로컬 서버 전용): `scripts/club-demo-seed.py`가 가상 동호회 `club-shots`(승인제, 운영진 2·회원 18·가입 신청 3·방문자 1, 공지 2·게시글 8, 다가오는 정모 3개와 단체방 대화)를 만들고 `scripts/club-demo-shots.py`가 장면(`join-*`·`meet-*`·`board-*`·`admin-*`)을 찍습니다. 글·채팅 시각이 모두 "방금"이 되지 않게 서버를 `NODE_OPTIONS="--require ./scripts/demo-clock.cjs"`·`DEMO_CLOCK_FILE`로 띄우고, 스크립트가 글마다 서버 시계를 과거로 옮겨 놓고 씁니다(배포 서버에서는 쓰지 않음). 순서는 두 파일 머리 주석.
+
+**사장님 월 요금**(`core/server/billing.ts`, 포트원 V2 빌링키): 운영자가 가게 월 요금을 정함 → 가게 관리자가 `/admin` "결제"에서 카드 등록 → 서버가 포트원에서 빌링키를 확인하고 바로 첫 달 결제 → 매일 크론(`/api/billing/cron`)이 결제일이 된 가게를 결제. 실패하면 다음 날 다시(최대 3번), 그 뒤엔 `past_due`로 두고 운영자가 판단(가게를 자동으로 멈추지 않음). 해지하면 포트원 빌링키도 지움. **결제 채널을 테스트 채널로 두면 돈이 나가지 않음.**
+
+### API
+
+모두 `POST {action, ...}`, 헤더 `x-auth-token`(로그인 토큰), 가게가 있으면 `x-tenant`.
+
+| 경로 | action |
+|---|---|
+| `/api/dating` | `me` · `save` · `photoAdd` · `photoRemove` · `photoOrder` · `discover` · `like` · `pass` · `likedMe` · `matches` · `unmatch` |
+| `/api/meet` | `list` · `mine` · `get` · `create` · `apply` · `cancel` · `leave` · `approve` · `reject` · `kick` · `close` · `chat` · `send` |
+| `/api/dm` | `inbox` · `open` · `poll` · `send` · `unsend` · `hide` |
+| `/api/social` | `blocked` · `block` · `unblock` · `report` |
+| `/api/verify` | `status` · `verify` |
+| `/api/book` | 회원: `home` · `book` · `cancel` · `checkin` · `visits` / 가게 관리자: `board` · `slots` · `slot.save/remove` · `products` · `product.save/remove` · `people` · `passes` · `pass.issue/adjust/remove` · `attend` · `kick` · `settings`/`settings.save` · `desk`/`desk.rotate` · `visits.all` (예약 모듈) |
+| `/api/pay` | 회원: `home` · `buy` · `start` · `confirm` · `cancel` / 관리자·매니저: `list` · `create` · `cancel.any` · `refund` · `remind` · `check` (회원 결제 모듈) |
+| `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
+| `/api/account/*` | 원본과 같음 |
+| `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
+| `/api/club` | `home` · `join` · `leave` · `post` · `remove` · `members` · `approve` · `reject` · `kick` · `mode` (동호회 모듈) |
+| `/api/learn` | 가게 관리자만(학습 모듈): `outline` · `unit.add/rename/move/remove` · `concept.add/rename/remove` · `problems` · `problem.save/remove` · `import`(`dryRun` 기본 참) · `class.add/remove` · `students.add` · `student.update/code/remove` · `grade.sheet` · `grade.save` · `report.student`(채점 기록 포함) · `report.class`(학생 카드 요약 포함) · `classes`(반 카드) · `sheet.make` · `sheets` · `sheet.get`(가게 이름 포함) · `sheet.remove` · `sheet.hints` · `reveal`/`reveal.save` · `share.get/make/remove` · `asks` · `asks.settle` |
+| `/api/learn/student` | 로그인 없음, 입장 코드(학습 모듈): `academy` · `login`(한 시간 20번) · `home` · `sheet` · `hint` · `answer` · `practice`(하루 3장) · `ask`(하루 20개) · `logout` — 로그인 뒤 `key` |
+| `/api/learn/share` | 로그인 없음, 링크 열쇠: `report` |
+| `/api/record` | 가게 관리자만(기록 모듈): `outline` · `event.save/move/remove` · `standard.save/remove` · `class.add/remove` · `students.add` · `student.update/code/remove`(명단은 학습과 같은 것) · `entry.sheet` · `entry.save` · `classes` · `class` · `student` · `target.set` · `note.set` · `share.get/make/remove` · `attend.sheet` · `attend.save`(오늘 것은 보호자 알림) |
+| `/api/record/share` | 로그인 없음, 링크 열쇠: `report` · `push.on/off/status`(보호자 출석 알림) |
+| `/api/admin` | `me`(내 역할 포함) · `staff` · `staff.set` · `staff.remove` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
+| `/api/ops` | `payKeys` · `payKeys.save` · `payKeys.remove`(회원 결제 가게 PG 키) · `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
+| `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
+| `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
+| `GET /api/tenant/manifest` | 홈 화면 설치 설정(웹 앱 manifest: 가게 이름·색·시작 주소 `/?t=<가게>`·아이콘), 로그인 없이 |
+| `GET /api/tenant/icon?s=192\|512\|180` | 가게 아이콘 — 올린 것, 없으면 가게 색 바탕 + 영문 첫 글자(한글 이름이면 동그라미) |
+
+자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
+
+## 실행
+
+```bash
+npm install
+cp .env.example .env.local   # 개발이면 비워 둬도 됨(메모리 저장, 아이디·비밀번호 로그인)
+npm run dev                  # http://localhost:3000
+```
+
+```bash
+npm test          # 단위 테스트 173개
+npm run typecheck
+npm run lint
+npm run build     # 웹·API (Vercel이 쓰는 빌드)
+```
+
+개발 서버는 KV 없이 메모리에 저장하므로 재시작하면 데이터가 사라집니다. 추천 화면을 보려면 계정이 둘 이상(서로 조건이 맞게) 있어야 합니다.
+
+## 배포 (Vercel)
+
+1. Vercel에서 이 레포를 가져옵니다(빌드 명령 `npm run build` 그대로).
+2. Upstash Redis를 연결합니다(Vercel Marketplace → Upstash → `KV_REST_API_URL`·`KV_REST_API_TOKEN`이 자동으로 들어감).
+3. 서버 지역은 `vercel.json`에서 도쿄(`hnd1`) — Redis(`dating-redis`)도 도쿄라 둘이 가깝다.
+4. 환경 변수를 넣습니다.
+
+| 변수 | 필요 | 설명 |
+|---|---|---|
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | 필수 | 저장소 |
+| `AUTH_SECRET` | 권장 | 로그인 토큰 서명 키(긴 임의 문자열). 없으면 KV 토큰에서 만듦 |
+| `ALLOWED_ORIGINS` | 웹 도메인 쓸 때 | CORS 허용 주소, 쉼표로 여러 개 |
+| `GOOGLE_WEB_CLIENT_ID` | Google 로그인 쓸 때 | 쉼표로 여러 개 |
+| `RESEND_API_KEY` / `AUTH_EMAIL_FROM` | 이메일 로그인 쓸 때 | `AUTH_EMAIL_LOG_ONLY=1`이면 메일 대신 서버 로그 |
+| `APP_NAME` | 선택 | 로그인 메일 제목의 앱 이름 |
+| `ADULT_VERIFY_REQUIRED` | 출시 때 `1` | 본인인증한 사람끼리만 |
+| `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
+| `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 알림 | 웹 푸시 키(`node scripts/vapid-keys.mjs`로 만들어 직접 넣음, 비밀 키는 서버에만), 연락처 `mailto:…`. 없으면 알림 줄·보내기가 숨음. 키를 바꾸면 기존 구독은 다시 켜야 함 |
+| `PAY_KEYS_SECRET` | 회원 결제 | 가게 PG 비밀 키 암호화용(32자 이상, 직접 만들어 넣음 — 바꾸면 저장한 가게 키를 다시 넣어야 함) |
+| `PAY_PORTONE_API_SECRET` / `NEXT_PUBLIC_PAY_PORTONE_STORE_ID` / `NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY` / `PAY_ENV_ALL_TENANTS` | 회원 결제(납품형) | 가게 키가 없을 때 쓰는 PG(구매자 명의). 공유 서버에서는 main만, `PAY_ENV_ALL_TENANTS=1`이면 전부 |
+| `ANTHROPIC_API_KEY` / `LEARN_AI_MODEL` | 학습 📷 사진 질문 | 사진 읽기 AI 키(구매자 키, 사용료 구매자 부담), 모델 기본 `claude-sonnet-5-5`. 없으면 사진 질문·사진으로 문제 넣기 버튼이 숨음. `ANTHROPIC_API_BASE`는 로컬 가짜 서버용(운영에선 비움) |
+| `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
+| `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
+| `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
+| `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
+| `OPS_KEY` | 운영자 화면 쓸 때 | 긴 임의 문자열. `/ops`에서 이 값을 넣어 들어감. 없으면 운영자 기능이 닫힘 |
+| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC)·월 요금 결제(매일 01:13 UTC = 한국 10:13)가 이 값으로 확인(`vercel.json` crons). 없으면 둘 다 돌지 않음 |
+
+## 안드로이드 앱
+
+원본과 같은 방식입니다(Next 정적 내보내기 → Capacitor).
+
+```bash
+npx cap add android        # 처음 한 번 — android/ 폴더가 생김
+npm run build:android      # API 폴더를 잠시 빼고 정적 빌드 → www/ → cap sync
+npx cap open android       # Android Studio에서 서명·번들
+```
+
+`build:capacitor`가 도는 동안에는 `src/app/api`가 잠시 옆으로 옮겨집니다 — **빌드 중에 커밋하지 마세요**(원본에서 API가 통째로 지워진 채 올라간 적이 있음).
+
+## 출시 전 확인
+
+- [ ] 앱 이름·`appId` 정하기(첫 업로드 뒤에는 못 바꿈)
+- [ ] 포트원 본인인증 계약 → 키 넣고 `ADULT_VERIFY_REQUIRED=1`
+- [ ] 청소년 유해매체물 표시·연령 등급(데이팅 앱은 성인 인증 필요) 확인
+- [ ] 개인정보 처리방침·이용약관 페이지(사진·메시지 30일·신고 기록 90일·계정 삭제 시 지우는 것)
+- [ ] 운영자 신고함 — 지금은 신고가 `social:v1:reports`에 쌓이기만 함. 원본 `/ops` 페이지를 옮겨 오거나 새로 만들기
+- [ ] 정지 기능 화면 연결(`banStore.setBan`은 있음, 누를 곳이 없음)
+- [ ] 사진 검수(원본은 OpenAI moderation을 썼음 — `api/media` 참고)
+- [ ] 개인정보: 사진 주소는 계정 id·사진 버전을 알아야 열리지만 로그인 없이 열림. 공개 전 서명된 주소로 바꾸기 검토
+- [ ] 모임: 술자리 안전 안내(처음 만나는 사람·귀가)를 어디에 둘지, 모임 신고 사유(노쇼·강요·유료 만남 권유) 추가
+- [ ] 모임 금지 표현 목록(`hasBlockedText`)을 운영하며 늘리기 — 지금은 금액·조건만남·스폰·용돈·만남비
+- [ ] Play 데이터 보안 신고(사진·메시지·생년)
+
+## 로드맵
+
+1. **모임 다듬기** — 모임 끝난 뒤 서로 좋아요(참가자끼리 매칭), 신청·수락 알림(푸시), 노쇼 기록
+2. **운영자·관리자 화면 다듬기** — 신고 처리 완료 표시, 결제 실패 알림(메일·알림톡), 세금계산서
+3. **사진을 Blob/CDN으로** — 지금은 KV에 data URL. 원본 `mediaStore`(Vercel Blob)로 옮기면 KV 용량이 줄고 빨라짐
+4. **추천 색인 나누기** — 지금은 최근 접속 400명을 훑음. 사람이 늘면 지역·성별별 정렬 집합으로
+5. **랜덤 대화** — 원본 `randomStore.joinOrPoll`(성인인증한 사람끼리 짝 맞추기)이 이미 들어 있음. 화면·API만 붙이면 됨
+6. **메시지에 사진** — `dmStore`는 사진을 받을 수 있음(`image`), 업로드 경로만 필요
+7. **영상 통화** — 원본 WebRTC 메시(`lib/rooms/mesh.ts`) + Cloudflare TURN
+8. **유료 기능** — 받은 좋아요 보기·좋아요 더 보내기 등. 원본 RevenueCat 연결(`premiumRequest.resolveRequestEntitlement`)을 다시 가져오면 됨
+
+## 폴더
+
+```
+brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능 (화이트라벨)
+packages/core/src/                      공용 코어 — 계정·메시지·단체방·차단신고·인증·정지·저장소·라우트 (docs/CORE.md)
+src/
+  brand.css                             색
+  app/
+    page.tsx, layout.tsx, globals.css   화면 틀
+    api/account/**  api/dm/  api/social/  api/verify/   코어 라우트를 다시 내보냄
+    api/dating/  api/meet/              데이팅·모임 (이 앱)
+  components/                           화면
+  lib/
+    dating/  meet/                      데이팅·모임 규칙·앱 요청
+    server/hooks.ts                     코어에 넘기는 이 앱의 규칙
+    server/datingStore.ts  meetStore.ts  datingCards.ts   데이팅·모임 저장소
+docs/CORE.md                            코어 구조·새 업종 앱 만들기·다음 순서
+scripts/build-capacitor.mjs             앱 정적 빌드
+scripts/demo-seed.py                    판매용 데모 가게 채우기
+```
