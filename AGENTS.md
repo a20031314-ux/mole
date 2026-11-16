@@ -7,5 +7,10 @@
 - 이름·앱 id·문구·켤 기능은 `brand.config.ts`, 색은 `src/brand.css`. 화면에 앱 이름·색을 직접 쓰지 않는다.
 - 색·글꼴은 `src/brand.css`·`src/app/globals.css` 토큰(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 쓴다. 장미색은 하트·매칭에만.
 - 화면 안에 기능 설명 글을 넣지 않는다(상태·오류·버튼 이름만). 하단 탭은 아이콘만, 이름은 aria-label.
+- 장면 스크린샷(`scripts/*-demo-shots.py`, 사이트 `software-market`의 `img/<업종>/`에 들어감)은 `software-market/docs/design.md` 4번 기준을 따른다:
+  - 1장 = 기능 1개. 앱 전체 화면(`page.screenshot`, `full_page`)을 그대로 쓰지 말고 그 기능의 영역만 요소 캡처(`locator(...).screenshot`) 또는 `clip`으로 자른다.
+  - 상단 탭·메뉴·설정 버튼 같은 공통 UI는 보이지 않게 자른다. 앱 화면 코드를 캡처용으로 바꾸지 않는다.
+  - 가상 데이터는 목록 3~4줄, 한눈에 읽히는 숫자로. 사이트에 표시되는 크기에서 본문 글자가 읽혀야 한다.
+  - 없는 기능은 찍지 않는다(가짜 화면 금지).
 - 커밋 전: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 - `npm run build:capacitor`가 도는 동안 커밋하지 않는다(API 폴더가 잠시 옮겨짐).
