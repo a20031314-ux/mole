@@ -20,6 +20,7 @@
     "@capgo/capacitor-social-login": "^8.7.0",
     "@community/core": "*",
     "next": "16.2.3",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4"
