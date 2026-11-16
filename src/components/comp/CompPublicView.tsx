@@ -13,7 +13,7 @@ export function CompPublicView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void loadTenantConfig(); // 가게 색·창 제목
+    void loadTenantConfig({ install: false }); // 가게 색·창 제목(설치 안내는 띄우지 않음)
     const key = new URLSearchParams(window.location.search).get("k") ?? "";
     const load = () => compViewApi.view(key).then(setData, (e) => setError(errorText(e)));
     void load();

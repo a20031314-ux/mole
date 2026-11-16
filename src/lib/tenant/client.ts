@@ -37,13 +37,13 @@ function set(next: TenantState) {
 }
 
 /** 색 토큰(brand.css의 --night 등)·창 제목·상단 막대 색을 가게 값으로. */
-function applyBrand(config: PublicTenantConfig) {
+function applyBrand(config: PublicTenantConfig, install: boolean) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   for (const [token, value] of Object.entries(config.colors)) root.style.setProperty(`--${token}`, value);
   document.title = config.name;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", config.themeColor);
-  applyInstall(config);
+  applyInstall(config, install);
 }
 
 /** <head>에 rel 링크를 하나만 두고 주소를 바꾼다. */
@@ -62,10 +62,12 @@ function setLink(rel: string, href: string, sizes?: string) {
  * 홈 화면 설치(웹에서만): 가게별 설치 설정·아이콘 링크를 걸고, 설치 조건인 서비스 워커(public/sw.js)를 등록한다.
  * 앱(Capacitor) 안에서는 하지 않는다 — 이미 설치된 앱이다.
  */
-function applyInstall(config: PublicTenantConfig) {
+function applyInstall(config: PublicTenantConfig, install: boolean) {
   if (Capacitor.isNativePlatform()) return;
   const tenant = clientTenant();
-  setLink("manifest", manifestPath(tenant));
+  // 학부모 링크·공개 대진표처럼 앱이 아닌 화면은 설치 설정을 걸지 않는다(설치하면 그 화면이 아니라 앱 로그인이 열려서).
+  if (install) setLink("manifest", manifestPath(tenant));
+  else document.head.querySelector('link[rel="manifest"]')?.remove();
   setLink("apple-touch-icon", iconPath(tenant, config.iconAt, 180), "180x180");
   let title = document.head.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]');
   if (!title) {
@@ -79,7 +81,8 @@ function applyInstall(config: PublicTenantConfig) {
   }
 }
 
-export async function loadTenantConfig(): Promise<void> {
+/** install=false: 홈 화면 설치 안내를 띄우지 않는 화면(학부모 링크·공개 링크). 서비스 워커(알림)는 그대로 등록. */
+export async function loadTenantConfig({ install = true }: { install?: boolean } = {}): Promise<void> {
   if (started) return;
   started = true;
   try {
@@ -90,7 +93,7 @@ export async function loadTenantConfig(): Promise<void> {
     }
     const data = (await response.json()) as { tenant?: PublicTenantConfig };
     const config = data.tenant ?? DEFAULT_CONFIG;
-    applyBrand(config);
+    applyBrand(config, install);
     set({ state: "ready", config });
   } catch {
     set({ state: "ready", config: DEFAULT_CONFIG });
