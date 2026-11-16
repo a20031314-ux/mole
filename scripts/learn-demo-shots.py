@@ -51,6 +51,18 @@ with sync_playwright() as p:
     st.locator("button:has-text('제출')").click(); st.wait_for_timeout(1000)
     if st.locator("button[aria-label='숫자 보기']").count(): st.locator("button[aria-label='숫자 보기']").first.click()
     shot(st, "solve-4")
+    # 다 푼 뒤 그래프 도구: 찾기 + 시작 그림의 두 점 잇기 → 기울기·식
+    tool = st.locator("svg[aria-label='그래프']").first
+    if tool.count():
+        tool.scroll_into_view_if_needed()
+        st.locator("button:has-text('찾기')").click(); st.wait_for_timeout(300)
+        dots = tool.locator("circle")
+        if dots.count() >= 2:
+            st.locator("button:has-text('잇기')").click()
+            for k in range(2):
+                bb = dots.nth(k).bounding_box(); st.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); st.wait_for_timeout(200)
+        tool.evaluate("e => e.scrollIntoView({block: 'start'})"); st.evaluate("window.scrollBy(0, -70)"); st.wait_for_timeout(400)
+        shot(st, "solve-5")
 
     mj = phone(d["students"]["민지"]["code"])
     mj.locator("button:has-text('11/16 공통 숙제')").click(); mj.wait_for_selector("nav"); mj.wait_for_timeout(600)
@@ -107,5 +119,12 @@ with sync_playwright() as p:
     admin(); ad.locator("[role=tab]:has-text('명단')").click(); ad.wait_for_timeout(1000); shot(ad, "manage-1")
     ad.locator("[role=tab]:has-text('풀이')").click(); ad.wait_for_timeout(1000)
     ad.locator("section:has(h2:has-text('힌트')), section:has(h3:has-text('힌트'))").first.screenshot(path=f"{OUT}/manage-3.png"); print("manage-3")
+
+    # 수업 화면 그래프 도구(관리자 '학습 → 그래프')
+    ad.locator("[role=tab]:has-text('그래프')").click(); ad.wait_for_timeout(600)
+    for expr in ["x² - 4x + 1", "-x + 1"]:
+        ad.fill("input[aria-label='식']", expr); ad.locator("button:has-text('그리기')").click(); ad.wait_for_timeout(200)
+    ad.locator("button:has-text('찾기')").click(); ad.wait_for_timeout(500)
+    ad.locator("div:has(> svg[aria-label='그래프'])").first.screenshot(path=f"{OUT}/manage-4.png"); print("manage-4")
 
     br.close()

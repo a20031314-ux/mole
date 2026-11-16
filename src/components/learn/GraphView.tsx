@@ -1,4 +1,5 @@
-import { drawGraph, parseGraph } from "@/lib/learn/graph";
+import type { ReactNode, SVGProps } from "react";
+import { drawGraph, parseGraph, type GraphDraw } from "@/lib/learn/graph";
 
 /**
  * 문제 그래프 — 글로 적은 설명(`src/lib/learn/graph.ts`)을 좌표평면으로 그린다.
@@ -9,7 +10,11 @@ export function GraphView({ source, width = 320, className = "" }: { source: str
   if (!source) return null;
   const { spec } = parseGraph(source);
   if (!spec) return null;
-  const g = drawGraph(spec, width);
+  return <GraphPicture draw={drawGraph(spec, width)} className={className} />;
+}
+
+/** 계산된 그림(drawGraph 결과) → SVG. 그래프 도구도 같은 그림에 손가락 처리만 얹는다. */
+export function GraphPicture({ draw: g, className = "", children, ...props }: { draw: GraphDraw; className?: string; children?: ReactNode } & SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox={`0 0 ${g.width} ${g.height}`}
@@ -18,6 +23,7 @@ export function GraphView({ source, width = 320, className = "" }: { source: str
       className={`block h-auto max-w-full text-ink ${className}`}
       role="img"
       aria-label="그래프"
+      {...props}
     >
       <defs>
         <marker id="graph-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
@@ -53,19 +59,20 @@ export function GraphView({ source, width = 320, className = "" }: { source: str
       </g>
       <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
         {g.lines.map((l, i) => (
-          <path key={i} d={l.d} strokeWidth={l.strong ? 1.8 : 1.1} strokeDasharray={l.dashed ? "4 3" : undefined} strokeOpacity={l.strong ? 1 : 0.75} />
+          <path key={i} d={l.d} strokeWidth={l.strong ? 1.8 : 1.1} strokeDasharray={l.dashed ? "4 3" : undefined} strokeOpacity={l.strong ? 1 : 0.75} className={l.accent ? "text-marigold" : undefined} />
         ))}
       </g>
       <g fill="currentColor">
         {g.points.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={3} />
+          <circle key={i} cx={p.x} cy={p.y} r={p.accent ? 4 : 3} className={p.accent ? "text-marigold" : undefined} />
         ))}
         {g.labels.map((l, i) => (
-          <text key={i} x={l.x} y={l.y} textAnchor={l.anchor} fontSize={l.strong ? 13 : 11} fontWeight={l.strong ? 600 : 400} fontStyle={l.strong ? "italic" : undefined}>
+          <text key={i} x={l.x} y={l.y} textAnchor={l.anchor} className={l.accent ? "text-marigold" : undefined} fontSize={l.strong ? 13 : 11} fontWeight={l.strong ? 600 : 400} fontStyle={l.strong ? "italic" : undefined}>
             {l.text}
           </text>
         ))}
       </g>
+      {children}
     </svg>
   );
 }
