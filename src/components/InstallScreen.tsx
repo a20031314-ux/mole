@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { copyText } from "@/lib/copy";
 import { clientTenant } from "@community/core/tenantClient.ts";
 import { appPath, browserKind, escapeUrl, iconPath } from "@/lib/install";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
@@ -64,8 +65,7 @@ export function InstallScreen() {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(href);
-      setCopied(true);
+      setCopied(await copyText(href));
     } catch {
       setCopied(false);
     }

@@ -15,7 +15,7 @@ import {
 import { better, formatValue, parseValue, rowsText, type RecordEvent, type Standard } from "@/lib/record/rules";
 import { ATTEND_LABELS, ATTEND_STATUSES, dayLabel, shiftDay, type AttendStatus } from "@/lib/record/attend";
 import { ATTEND_CELL, AttendCard } from "../record/AttendCard";
-import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
+import { Button, Chip, ErrorLine, Field, inputClass, LinkBox } from "../ui";
 import { RecordReport } from "../record/RecordReport";
 import { Section, Tabs } from "./parts";
 import { MiniButton, People } from "./Roster";
@@ -281,7 +281,6 @@ function StudentView({ id, busy, run, onBack }: { id: string; busy: boolean; run
   const [data, setData] = useState<RecordStudentDetail | null>(null);
   const [note, setNote] = useState("");
   const [share, setShare] = useState<Share | null | undefined>(undefined);
-  const [copied, setCopied] = useState(false);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -354,25 +353,14 @@ function StudentView({ id, busy, run, onBack }: { id: string; busy: boolean; run
         </Section>
         <Section title="학부모 리포트">
           {share ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-surface px-3 py-2 text-[13px]">{recordParentUrl(share.key)}</code>
-              <Button
-                className="h-10"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(recordParentUrl(share.key));
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                }}
-              >
-                {copied ? "복사함" : "복사"}
-              </Button>
+            <LinkBox url={recordParentUrl(share.key)}>
               <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(() => recordApi.makeShare(id), again)}>
                 새 링크
               </Button>
               <Button tone="quiet" className="h-10" disabled={busy} onClick={() => window.confirm("링크 끊기") && run(() => recordApi.removeShare(id), again)}>
                 끊기
               </Button>
-            </div>
+            </LinkBox>
           ) : share === null ? (
             <Button className="h-10" disabled={busy} onClick={() => run(() => recordApi.makeShare(id), again)}>
               링크 만들기

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/copy";
 import type { LearnClass, Student } from "@/lib/learn/rules";
 import { Button, Chip, inputClass } from "../ui";
 import { Section } from "./parts";
@@ -112,7 +113,7 @@ export function People({ outline, api, codes = true, busy, run }: { outline: { c
             className="ml-auto text-[14px] text-marigold disabled:opacity-40"
             disabled={shown.length === 0}
             onClick={async () => {
-              await navigator.clipboard.writeText(shown.map((s) => [s.name, className(s.classId), ...(codes ? [s.code] : [])].join("\t")).join("\n"));
+              await copyText(shown.map((s) => [s.name, className(s.classId), ...(codes ? [s.code] : [])].join("\t")).join("\n"));
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}

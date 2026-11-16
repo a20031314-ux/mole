@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { learnApi, parentPageUrl, studentPageUrl, type Share } from "@/lib/learn/client";
 import { DEFAULT_REVEAL, type RevealSettings } from "@/lib/learn/solve";
-import { Button, Chip } from "../ui";
+import { copyText } from "@/lib/copy";
+import { Button, Chip, LinkBox } from "../ui";
 import { Section } from "./parts";
 
 /**
@@ -12,12 +13,8 @@ import { Section } from "./parts";
 type Run = (work: () => Promise<unknown>, after?: () => Promise<void>) => Promise<void>;
 
 async function copy(text: string, done: () => void) {
-  try {
-    await navigator.clipboard.writeText(text);
-    done();
-  } catch {
-    window.prompt("", text);
-  }
+  if (await copyText(text)) done();
+  else window.prompt("", text);
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -152,21 +149,14 @@ export function ParentLink({ student, busy, run }: { student: string; busy: bool
     );
   const url = parentPageUrl(share.key);
   return (
-    <div className="space-y-2">
-      <code className="block break-all rounded-xl bg-surface p-3 text-[13px]">{url}</code>
-      <div className="flex flex-wrap gap-2">
-        <CopyButton text={url} label="링크 복사" />
-        <a className="inline-flex h-10 items-center rounded-full border border-line px-4 text-[14px]" href={url} target="_blank" rel="noopener">
-          열기
-        </a>
-        <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(async () => setShare((await learnApi.makeShare(student)).share))}>
-          새 링크
-        </Button>
-        <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(async () => setShare((await learnApi.removeShare(student)).share))}>
-          끊기
-        </Button>
-      </div>
-    </div>
+    <LinkBox url={url}>
+      <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(async () => setShare((await learnApi.makeShare(student)).share))}>
+        새 링크
+      </Button>
+      <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(async () => setShare((await learnApi.removeShare(student)).share))}>
+        끊기
+      </Button>
+    </LinkBox>
   );
 }
 

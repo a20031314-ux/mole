@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { copyText } from "@/lib/copy";
 import { payAdmin, type AdminInvoice } from "@/lib/pay/client";
 import { STATUS_LABELS, won } from "@/lib/pay/rules";
 import { bookAdmin } from "@/lib/book/client";
@@ -197,7 +198,7 @@ function InvoiceRow({ invoice, tenant, busy, run }: { invoice: AdminInvoice; ten
             <button className="text-marigold" disabled={busy} onClick={() => void run(() => payAdmin.remind(invoice.id), "다시 알렸어요")}>
               다시 알림
             </button>
-            <button className="text-muted hover:text-ink" disabled={busy} onClick={() => void navigator.clipboard.writeText(link).catch(() => {})}>
+            <button className="text-muted hover:text-ink" disabled={busy} onClick={() => void copyText(link)}>
               링크 복사
             </button>
             {invoice.attempts.length > 0 && (

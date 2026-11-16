@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { copyText } from "@/lib/copy";
 import QRCode from "qrcode";
 import { bookAdmin, type BoardRow, type BookPerson } from "@/lib/book/client";
 import { WEEKDAY_LABELS, dayLabel, dayStart, passDetail, timeLabel, ymdOf, type BookSettings, type MemberPass, type PassProduct, type Slot, type Visit } from "@/lib/book/rules";
@@ -487,7 +488,7 @@ function Desk({ tenant, busy, run, onError, manage }: PartProps & { tenant: stri
         <Button disabled={!image} onClick={print}>
           인쇄
         </Button>
-        <Button tone="quiet" disabled={!url} onClick={() => void navigator.clipboard.writeText(url).catch(() => {})}>
+        <Button tone="quiet" disabled={!url} onClick={() => void copyText(url)}>
           주소 복사
         </Button>
         {manage && (
