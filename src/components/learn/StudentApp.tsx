@@ -182,6 +182,7 @@ function Home({
         </button>
       </header>
       <ErrorLine error={error} />
+      <AttendCode studentKey={key} open={Boolean(home.attendOpen)} />
       <Button className="w-full" disabled={busy || home.practiceLeft === 0} onClick={onPractice}>
         맞춤 연습 {home.practiceLeft}/3
       </Button>
@@ -524,5 +525,75 @@ function Questions({ asks, steps, onAsk }: { asks: MyAsk[]; steps: string[]; onA
         </button>
       )}
     </section>
+  );
+}
+
+/**
+ * 수업 출결 번호 — 내 반에 출결이 열려 있을 때만 보인다(15초마다 확인). 강사가 띄운 4자리를 넣으면 출석(지각 시각이 지났으면 지각).
+ */
+function AttendCode({ studentKey: key, open: openAtLoad }: { studentKey: string; open: boolean }) {
+  const [open, setOpen] = useState(openAtLoad);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [done, setDone] = useState<{ status: "in" | "late"; at: number } | null>(null);
+
+  useEffect(() => {
+    if (done) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      studentApi.attendState(key).then(
+        (r) => setOpen(r.open),
+        () => undefined,
+      );
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [key, done]);
+
+  if (done) {
+    const time = new Date(done.at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+    return (
+      <div className="flex items-center justify-between rounded-2xl border border-marigold/60 bg-marigold/10 px-4 py-3">
+        <span className="text-[16px] font-semibold">{done.status === "late" ? "지각" : "출석"}</span>
+        <span className="text-[14px] text-muted">{time}</span>
+      </div>
+    );
+  }
+  if (!open) return null;
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await studentApi.attend(key, code);
+      setDone({ status: result.status, at: Date.now() });
+    } catch (caught) {
+      setError(caught);
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-2xl border border-marigold/60 p-4">
+      <div className="flex items-center gap-2">
+        <input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={4}
+          placeholder="출결 번호"
+          aria-label="출결 번호"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 text-center text-[22px] font-semibold tracking-[0.3em] outline-none focus:border-marigold"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+          onKeyDown={(e) => e.key === "Enter" && code.length === 4 && void submit()}
+        />
+        <Button className="h-12 px-5" disabled={busy || code.length !== 4} onClick={() => void submit()}>
+          출석
+        </Button>
+      </div>
+      <ErrorLine error={error} />
+    </div>
   );
 }
