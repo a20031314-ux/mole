@@ -100,7 +100,7 @@
 - **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
-- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`·`pay`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
 - **홈 화면 설치(웹앱)**: 화면이 가게 설정을 받으면 `<link rel="manifest">`·`apple-touch-icon`을 그 가게 주소로 걸고 `public/sw.js`(캐시 없는 최소 서비스 워커, 운영 빌드에서만)를 등록 → 안드로이드 크롬은 "앱 설치", 아이폰은 홈 화면에 추가하면 가게 이름·아이콘으로 설치(`src/lib/install.ts`). **`/install?t=<가게>`**는 네이버 플레이스·카톡·매장 QR에 거는 설치 안내: 앱 안 브라우저(네이버·카톡 등)면 바깥 브라우저로 다시 열기(안드로이드 크롬 intent·카톡 openExternal, iOS 네이버는 링크 복사 + Safari로 열기 단계), 크롬은 설치 버튼, Safari는 공유 → 홈 화면에 추가 단계. 앱(Capacitor) 안에서는 하지 않고, `/install`은 앱 빌드에서 뺌.
 - **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
 
@@ -136,6 +136,8 @@
 | `book:v1:s:<시간표>.<YYYYMMDD>` · `book:v1:mine:<계정>` (가게별) | 회차 예약(계정·시각·쓴 이용권·출석 시각)·대기(순서대로), 내가 예약·대기한 회차(점수 = 시작) | 회차 뒤 120일 / 계정 삭제까지 |
 | `book:v1:visits:<YYYYMM>` · `book:v1:in:<계정>:<날>` · `book:v1:desk` · `book:v1:lock` (가게별) | 출석 기록(계정·시각·회차 또는 자유 이용·이용권·QR/직접), 그날 출석했는지, 매장 출석 QR 키, 예약·취소·출석을 하나씩 처리하는 잠금 | 400일 / 2일 / 바꿀 때까지 / 5초 |
 | `role:v1:staff` (가게별) | 직원 역할 `{id, role: manager \| staff, at, by}` 최대 100명(관리자는 가게 설정 `owners`) | 지울 때까지 |
+| `pay:v1:i:<청구>` · `pay:v1:all` · `pay:v1:mine:<계정>` · `pay:v1:lock:<청구>` (가게별) | 청구서(받는 사람·항목·금액·상태 open/paid/canceled/refunded·기한·이용권 종류·발급한 이용권·결제 시도 paymentId 10개·결제 시각·카드), 전체·내 청구 목록(점수 = 만든 시각), 결제 확인·환불 잠금 | 지울 때까지 / 10초 |
+| `paykeys:v1:<가게>` | 회원 결제용 가게 PG 키(상점 아이디·채널 키·**암호화한** API 비밀 키) — 운영자만 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.
@@ -143,6 +145,7 @@
 **알림(웹 푸시)**(`core/server/webPush.ts`·`pushStore.ts`, 의존성 없음): 내 정보 화면 "알림 켜기" → 브라우저 허락 → 기기 구독을 그 가게·계정에 저장(`/api/push`). 아이폰·아이패드는 홈 화면에 추가한 앱에서만 되므로 Safari에서는 "설치 안내"(`/install`)로 보냄. 앱(Capacitor) 안·서버 키가 없으면 줄을 숨김. 보내는 때: 동호회 공지(회원 전체), 가입 신청(관리자), 가입 승인(그 사람), 모임 참가 신청(방장), 모임 참가 확정(그 사람), 가게 관리자 "알림" 탭에서 직접(이 가게를 쓴 사람 최근 2,000명, 하루 20번). 앱 사건 알림은 응답 뒤(`after`) 보내서 실패해도 원래 동작은 그대로(`src/lib/server/notify.ts`). 누르면 그 가게 앱이 열림(`public/sw.js`). 로그아웃하면 그 기기 구독을 끊음. 푸시 주소는 브라우저 회사 서버(FCM·모질라·WNS·애플)만 받음.
 **예약·이용권·출석 모듈(`book`, 헬스장·PT·필라테스·클래스)**: 회원 "예약" 탭 — 내 이용권(남은 횟수·끝 날짜), 내 예약, 날짜 → 그날 수업(남은 자리, 예약 / 자리 없으면 대기 / 취소). 예약하면 횟수권 1회 차감(기간권은 그대로), 취소 마감(기본 시작 3시간 전) 전에 취소하면 돌려받고 그 뒤면 묻고 안 돌려줌, 노쇼는 그대로. 빈자리가 나면 대기 앞 사람부터 쓸 수 있는 이용권으로 자동 예약 + 알림. 예약은 오늘부터 정한 날 수(기본 7일)까지. 출석: 매장에 붙인 QR(`/checkin?t=<가게>&k=<키>`)을 휴대폰 카메라로 → 지금(시작 1시간 전~끝) 내 예약 수업이면 그 수업 출석, 아니면 자유 이용으로 1회 차감(기간권은 그대로), 하루 한 번. 로그인 전에 찍으면 로그인·시작 화면 뒤 30분 안에 다시 출석 화면으로. 가게 관리자 "예약" 탭: 오늘(날짜 넘기기, 수업별 예약·대기 명단, 출석 표시, 관리자 취소 = 늘 1회 돌려줌 + 알림, 그날 출석 기록), 회원 이용권(이름 찾기, 발급 → 알림, 남은 횟수·끝 날짜 고치기, 지우기), 시간표(요일·시작·길이·정원·강사, 켜기/끄기 — 앞으로 예약이 있으면 못 지움), 이용권 종류(판매 중/꺼짐), 출석 QR(인쇄·주소 복사·QR 바꾸기 = 옛 QR 무효), 설정. 결제는 이 모듈이 하지 않음(이용권은 관리자가 발급). 예약·취소·출석은 가게 단위 잠금으로 하나씩 처리해 마지막 자리가 겹쳐 빠지지 않음. 규칙 `src/lib/book/rules.ts`, 저장 `src/lib/server/bookStore.ts`.
 **역할·권한**(`core/server/staffStore.ts` 누가 무슨 역할, `src/lib/roles.ts` 무엇을 할 수 있는지): 관리자(가게 `owners`, 운영자가 정함) · 매니저 · 강사·코치. 관리자가 `/admin` "직원" 탭에서 아이디·이메일로 매니저·강사를 정함. 매니저 = 직원 정하기·결제·가게 꾸미기 빼고 전부(회원 정지·신고·사용량·알림·학습·기록·예약 관리), 동호회 운영진(공지·가입 승인)도 됨. 강사·코치 = 학습·기록 전부, 예약은 오늘 명단·출석 표시·회원 이용권 보기·출석 QR 보기, 회원 목록 보기(정지 못 함). 관리자 화면은 역할에 맞는 탭만 보이고, 서버도 동작마다 막음(403 `NOT_ALLOWED`). 지점 구분은 아직 없음(지점마다 가게).
+**회원 결제 모듈(`pay`)**(`core/server/memberPay.ts` PG 키·포트원 확인·환불, `src/lib/server/payStore.ts` 청구): 회원이 **가게 명의 PG**로 가게에 돈을 냄(사장님 월 요금의 운영자 PG와 따로). 가게 관리자·매니저 "청구" 탭 — 합계(결제 전·미납·이번 달 결제), 청구 만들기(고른 사람 또는 회원 전체 = 이 가게 앱을 쓴 사람, 관리자·직원 빼고 / 이용권 종류를 고르면 결제될 때 이용권 자동 발급 / 항목·금액·기한), 목록(결제 전·미납·결제됨·전체, 다시 알림·링크 복사·결제 확인·취소·전액 환불). 청구하면 그 사람에게 알림(누르면 `/pay`). 회원 `/pay?t=<가게>&i=<청구>`(내 정보 "결제", 예약 탭 "이용권 사기"에서도) — 결제 전 청구(기한 지나면 빨갛게), 판매 중인 이용권 직접 사기, 지난 내역. 결제: 서버가 결제 시도마다 paymentId를 만들고 → 포트원 결제 창 → **서버가 포트원에서 그 결제를 직접 읽어** PAID·금액·KRW가 청구와 같을 때만 결제됨(화면이 보낸 값은 안 믿음) → 이용권 발급. 모바일은 결제 뒤 돌아온 주소에서 확인, 창을 닫아 버렸으면 "결제 확인"으로 최근 시도를 다시 확인. 환불은 포트원 전액 취소 + 안 쓴 이용권은 지움(쓴 것은 관리자가 고침). **PG 키**: 운영자 화면 가게 "돈" 칸에 상점 아이디·채널 키·API 비밀 키(비밀 키는 `PAY_KEYS_SECRET`으로 AES-256-GCM 암호화, 다시 안 보여 줌). 없으면 환경 변수 `PAY_PORTONE_API_SECRET`·`NEXT_PUBLIC_PAY_PORTONE_STORE_ID`·`NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY`(납품형) — 여러 가게가 같이 쓰는 서버에서는 기본 가게(main)만, `PAY_ENV_ALL_TENANTS=1`이면 전부. 키가 없으면 "결제 준비 중". 채널을 테스트 채널로 두면 돈이 안 나감. `/pay`는 웹 전용(앱에서는 브라우저로). 포트원 웹훅은 아직 없음(돌아온 주소·"결제 확인"으로 맞춤).
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
@@ -176,6 +179,7 @@
 | `/api/social` | `blocked` · `block` · `unblock` · `report` |
 | `/api/verify` | `status` · `verify` |
 | `/api/book` | 회원: `home` · `book` · `cancel` · `checkin` · `visits` / 가게 관리자: `board` · `slots` · `slot.save/remove` · `products` · `product.save/remove` · `people` · `passes` · `pass.issue/adjust/remove` · `attend` · `kick` · `settings`/`settings.save` · `desk`/`desk.rotate` · `visits.all` (예약 모듈) |
+| `/api/pay` | 회원: `home` · `buy` · `start` · `confirm` · `cancel` / 관리자·매니저: `list` · `create` · `cancel.any` · `refund` · `remind` · `check` (회원 결제 모듈) |
 | `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
@@ -186,7 +190,7 @@
 | `/api/record` | 가게 관리자만(기록 모듈): `outline` · `event.save/move/remove` · `standard.save/remove` · `class.add/remove` · `students.add` · `student.update/code/remove`(명단은 학습과 같은 것) · `entry.sheet` · `entry.save` · `classes` · `class` · `student` · `target.set` · `note.set` · `share.get/make/remove` |
 | `/api/record/share` | 로그인 없음, 링크 열쇠: `report` |
 | `/api/admin` | `me`(내 역할 포함) · `staff` · `staff.set` · `staff.remove` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
-| `/api/ops` | `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
+| `/api/ops` | `payKeys` · `payKeys.save` · `payKeys.remove`(회원 결제 가게 PG 키) · `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
 | `GET /api/tenant/manifest` | 홈 화면 설치 설정(웹 앱 manifest: 가게 이름·색·시작 주소 `/?t=<가게>`·아이콘), 로그인 없이 |
@@ -203,7 +207,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test          # 단위 테스트 169개
+npm test          # 단위 테스트 173개
 npm run typecheck
 npm run lint
 npm run build     # 웹·API (Vercel이 쓰는 빌드)
@@ -230,6 +234,8 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
 | `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 알림 | 웹 푸시 키(`node scripts/vapid-keys.mjs`로 만들어 직접 넣음, 비밀 키는 서버에만), 연락처 `mailto:…`. 없으면 알림 줄·보내기가 숨음. 키를 바꾸면 기존 구독은 다시 켜야 함 |
+| `PAY_KEYS_SECRET` | 회원 결제 | 가게 PG 비밀 키 암호화용(32자 이상, 직접 만들어 넣음 — 바꾸면 저장한 가게 키를 다시 넣어야 함) |
+| `PAY_PORTONE_API_SECRET` / `NEXT_PUBLIC_PAY_PORTONE_STORE_ID` / `NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY` / `PAY_ENV_ALL_TENANTS` | 회원 결제(납품형) | 가게 키가 없을 때 쓰는 PG(구매자 명의). 공유 서버에서는 main만, `PAY_ENV_ALL_TENANTS=1`이면 전부 |
 | `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
 | `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |

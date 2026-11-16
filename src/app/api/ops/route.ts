@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { payKeysStatus, removePayKeys, savePayKeys } from "@community/core/server/memberPay.ts";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { isOpsRequest, opsConfigured } from "@community/core/server/opsAuth.ts";
 import { findAccountId } from "@community/core/server/accountStore.ts";
@@ -28,6 +29,7 @@ export const dynamic = "force-dynamic";
  *   find { q }                               → { person | null }
  *   ban { target, days | "forever", note } / unban { target }   서비스 전체 정지
  *   price { id, monthlyPrice }               → { billing }     가게 월 요금(원). 다음 결제부터
+ *   payKeys / payKeys.save { id, storeId, channelKey, secret? } / payKeys.remove { id }   회원 결제용 가게 PG 키(비밀 키는 있는지만)
  *   usage { tenant }                         → { usage }       최근 3달 칸별 사용량·활동 회원
  */
 async function OPTIONS(request: NextRequest) {
@@ -138,6 +140,17 @@ async function POST(request: NextRequest) {
     const price = Number(body.monthlyPrice);
     if (!Number.isFinite(price) || price < 0 || price > 10_000_000) return bad(request, "BAD_PRICE");
     return jsonWithCors(request, { billing: publicBilling(await setMonthlyPrice(body.id, price)) });
+  }
+
+  // 회원 결제용 가게 PG 키(core/server/memberPay.ts). 비밀 키는 암호화해 두고 응답에 안 실음.
+  if (action === "payKeys" || action === "payKeys.save" || action === "payKeys.remove") {
+    if (!isTenantId(body.id) || !(await readTenant(body.id))) return bad(request, "NOT_FOUND", 404);
+    if (action === "payKeys.save") {
+      const saved = await savePayKeys(body.id, { storeId: body.storeId, channelKey: body.channelKey, secret: body.secret });
+      if (!saved.ok) return bad(request, saved.error, saved.error === "PAY_KEYS_SECRET_MISSING" ? 503 : 400);
+    }
+    if (action === "payKeys.remove") await removePayKeys(body.id);
+    return jsonWithCors(request, { keys: await payKeysStatus(body.id) });
   }
 
   if (action === "usage") {

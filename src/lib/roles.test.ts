@@ -8,5 +8,6 @@ test("역할별 권한", () => {
   assert.ok(!can("manager", "staff") && !can("manager", "billing") && !can("manager", "brand"));
   assert.ok(can("staff", "learn") && can("staff", "record") && can("staff", "book.desk") && can("staff", "members"));
   assert.ok(!can("staff", "book.manage") && !can("staff", "suspend") && !can("staff", "push") && !can("staff", "reports"));
+  assert.ok(can("manager", "pay") && !can("staff", "pay"));
   assert.ok(!can(null, "members"));
 });

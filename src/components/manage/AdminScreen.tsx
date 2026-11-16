@@ -18,13 +18,14 @@ import { iconPath, installPath } from "@/lib/install";
 import { LearnAdmin } from "./LearnAdmin";
 import { RecordAdmin } from "./RecordAdmin";
 import { BookAdmin } from "./BookAdmin";
+import { PayAdmin } from "./PayAdmin";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
-type Tab = "learn" | "record" | "book" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
+type Tab = "learn" | "record" | "book" | "pay" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
 
 const noSubscribe = () => () => {};
 
@@ -150,6 +151,7 @@ export function AdminScreen() {
 
       {tab === "learn" && me.config.modules.learn && <LearnAdmin />}
       {tab === "record" && me.config.modules.record && <RecordAdmin />}
+      {tab === "pay" && me.config.modules.pay && <PayAdmin tenant={tenant} book={Boolean(me.config.modules.book && can(me.role, "book.manage"))} />}
       {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} manage={can(me.role, "book.manage")} />}
       {tab === "brand" && (
         <Section title="가게 꾸미기">
@@ -297,6 +299,7 @@ const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "learn", label: "학습", area: "learn", module: "learn" },
   { id: "record", label: "기록", area: "record", module: "record" },
   { id: "book", label: "예약", area: "book.desk", module: "book" },
+  { id: "pay", label: "청구", area: "pay", module: "pay" },
   { id: "brand", label: "가게 꾸미기", area: "brand" },
   { id: "people", label: "회원", area: "members" },
   { id: "staff", label: "직원", area: "staff" },
