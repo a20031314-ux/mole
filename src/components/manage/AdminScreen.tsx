@@ -20,6 +20,7 @@ import { RecordAdmin } from "./RecordAdmin";
 import { CompAdmin } from "./CompAdmin";
 import { BookAdmin } from "./BookAdmin";
 import { PayAdmin } from "./PayAdmin";
+import { INDUSTRIES, orderBy } from "@/lib/industry";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
@@ -145,7 +146,9 @@ export function AdminScreen() {
     <main className={`mx-auto w-full space-y-5 px-5 pb-16 pt-10 ${tab === "learn" || tab === "record" || tab === "comp" ? "max-w-5xl" : tab === "book" ? "max-w-3xl" : "max-w-2xl"}`}>
       <header className="space-y-1">
         <h1 className="font-serif text-[28px]">{me.config.name}</h1>
-        <p className="text-[13px] text-muted">{ROLE_LABELS[me.role]} · {me.modules.filter((def) => me.config.modules[def.id]).map((def) => def.label).join(" · ")}</p>
+        <p className="text-[13px] text-muted">
+          {ROLE_LABELS[me.role]} · {(INDUSTRIES[me.config.kind] ?? INDUSTRIES.default).label}
+        </p>
       </header>
       <Tabs tabs={tabsFor(me)} value={tab} onChange={setTab} />
       <ErrorLine error={error} />
@@ -312,7 +315,9 @@ const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "billing", label: "결제", area: "billing" },
 ];
 
-/** 켠 모듈 + 내 역할로 볼 수 있는 탭(src/lib/roles.ts). */
+/** 켠 모듈 + 내 역할로 볼 수 있는 탭(src/lib/roles.ts), 업종 순서·숨김·이름(src/lib/industry.ts). */
 function tabsFor(me: Me): { id: Tab; label: string }[] {
-  return TAB_DEFS.filter((t) => (!t.module || me.config.modules[t.module]) && can(me.role, t.area)).map(({ id, label }) => ({ id, label }));
+  const ui = INDUSTRIES[me.config.kind] ?? INDUSTRIES.default;
+  const shown = TAB_DEFS.filter((t) => (!t.module || me.config.modules[t.module]) && can(me.role, t.area) && !ui.adminHidden.includes(t.id));
+  return orderBy(shown, (t) => t.id, ui.adminTabs).map(({ id, label }) => ({ id, label: id === "people" ? ui.words.peopleTab : label }));
 }
