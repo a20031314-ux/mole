@@ -43,7 +43,7 @@ import {
 import { askBoard, makeShare, readReveal, settleAsks, removeShare, saveReveal, shareFor } from "@/lib/server/learnPlay";
 import { removeStudentRecords } from "@/lib/server/recordStore";
 import { attendAction } from "@/lib/server/attendRoute";
-import { recognize, removeSnapsOf, settleSnap, snapBoard, snapEnabled } from "@/lib/server/learnSnap";
+import { readGraphSketch, recognize, removeSnapsOf, settleSnap, snapBoard, snapEnabled } from "@/lib/server/learnSnap";
 import { bookBoard, readAnswerKey, readBooks, removeBook, removeBookProgressOf, saveBook } from "@/lib/server/learnBook";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +84,7 @@ export const dynamic = "force-dynamic";
  *   snaps { classId | "all" | "none" }     → SnapBoard    📷 사진 질문(선생님께 물은 것 먼저, 사진·읽은 문제·힌트·풀이·정답·학생 이름, 개념별 수)
  *   snaps.settle { id, status: "answered"|"class"|"new", reply?, ink? } → { ok }   답장(글이나 사진 위 필기) / 수업에서 다룸 / 되돌림
  *   photo.read { image }                     → { read }     사진으로 문제 넣기 초안(저장 안 함). AI 키 없으면 503 AI_NOT_SET
+ *   graph.read { image }                     → { graph, dropped }  ✏️ 손그림(필기·종이 사진) → 문제 그래프 글(저장 안 함)
  *   ai                                       → { enabled }  사진 읽기를 쓸 수 있는지(ANTHROPIC_API_KEY)
  *   books                                    → { books }    📘 교재(이름·쓰는 반·묶음 번호 범위·개념·정답표)
  *   book.save { book }                       → { book }     id 있으면 고치기. 묶음 { id?, name, from, to, concept }, 정답 { "<묶음>:<번호>": 답 }
@@ -204,6 +205,11 @@ async function handlePOST(request: NextRequest) {
       return answer(request, await settleSnap(body.id, body.status, body.reply, Date.now(), body.ink), () => ok);
     case "ai":
       return jsonWithCors(request, { enabled: await snapEnabled() });
+    case "graph.read": {
+      const result = await readGraphSketch(body.image);
+      if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);
+      return jsonWithCors(request, result.value);
+    }
     case "photo.read": {
       const result = await recognize(body.image);
       if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);

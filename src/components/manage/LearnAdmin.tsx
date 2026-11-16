@@ -10,6 +10,7 @@ import { Classes } from "./LearnInsight";
 import { PlaySettings } from "./LearnPlaySettings";
 import { GraphView } from "../learn/GraphView";
 import { GraphTool } from "../learn/GraphTool";
+import { InkPad, inkToJpeg } from "../learn/InkPad";
 import { parseGraph } from "@/lib/learn/graph";
 import { photoToJpeg } from "@/lib/learn/photo";
 import { SnapBoardView, draftOf } from "./LearnSnaps";
@@ -249,6 +250,7 @@ function Bank({ outline, busy, run, ai }: { outline: LearnOutline; busy: boolean
               key={editing === "new" ? "new" : editing.id || `photo-${editing.text.slice(0, 20)}`}
               initial={editing === "new" ? null : editing}
               busy={busy}
+              ai={ai}
               onCancel={() => setEditing(null)}
               onSave={(input) =>
                 run(
@@ -323,11 +325,14 @@ const lines = (text: string) =>
 export function ProblemForm({
   initial,
   busy,
+  ai = false,
   onSave,
   onCancel,
 }: {
   initial: Problem | null;
   busy: boolean;
+  /** AI 키가 있으면 그래프 칸에 ✏️ 손그림(→ 그래프 글). */
+  ai?: boolean;
   onSave: (input: Omit<ProblemInput, "unit" | "concept">) => void;
   onCancel: () => void;
 }) {
@@ -359,6 +364,7 @@ export function ProblemForm({
       <Field label="문제">
         <textarea className={`${inputClass} min-h-24`} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} required />
       </Field>
+      {ai && <SketchToGraph onRead={(g) => setGraph(g)} />}
       <Field label="그래프 (줄마다 하나, 비우면 없음)">
         <textarea
           className={`${inputClass} min-h-20 font-mono text-[13px]`}
@@ -503,3 +509,70 @@ function ImportSummary({ report, done }: { report: ImportReport; done: boolean }
 }
 
 // ── 반·학생 ─────────────────────────
+
+/**
+ * ✏️ 손그림 → 문제 그래프: 화면에 대충 그리거나(필기) 종이에 그린 걸 찍으면 AI가 그래프 글로(아래 그래프 칸을 채움, 저장은 문제 저장 때).
+ * 손그림은 서버에 남기지 않는다.
+ */
+function SketchToGraph({ onRead }: { onRead: (graph: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [ink, setInk] = useState("");
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [dropped, setDropped] = useState<number | null>(null);
+  const photo = useRef<HTMLInputElement>(null);
+  const read = async (image: string) => {
+    setReading(true);
+    setError(null);
+    try {
+      const r = await learnApi.readSketch(image);
+      onRead(r.graph);
+      setDropped(r.dropped);
+      setOpen(false);
+      setInk("");
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setReading(false);
+    }
+  };
+  if (!open)
+    return (
+      <div className="flex items-center gap-3 text-[14px]">
+        <button type="button" className="text-marigold" onClick={() => setOpen(true)}>
+          ✏️ 손그림으로 그래프
+        </button>
+        {dropped !== null && dropped > 0 && <span className="text-muted">{dropped}줄 못 읽음</span>}
+      </div>
+    );
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3">
+      <InkPad value={ink} onChange={setInk} aspect={1} tools={[0]} />
+      <ErrorLine error={error} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="h-10" disabled={reading || !ink} onClick={() => void read(inkToJpeg(ink))}>
+          {reading ? "읽는 중…" : "그래프로"}
+        </Button>
+        <input
+          ref={photo}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          aria-label="손그림 사진"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void photoToJpeg(file).then(read, setError);
+            e.target.value = "";
+          }}
+        />
+        <Button type="button" tone="quiet" className="h-10" disabled={reading} onClick={() => photo.current?.click()}>
+          📷 종이 그림
+        </Button>
+        <Button type="button" tone="quiet" className="ml-auto h-10" onClick={() => setOpen(false)}>
+          닫기
+        </Button>
+      </div>
+    </div>
+  );
+}

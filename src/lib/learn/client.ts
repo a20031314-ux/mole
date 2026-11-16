@@ -54,6 +54,7 @@ export const learnApi = {
   snaps: (classId: string) => call<SnapBoard>("snaps", { classId }),
   settleSnap: (id: string, status: SnapStatus, reply: string, ink?: string) => call<{ ok: true }>("snaps.settle", { id, status, reply, ink }),
   ai: () => call<{ enabled: boolean }>("ai"),
+  readSketch: (image: string) => call<{ graph: string; dropped: number }>("graph.read", { image }),
   readPhoto: (image: string) => call<{ read: SnapRead & { conceptId: string } }>("photo.read", { image }),
   books: () => call<{ books: Book[] }>("books"),
   saveBook: (book: Omit<Book, "id" | "at" | "parts"> & { id?: string; parts: (Omit<BookPart, "id"> & { id?: string })[] }) => call<{ book: Book }>("book.save", { book }),

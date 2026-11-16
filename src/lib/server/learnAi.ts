@@ -6,9 +6,10 @@
  *   LEARN_AI_MODEL       기본 claude-sonnet-5-5
  *   ANTHROPIC_API_BASE   로컬 확인용 가짜 서버(scripts/fake-anthropic.py). 운영에서는 비운다
  * 사용료는 구매자 몫(구매자 키). 한 장에 입력(사진+지시) 약 2~3천 토큰, 출력 수백 토큰(정답 쪽은 번호가 많아 1~2천).
- * 쓰는 곳: 📷 사진 질문·사진으로 문제 넣기(문제 읽기), 📘 교재 정답 사진(번호·답 읽기).
+ * 쓰는 곳: 📷 사진 질문·사진으로 문제 넣기(문제 읽기), 📘 교재 정답 사진(번호·답 읽기), ✏️ 손그림 → 문제 그래프.
  */
 import { answerKeyPrompt, parseAnswerReply, type AnswerSection, type BookPart } from "../learn/book.ts";
+import { cleanSketchReply, sketchPrompt } from "../learn/sketch.ts";
 import { parseSnapReply, snapPrompt, type SnapRead } from "../learn/snap.ts";
 
 const DEFAULT_MODEL = "claude-sonnet-5-5";
@@ -76,4 +77,13 @@ export async function readAnswerPhoto(
   if (!sections) return { ok: false, error: "AI_FAILED" };
   if (!sections.length) return { ok: false, error: "UNREADABLE" };
   return { ok: true, value: sections };
+}
+
+/** ✏️ 강사 손그림(화면 필기·종이 사진) → 문제 그래프 글. 쓸 줄이 하나도 없으면 UNREADABLE. */
+export async function readSketchPhoto(image: { media: string; data: string }): Promise<{ ok: true; value: { graph: string; dropped: number } } | { ok: false; error: "AI_NOT_SET" | "AI_FAILED" | "UNREADABLE" }> {
+  const reply = await askPhoto(image, sketchPrompt(), 1500);
+  if (!reply.ok) return reply;
+  const read = cleanSketchReply(reply.text);
+  if (!read.graph) return { ok: false, error: "UNREADABLE" };
+  return { ok: true, value: read };
 }
