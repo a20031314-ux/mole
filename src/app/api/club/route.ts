@@ -10,7 +10,7 @@ import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
 import { countUsage } from "@community/core/server/usageStore.ts";
 import { photoPath } from "@/lib/dating/photoPath";
-import { cardsFor } from "@/lib/server/datingCards";
+import { personCards } from "@/lib/server/datingCards";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import { cleanPostText, isJoinMode, type ClubHome, type ClubJoinMode, type ClubPerson, type ClubPost, type ClubPostView } from "@/lib/club/rules";
@@ -37,7 +37,7 @@ const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(
 const WRITES = ["join", "post"];
 
 async function people(ids: string[], owners: string[], joinedAt: Map<string, number>): Promise<ClubPerson[]> {
-  const cards = await cardsFor(ids);
+  const cards = await personCards(ids);
   return cards.map((card) => ({
     id: card.id,
     name: card.nickname,
@@ -50,7 +50,7 @@ async function people(ids: string[], owners: string[], joinedAt: Map<string, num
 async function views(posts: ClubPost[], me: string): Promise<ClubPostView[]> {
   const blocked = new Set(await readBlocked(me));
   const shown = posts.filter((post) => !blocked.has(post.author));
-  const cards = await cardsFor([...new Set(shown.map((post) => post.author))]);
+  const cards = await personCards([...new Set(shown.map((post) => post.author))]);
   const byId = new Map(cards.map((card) => [card.id, card]));
   return shown.map((post) => {
     const card = byId.get(post.author);

@@ -28,5 +28,13 @@ export const MODULES: readonly ModuleDef[] = [
 
 export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
 
+/**
+ * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
+ * 나머지(학원·체대입시·헬스장·동호회만 켠 가게)는 이름만 받는다(NameEditor).
+ */
+export function needsDatingProfile(modules: Record<string, boolean>): boolean {
+  return Boolean(modules.dating || modules.meet);
+}
+
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
 export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, pay: false, comp: false, ...brand.features };

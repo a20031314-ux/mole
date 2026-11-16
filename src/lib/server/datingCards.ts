@@ -17,6 +17,19 @@ export async function cardsFor(ids: string[], now: number = Date.now()): Promise
   return out;
 }
 
+/**
+ * 이름·사진만(동호회 회원·글쓴이). 이름만 받는 가게는 데이팅 프로필이 없으니 사진 없이도 남긴다. 지운 계정만 빠진다.
+ */
+export async function personCards(ids: string[]): Promise<{ id: string; nickname: string; photos: string[] }[]> {
+  if (!ids.length) return [];
+  const [accounts, profiles] = await Promise.all([readAccounts(ids), readDatingProfiles(ids)]);
+  return ids.flatMap((id, i) => {
+    const account = accounts[i];
+    if (!account) return [];
+    return [{ id: account.id, nickname: account.profile.nickname || account.username || "", photos: profiles[i]?.photos ?? [] }];
+  });
+}
+
 export function toCard(account: AccountRecord | null, profile: DatingProfile | null, now: number = Date.now()): DatingCard | null {
   if (!account || !profile) return null;
   return {
