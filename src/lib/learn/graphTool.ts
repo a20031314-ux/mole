@@ -147,3 +147,143 @@ function bisect(g: (x: number) => number, a: number, b: number): number {
   }
   return (lo + hi) / 2;
 }
+
+// ── 손그림 → 직선·포물선·원·점 ─────────────────────────
+
+export type Fit =
+  | { kind: "point"; at: Pt; equation: string }
+  | { kind: "line"; m: number; b: number; equation: string; fn: (x: number) => number }
+  | { kind: "vline"; x: number; equation: string }
+  | { kind: "parabola"; a: number; h: number; k: number; equation: string; vertex: Pt; fn: (x: number) => number }
+  | { kind: "circle"; c: Pt; r: number; equation: string };
+
+/** 가까우면 "보기 좋은 수"(격자 반 칸·¼·정수)로. 차이가 tol 안일 때만. */
+function nice(v: number, unit: number, tol: number): number {
+  const r = Math.round(v / unit) * unit;
+  return Math.abs(r - v) <= tol ? Number(r.toFixed(9)) || 0 : v;
+}
+
+function term(c: number, s: string, first: boolean): string {
+  if (Math.abs(c) < 1e-12) return "";
+  const sign = c < 0 ? (first ? "-" : " - ") : first ? "" : " + ";
+  const abs = Math.abs(c);
+  const num = s && Math.abs(abs - 1) < 1e-12 ? "" : show(abs);
+  return `${sign}${num}${s}`;
+}
+
+/** a·x² + b·x + c → "y = x² - 2x - 3" */
+export function polyText(a: number, b: number, c: number): string {
+  let out = "";
+  for (const [k, s] of [[a, "x²"], [b, "x"], [c, ""]] as [number, string][]) out += term(k, s, out === "");
+  return `y = ${out || "0"}`;
+}
+
+function shifted(v: number, name: string): string {
+  return Math.abs(v) < 1e-12 ? name : `(${name} ${v > 0 ? "-" : "+"} ${show(Math.abs(v))})`;
+}
+
+const rms = (pts: Pt[], f: (x: number) => number) => Math.sqrt(pts.reduce((s, [x, y]) => s + (y - f(x)) ** 2, 0) / pts.length);
+
+/** 최소제곱: 차수 deg(1·2) 다항식 계수 [c0, c1, c2]. */
+function polyFit(pts: Pt[], deg: 1 | 2): number[] | null {
+  const n = deg + 1;
+  const A = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+  for (const [x, y] of pts) {
+    const pw = [1, x, x * x, x * x * x, x * x * x * x];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) A[i][j] += pw[i + j];
+      A[i][n] += pw[i] * y;
+    }
+  }
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    if (Math.abs(A[piv][col]) < 1e-12) return null;
+    [A[col], A[piv]] = [A[piv], A[col]];
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = A[r][col] / A[col][col];
+      for (let c = col; c <= n; c++) A[r][c] -= f * A[col][c];
+    }
+  }
+  return A.map((row, i) => row[n] / row[i]);
+}
+
+/**
+ * 손으로 그린 한 획(그래프 좌표) → 가장 맞는 모양. step = 지금 격자 칸(맞춤 단위).
+ * 짧으면 점, 처음·끝이 만나면 원, 아니면 직선과 포물선 중 오차가 충분히 작은 쪽(직선 우선).
+ * 계수는 가까우면 보기 좋은 수로 맞춘다(그린 대로 맞추면 1.03x 같은 식이 나와서).
+ */
+export function fitSketch(raw: Pt[], step: number): Fit | null {
+  const pts = raw.filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
+  if (!pts.length) return null;
+  let length = 0;
+  for (let i = 1; i < pts.length; i++) length += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const half = step / 2;
+  if (length < step * 0.6 || pts.length < 4) {
+    const [x, y] = pts[Math.floor(pts.length / 2)];
+    const at: Pt = [snap(x, step), snap(y, step)];
+    return { kind: "point", at, equation: showPoint(at) };
+  }
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const w = Math.max(...xs) - Math.min(...xs);
+  const h = Math.max(...ys) - Math.min(...ys);
+  const gap = Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
+
+  // 원: 처음과 끝이 가깝고 가로·세로가 비슷
+  if (gap < length * 0.2 && w > step && h > step && Math.min(w, h) / Math.max(w, h) > 0.5) {
+    const cx0 = xs.reduce((s, v) => s + v, 0) / pts.length;
+    const cy0 = ys.reduce((s, v) => s + v, 0) / pts.length;
+    const r0 = pts.reduce((s, [x, y]) => s + Math.hypot(x - cx0, y - cy0), 0) / pts.length;
+    const c: Pt = [nice(cx0, half, r0 * 0.25), nice(cy0, half, r0 * 0.25)];
+    const r = nice(pts.reduce((s, [x, y]) => s + Math.hypot(x - c[0], y - c[1]), 0) / pts.length, half, r0 * 0.2);
+    const xPart = Math.abs(c[0]) < 1e-12 ? "x²" : `${shifted(c[0], "x")}²`;
+    const yPart = Math.abs(c[1]) < 1e-12 ? "y²" : `${shifted(c[1], "y")}²`;
+    return { kind: "circle", c, r, equation: `${xPart} + ${yPart} = ${show(r * r)}` };
+  }
+
+  // 세로선: 가로로 거의 안 움직임
+  if (w < h * 0.12) {
+    const x = snap(xs.reduce((s, v) => s + v, 0) / pts.length, step);
+    return { kind: "vline", x, equation: `x = ${show(x)}` };
+  }
+
+  const scaleTol = Math.max(w, h) * 0.04 + half * 0.3; // 손 떨림 허용 오차
+  const lin = polyFit(pts, 1);
+  const quad = polyFit(pts, 2);
+  if (!lin) return null;
+  const linErr = rms(pts, (x) => lin[0] + lin[1] * x);
+  const quadErr = quad ? rms(pts, (x) => quad[0] + quad[1] * x + quad[2] * x * x) : Infinity;
+  const curved = quad && Math.abs(quad[2]) * (w / 2) ** 2 > h * 0.15 && quadErr < linErr * 0.55;
+
+  if (!curved) {
+    const m = nice(lin[1], 0.25, 0.08 + Math.abs(lin[1]) * 0.05);
+    const mean = pts.reduce((s, [x, y]) => s + (y - m * x), 0) / pts.length;
+    const b = nice(mean, half, scaleTol);
+    return { kind: "line", m, b, equation: polyText(0, m, b), fn: (x) => m * x + b };
+  }
+  // 포물선: 꼭짓점·a를 보기 좋은 수로 → 표준형
+  const [c0, c1, c2] = quad!;
+  const vx = nice(-c1 / (2 * c2), half, scaleTol);
+  const vy = nice(c0 - (c1 * c1) / (4 * c2), half, scaleTol);
+  const aRaw = pts.reduce((s, [x, y]) => s + (y - vy) * (x - vx) ** 2, 0) / Math.max(1e-9, pts.reduce((s, [x]) => s + (x - vx) ** 4, 0));
+  const a = Math.abs(aRaw) >= 0.75 ? nice(aRaw, 1, 0.3) : nice(aRaw, 0.25, 0.1);
+  const fn = (x: number) => a * (x - vx) ** 2 + vy;
+  return { kind: "parabola", a, h: vx, k: vy, vertex: [vx, vy], equation: polyText(a, -2 * a * vx, a * vx * vx + vy), fn };
+}
+
+/** 두 식이 같은 함수인가("y = …" 모양, 여러 x에서 값 비교). 식을 못 읽으면 null. */
+export function sameFunction(a: string, b: string, parse: (s: string) => ((x: number) => number) | null): boolean | null {
+  const strip = (s: string) => s.normalize("NFC").replace(/\s+/g, "").replace(/^y=/i, "");
+  const fa = parse(strip(a));
+  const fb = parse(strip(b));
+  if (!fa || !fb) return null;
+  for (const x of [-3, -1.5, -0.5, 0, 0.7, 1, 2, 3.3]) {
+    const va = fa(x);
+    const vb = fb(x);
+    if (!Number.isFinite(va) || !Number.isFinite(vb)) continue;
+    if (Math.abs(va - vb) > 1e-6 * Math.max(1, Math.abs(va))) return false;
+  }
+  return true;
+}

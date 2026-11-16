@@ -338,7 +338,9 @@ function Problem({
           {item.number}번 · {LEVEL[item.level]}
         </p>
         <p className="whitespace-pre-wrap text-[18px] leading-relaxed">{item.text}</p>
-        {item.graph && <GraphTool source={item.graph} locked={!item.done} className="mx-auto pt-2" />}
+        {item.graph && (
+          <GraphTool source={item.graph} locked={!item.done} className="mx-auto pt-2" onUse={!item.done && item.choices.length === 0 ? setGiven : undefined} />
+        )}
       </div>
       <Scratch key={scratch} id={scratch} />
 

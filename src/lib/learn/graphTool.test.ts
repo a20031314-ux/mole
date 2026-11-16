@@ -62,3 +62,45 @@ test("찾기: 이차함수와 직선의 교점·꼭짓점·x절편", () => {
   assert.ok(of("x절편").some(([x]) => Math.abs(x - 1) < 1e-6)); // g의 x절편
   assert.equal(of("x절편").length, 3); // f 둘(2 ± √3) + g 하나
 });
+
+// ── 손그림 맞추기 ──
+import { fitSketch, polyText, sameFunction } from "./graphTool.ts";
+import { parseExpr } from "./graph.ts";
+
+/** 손 떨림 흉내: 정해진 곡선 위 점에 작은 흔들림. */
+function wobble(f: (t: number) => [number, number], n = 40, amp = 0.08, seed = 1): [number, number][] {
+  let s = seed;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280 - 0.5) * 2 * amp;
+  return Array.from({ length: n }, (_, i) => {
+    const [x, y] = f(i / (n - 1));
+    return [x + rnd(), y + rnd()];
+  });
+}
+
+test("손그림 → 포물선(꼭짓점·계수를 보기 좋은 수로)", () => {
+  const fit = fitSketch(wobble((t) => { const x = -1.5 + 5 * t; return [x, x * x - 2 * x - 3]; }), 1);
+  assert.equal(fit?.kind, "parabola");
+  assert.equal(fit!.equation, "y = x² - 2x - 3");
+  assert.deepEqual(fit!.kind === "parabola" && fit!.vertex, [1, -4]);
+  const down = fitSketch(wobble((t) => { const x = -2 + 4 * t; return [x, -0.5 * x * x + 2]; }, 40, 0.06, 7), 1);
+  assert.equal(down?.equation, "y = -1/2x² + 2");
+});
+
+test("손그림 → 직선·세로선·원·점", () => {
+  assert.equal(fitSketch(wobble((t) => { const x = -3 + 6 * t; return [x, 2 * x - 1]; }), 1)?.equation, "y = 2x - 1");
+  assert.equal(fitSketch(wobble((t) => [-4 + 8 * t, 1.5]), 1)?.equation, "y = 3/2");
+  assert.equal(fitSketch(wobble((t) => [2, -3 + 6 * t]), 1)?.equation, "x = 2");
+  const circle = fitSketch(wobble((t) => [1 + 2 * Math.cos(t * 2 * Math.PI), 2 * Math.sin(t * 2 * Math.PI)], 50), 1);
+  assert.equal(circle?.equation, "(x - 1)² + y² = 4");
+  assert.deepEqual(fitSketch([[1.1, 2.05], [1.12, 2.0], [1.08, 2.02]], 1), { kind: "point", at: [1, 2], equation: "(1, 2)" });
+});
+
+test("식 글·같은 함수 비교(답 채점)", () => {
+  assert.equal(polyText(1, -2, -3), "y = x² - 2x - 3");
+  assert.equal(polyText(0, 1, 0), "y = x");
+  assert.equal(polyText(-1, 0, 0), "y = -x²");
+  const parse = (s: string) => parseExpr(s);
+  assert.equal(sameFunction("y = x² - 2x - 3", "y=(x-3)(x+1)", parse), true);
+  assert.equal(sameFunction("y = x² - 2x - 3", "y = x² - 2x + 3", parse), false);
+  assert.equal(sameFunction("y = x²", "아무거나", parse), null);
+});
