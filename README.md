@@ -1,10 +1,12 @@
-# dating-app
+# appgongbang-engine
 
-서로 좋아요를 누르면 대화가 열리는 데이팅 앱 + 지역 번개 모임입니다. 영어 학습 앱 [english-chat-mvp-android](https://github.com/a20031314-ux/english-chat-mvp-android)의 **커뮤니티 기능(계정·1:1 메시지·차단·신고·성인 본인인증)** 을 그대로 가져와 그 위에 데이팅 기능(프로필·추천·좋아요·매칭)과 지역 모임(모집글 + 단체방)을 얹었습니다.
+앱공방의 앱 엔진입니다. 학원·체대입시·헬스장·커뮤니티 같은 조직 운영 시스템과 서비스 앱(회원 연결 등)을 서버 하나에서 가게(테넌트)별로 돌리고, 가게마다 업종(`src/lib/industry.ts`)과 모듈(`src/lib/modules.ts`)을 켜고 끕니다. 판매·소개 사이트는 별도 저장소 `software-market`(https://apps.languagebank.net).
+
+처음에는 데이팅 앱(서로 좋아요를 누르면 대화가 열림) + 지역 번개 모임으로 시작해 저장소 이름이 `dating`이었습니다(2026-11-16 `appgongbang-engine`으로 바꿈, 옛 주소는 GitHub가 넘겨줌). 영어 학습 앱 [english-chat-mvp-android](https://github.com/a20031314-ux/english-chat-mvp-android)의 **커뮤니티 기능(계정·1:1 메시지·차단·신고·성인 본인인증)** 을 가져와 그 위에 얹었습니다.
 
 > 앱 이름은 아직 정하지 않았습니다. 이름을 정하면 `brand.config.ts`(이름·앱 id·문구)와 환경 변수 `APP_NAME`을 바꾸세요. **`appId`는 Play에 한 번 올리면 바꿀 수 없습니다.**
 
-지금 배포: https://dating-amber-nine.vercel.app (Vercel 프로젝트 `dating`, 서버·Redis `dating-redis` 모두 도쿄)
+지금 배포: https://dating-amber-nine.vercel.app (Vercel 프로젝트 `dating`, 서버·Redis `dating-redis` 모두 도쿄 — 주소·프로젝트 이름은 예전 그대로. 이미 나간 학부모 링크·QR이 이 주소를 씀)
 
 ## 할 수 있는 것
 
