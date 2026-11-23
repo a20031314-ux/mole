@@ -243,6 +243,12 @@ const MESSAGES: Record<string, string> = {
   GROUPS_NOT_DONE: "조별 경기 결과를 모두 넣어 주세요.",
   KO_STARTED: "본선이 이미 있어요.",
   PAY_FAILED: "결제하지 못했어요. 다시 눌러 주세요.",
+  NO_WORDS: "단어를 한 개 이상 넣어 주세요.",
+  TOO_MANY_WORDS: "단어장 하나에 2,000개까지예요.",
+  SAME_UNIT: "같은 이름의 단원이 있어요.",
+  NO_TYPES: "문제 유형을 하나 이상 골라 주세요.",
+  NO_UNITS: "단원을 골라 주세요.",
+  NO_WRONG: "틀린 단어가 있는 학생이 없어요.",
 };
 
 export function errorText(error: unknown): string {
