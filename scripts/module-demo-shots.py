@@ -44,7 +44,7 @@ with sync_playwright() as p:
         return pg
 
     ow = phone(d["owner"]); save(ow.screenshot(), "members", (16, 352, 764, 862))          # 가입 신청 수락·거절
-    me = phone(d["member"]); save(me.screenshot(), "community", (16, 404, 764, 1040))      # 공지 두 개
+    me = phone(d["member"]); save(me.screenshot(), "community", (16, 404, 764, 784))       # 공지 하나
     nb = phone(d["newbie"])
     nb.locator("nav button[aria-label='일정']").click(); nb.wait_for_timeout(1200)
     save(nb.screenshot(), "events", (16, 228, 764, 884))                                   # 모임 카드 두 개
@@ -52,13 +52,20 @@ with sync_playwright() as p:
     o3.locator("nav button[aria-label='일정']").click(); o3.wait_for_timeout(1200)
     o3.locator("ul li button").first.click(); o3.wait_for_selector("text=참가자"); o3.wait_for_timeout(1000)
     o3.locator("button:has-text('채팅')").click(); o3.wait_for_timeout(1800)
-    save(o3.screenshot(), "chat", (0, 570, 780, 1500))                                     # 단체방 대화
+    save(o3.screenshot(), "chat", (0, 570, 780, 1080))                                     # 단체방 대화 셋
 
-    ad = br.new_page(viewport={"width": 1280, "height": 860}, device_scale_factor=1.5)
+    # 관리자 화면은 좁은 화면에서 찍어 표 글자를 키운다
+    ad = br.new_page(viewport={"width": 420, "height": 860}, device_scale_factor=2)
     ad.goto(B + "/"); ad.evaluate(f"localStorage.setItem('ec_auth_token', '{token(d['owner'])}')")
     ad.goto(f"{B}/admin?t={T}"); ad.wait_for_timeout(2500)
     ad.locator("button:has-text('사용량')").first.click(); ad.wait_for_timeout(1500)
-    save(ad.screenshot(), "admin", (486, 277, 1433, 689))                                   # 사용량 표
+    card = ad.locator("section:has-text('사용량'), div:has(> h2:has-text('사용량'))").last
+    box = card.bounding_box() if card.count() else None
+    png = ad.screenshot()
+    if box:
+        save(png, "admin", (int(box["x"] * 2), int(box["y"] * 2), int((box["x"] + box["width"]) * 2), int((box["y"] + box["height"]) * 2)))
+    else:
+        Image.open(io.BytesIO(png)).save(f"{OUT}/admin-full.png"); print("admin: 표 영역을 못 찾음 — admin-full.png 보고 자르기")
 
     ins = br.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     ins.goto(f"{B}/install?t={T}"); ins.wait_for_timeout(2000)
