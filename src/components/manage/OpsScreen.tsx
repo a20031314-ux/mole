@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError } from "@community/core/api.ts";
 import { apiUrl } from "@community/core/apiBase.ts";
+import { PAY_CURRENCIES } from "@community/core/money.ts";
 import type { ModuleDef } from "@community/core/modules.ts";
 import type { TenantBrand, TenantRecord } from "@community/core/server/tenantStore.ts";
 import type { ReportView } from "@/lib/server/manage";
@@ -300,22 +301,37 @@ function TenantMoney({ opsKey, tenant, busy, run }: { opsKey: string; tenant: Te
   );
 }
 
-type PayKeysStatus = { storeId: string; channelKey: string; hasSecret: boolean; at: number } | null;
+type PayKeysStatus =
+  | { provider: "portone"; storeId: string; channelKey: string; hasSecret: boolean; at: number }
+  | { provider: "stripe"; currency: string; mode: "test" | "live"; hasSecret: boolean; hasWebhook: boolean; at: number }
+  | null;
 
-/** 회원 결제(가게 명의 PG) 키 — 가게 주인의 포트원 상점 아이디·채널 키·API 비밀 키. 비밀 키는 다시 보여 주지 않는다. */
+/**
+ * 회원 결제(가게 명의 PG) 키 — 결제사 하나를 고른다.
+ *   포트원: 상점 아이디·채널 키·API 비밀 키 / Stripe: 비밀 키(sk_…)·웹훅 서명 비밀 값(whsec_…, 선택)·통화.
+ * 비밀 값은 다시 보여 주지 않는다. Stripe 웹훅 주소: /api/pay/stripe?t=<가게>.
+ */
 function PayKeysForm({ opsKey, tenant, busy, run }: { opsKey: string; tenant: string; busy: boolean; run: Run }) {
   const [status, setStatus] = useState<PayKeysStatus | undefined>(undefined);
+  const [provider, setProvider] = useState<"portone" | "stripe">("portone");
   const [storeId, setStoreId] = useState("");
   const [channelKey, setChannelKey] = useState("");
   const [secret, setSecret] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [currency, setCurrency] = useState<string>("usd");
   useEffect(() => {
     let alive = true;
     ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys", id: tenant }).then(
       (r) => {
         if (!alive) return;
         setStatus(r.keys);
-        setStoreId(r.keys?.storeId ?? "");
-        setChannelKey(r.keys?.channelKey ?? "");
+        if (r.keys?.provider === "stripe") {
+          setProvider("stripe");
+          setCurrency(r.keys.currency);
+        } else {
+          setStoreId(r.keys?.storeId ?? "");
+          setChannelKey(r.keys?.channelKey ?? "");
+        }
       },
       () => alive && setStatus(null),
     );
@@ -327,21 +343,65 @@ function PayKeysForm({ opsKey, tenant, busy, run }: { opsKey: string; tenant: st
   const apply = (r: { keys: PayKeysStatus }) => {
     setStatus(r.keys);
     setSecret("");
+    setWebhookSecret("");
   };
+  const same = status?.provider === provider;
+  const summary = !status
+    ? "없음"
+    : status.provider === "stripe"
+      ? `Stripe · ${status.mode === "live" ? "실결제" : "테스트"} · ${status.currency.toUpperCase()}${status.hasWebhook ? "" : " · 웹훅 없음"}`
+      : `포트원${status.hasSecret ? "" : "(비밀 키 없음)"}`;
+  const hookPath = apiUrl(`/api/pay/stripe${tenant === "main" ? "" : `?t=${encodeURIComponent(tenant)}`}`);
+  const hookUrl = hookPath.startsWith("/") ? `${window.location.origin}${hookPath}` : hookPath;
+  const save = () =>
+    provider === "stripe"
+      ? ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys.saveStripe", id: tenant, secret, webhookSecret, currency })
+      : ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys.save", id: tenant, storeId, channelKey, secret });
   return (
     <div className="space-y-2 border-t border-line pt-4">
-      <p className="text-[13px] text-muted">회원 결제 PG {status ? `· 저장됨${status.hasSecret ? "" : "(비밀 키 없음)"}` : "· 없음"}</p>
-      <Field label="상점 아이디(store-…)">
-        <input className={inputClass} value={storeId} onChange={(e) => setStoreId(e.target.value.trim())} />
-      </Field>
-      <Field label="채널 키(channel-key-…)">
-        <input className={inputClass} value={channelKey} onChange={(e) => setChannelKey(e.target.value.trim())} />
-      </Field>
-      <Field label="API 비밀 키">
-        <input className={inputClass} type="password" autoComplete="off" placeholder={status?.hasSecret ? "그대로 두려면 비움" : ""} value={secret} onChange={(e) => setSecret(e.target.value)} />
-      </Field>
+      <p className="text-[13px] text-muted">회원 결제 PG · {summary}</p>
       <div className="flex gap-2">
-        <Button tone="quiet" disabled={busy} onClick={() => void run(async () => apply(await ops<{ keys: PayKeysStatus }>(opsKey, { action: "payKeys.save", id: tenant, storeId, channelKey, secret })))}>
+        <Chip on={provider === "portone"} onClick={() => setProvider("portone")}>
+          포트원
+        </Chip>
+        <Chip on={provider === "stripe"} onClick={() => setProvider("stripe")}>
+          Stripe
+        </Chip>
+      </div>
+      {provider === "portone" ? (
+        <>
+          <Field label="상점 아이디(store-…)">
+            <input className={inputClass} value={storeId} onChange={(e) => setStoreId(e.target.value.trim())} />
+          </Field>
+          <Field label="채널 키(channel-key-…)">
+            <input className={inputClass} value={channelKey} onChange={(e) => setChannelKey(e.target.value.trim())} />
+          </Field>
+          <Field label="API 비밀 키">
+            <input className={inputClass} type="password" autoComplete="off" placeholder={same && status?.hasSecret ? "그대로 두려면 비움" : ""} value={secret} onChange={(e) => setSecret(e.target.value)} />
+          </Field>
+        </>
+      ) : (
+        <>
+          <Field label="비밀 키(sk_test_… / sk_live_…)">
+            <input className={inputClass} type="password" autoComplete="off" placeholder={same && status?.hasSecret ? "그대로 두려면 비움" : ""} value={secret} onChange={(e) => setSecret(e.target.value.trim())} />
+          </Field>
+          <Field label="웹훅 서명 비밀 값(whsec_…)">
+            <input className={inputClass} type="password" autoComplete="off" placeholder={same && status?.provider === "stripe" && status.hasWebhook ? "그대로 두려면 비움" : "선택"} value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value.trim())} />
+          </Field>
+          <Field label="통화">
+            <select className={inputClass} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {PAY_CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="break-all text-[12px] text-muted">웹훅 주소 {hookUrl}</p>
+        </>
+      )}
+      <div className="flex gap-2">
+        <Button tone="quiet" disabled={busy} onClick={() => void run(async () => apply(await save()))}>
           저장
         </Button>
         {status && (

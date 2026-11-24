@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
 import { findAccountId, readAccounts } from "@community/core/server/accountStore.ts";
-import { payKeysFor } from "@community/core/server/memberPay.ts";
+import { payCurrency, payKeysFor } from "@community/core/server/memberPay.ts";
 import { currentTenant, DEFAULT_TENANT } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { listTenantMembers, readTenant } from "@community/core/server/tenantStore.ts";
@@ -12,26 +12,28 @@ import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import { currentTenantConfig } from "@/lib/server/tenantConfig";
 import { readProducts } from "@/lib/server/bookStore";
-import { buyProduct, cancelInvoice, confirmInvoice, createInvoice, listAll, listMine, readInvoice, refundInvoice, startAttempt } from "@/lib/server/payStore";
+import { buyProduct, cancelInvoice, confirmInvoice, createInvoice, listAll, listMine, productAmount, readInvoice, refundInvoice, startAttempt, startCheckout } from "@/lib/server/payStore";
 import { ymdOf } from "@/lib/book/rules";
-import { overdue, won, type Invoice } from "@/lib/pay/rules";
+import { invoiceMoney, overdue, type Invoice } from "@/lib/pay/rules";
 
 export const dynamic = "force-dynamic";
 
 /**
- * 회원 결제(`pay` 모듈) — 가게 명의 PG(core/server/memberPay.ts). 로그인 필요.
+ * 회원 결제(`pay` 모듈) — 가게 명의 PG(core/server/memberPay.ts, 포트원 또는 Stripe). 로그인 필요.
+ * Stripe 웹훅은 ./stripe/route.ts.
  *
  * 회원
- *   home                      → { invoices, ready, products, today }   내 청구(새것부터)·결제 준비(가게 PG 키)·직접 살 수 있는 이용권(예약 모듈, 가격 있는 것)
+ *   home                      → { invoices, ready, provider, currency, products, today }   내 청구(새것부터)·결제 준비(가게 PG 키)·결제사·통화·직접 살 수 있는 이용권(예약 모듈, 가격 있는 것)
  *   buy { productId }         → { invoice }        판매 중인 이용권 사기(결제 전 청구를 만들거나 다시 씀)
- *   start { id }              → { paymentId, storeId, channelKey, orderName, amount }   결제 창 열기 전
- *   confirm { id, paymentId? } → { invoice, issued }   서버가 포트원에서 확인(PAID·금액·KRW) → 결제됨·이용권 발급
+ *   start { id, returnUrl? }  → 포트원 { provider: "portone", paymentId, storeId, channelKey, orderName, amount }   결제 창 열기 전
+ *                               Stripe { provider: "stripe", url }   결제 페이지 주소(returnUrl = 돌아올 주소, 이 요청과 같은 출처만)
+ *   confirm { id, paymentId? } → { invoice, issued }   서버가 결제사에서 확인(PAID·금액·통화) → 결제됨·이용권 발급
  *   cancel { id }             → { invoice }        내가 직접 산 결제 전 청구 취소
  *
  * 가게 관리자·매니저(src/lib/roles.ts "pay")
  *   list                      → { invoices(이름·미납 포함), totals }
  *   create { targets: [아이디·이메일·계정 id] | "all", title?, amount?, productId?, due?, note? } → { created, missing }   청구 + 알림. "all" = 이 가게 앱을 쓴 회원(관리자·직원 빼고, 최대 500)
- *   cancel.any { id } / refund { id, reason } / remind { id } / check { id }(포트원 다시 확인)
+ *   cancel.any { id } / refund { id, reason } / remind { id } / check { id }(결제사에서 다시 확인)
  */
 async function handleOPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -68,21 +70,37 @@ async function handlePOST(request: NextRequest) {
   const id = typeof body.id === "string" ? body.id : "";
   const today = ymdOf(Date.now());
   const keys = await payKeysFor(tenantId);
+  const currency = payCurrency(keys);
 
   if (action === "home") {
     const config = await currentTenantConfig();
-    const products = config.modules.book ? (await readProducts()).filter((p) => p.active && p.price >= 100) : [];
-    return jsonWithCors(request, { invoices: await listMine(me), ready: keys !== null, products, today });
+    const products = config.modules.book ? (await readProducts()).filter((p) => p.active && productAmount(p.price, currency) !== null) : [];
+    return jsonWithCors(request, { invoices: await listMine(me), ready: keys !== null, provider: keys?.provider ?? null, currency, products, today });
   }
   if (action === "buy") {
-    const result = await buyProduct(me, typeof body.productId === "string" ? body.productId : "");
+    const result = await buyProduct(me, typeof body.productId === "string" ? body.productId : "", Date.now(), currency);
     return result.ok ? jsonWithCors(request, { invoice: result.invoice }) : bad(request, result.error);
   }
   if (action === "start") {
     if (!keys) return bad(request, "PAY_NOT_READY", 503);
+    if (keys.provider === "stripe") {
+      const back = returnUrl(request, body.returnUrl, tenantId);
+      const success = new URL(back);
+      success.searchParams.set("i", id);
+      // Stripe가 {CHECKOUT_SESSION_ID}를 세션 id로 바꿔 줌 — URL 인코딩되면 안 바뀌니 문자열로 붙인다.
+      const successUrl = `${success.toString()}&stripe={CHECKOUT_SESSION_ID}`;
+      const cancel = new URL(back);
+      cancel.searchParams.set("i", id);
+      const result = await startCheckout(id, me, keys, { successUrl, cancelUrl: cancel.toString() });
+      if (!result.ok) return bad(request, result.error, result.error === "NOT_FOUND" ? 404 : result.error === "CHECKOUT_FAILED" ? 502 : 409, { message: result.message });
+      return jsonWithCors(request, { provider: "stripe", url: result.url });
+    }
+    const open = await readInvoice(id);
+    if (open && open.account === me && (open.currency ?? "krw") !== "krw") return bad(request, "CURRENCY_MISMATCH", 409);
     const result = await startAttempt(id, me);
     if (!result.ok) return bad(request, result.error, result.error === "NOT_FOUND" ? 404 : 409);
     return jsonWithCors(request, {
+      provider: "portone",
       paymentId: result.paymentId,
       storeId: keys.storeId,
       channelKey: keys.channelKey,
@@ -109,10 +127,13 @@ async function handlePOST(request: NextRequest) {
 
   if (action === "list") {
     const invoices = await withNames(await listAll(), today);
-    const sum = (rows: typeof invoices) => rows.reduce((total, row) => total + row.amount, 0);
+    // 합계는 지금 결제 통화의 청구만(결제사를 바꾼 가게의 예전 청구는 빼고).
+    const sum = (rows: typeof invoices) => rows.filter((row) => (row.currency ?? "krw") === currency).reduce((total, row) => total + row.amount, 0);
     return jsonWithCors(request, {
       invoices,
       ready: keys !== null,
+      provider: keys?.provider ?? null,
+      currency,
       totals: {
         open: sum(invoices.filter((i) => i.status === "open")),
         overdue: sum(invoices.filter((i) => i.overdue)),
@@ -137,10 +158,10 @@ async function handlePOST(request: NextRequest) {
     if (targets.length === 0) return bad(request, "NO_TARGET", 400, { missing });
     const created: Invoice[] = [];
     for (const account of targets) {
-      const result = await createInvoice({ account, title: body.title, amount: body.amount, productId: body.productId, due: body.due, note: body.note, by: me });
+      const result = await createInvoice({ account, title: body.title, amount: body.amount, productId: body.productId, due: body.due, note: body.note, by: me, currency });
       if (!result.ok) return bad(request, result.error, 400, { created: created.length });
       created.push(result.invoice);
-      notifyLater([account], { body: `결제 요청 · ${result.invoice.title} ${won(result.invoice.amount)}`, url: payPath(tenantId, result.invoice.id), tag: `pay-${result.invoice.id}` });
+      notifyLater([account], { body: `결제 요청 · ${result.invoice.title} ${invoiceMoney(result.invoice)}`, url: payPath(tenantId, result.invoice.id), tag: `pay-${result.invoice.id}` });
     }
     return jsonWithCors(request, { created: created.length, missing });
   }
@@ -151,13 +172,13 @@ async function handlePOST(request: NextRequest) {
   if (action === "refund") {
     const result = await refundInvoice(id, keys, typeof body.reason === "string" ? body.reason : "");
     if (!result.ok) return bad(request, result.error, result.error === "NOT_FOUND" ? 404 : 409, { message: result.message });
-    notifyLater([result.invoice.account], { body: `환불됐어요 · ${result.invoice.title} ${won(result.invoice.amount)}`, url: payPath(tenantId), tag: `pay-${id}` });
+    notifyLater([result.invoice.account], { body: `환불됐어요 · ${result.invoice.title} ${invoiceMoney(result.invoice)}`, url: payPath(tenantId), tag: `pay-${id}` });
     return jsonWithCors(request, { invoice: result.invoice, passRemoved: result.passRemoved });
   }
   if (action === "remind") {
     const invoice = await readInvoice(id);
     if (!invoice || invoice.status !== "open") return bad(request, "NOT_OPEN", 409);
-    notifyLater([invoice.account], { body: `결제 요청 · ${invoice.title} ${won(invoice.amount)}`, url: payPath(tenantId, id), tag: `pay-${id}` });
+    notifyLater([invoice.account], { body: `결제 요청 · ${invoice.title} ${invoiceMoney(invoice)}`, url: payPath(tenantId, id), tag: `pay-${id}` });
     return jsonWithCors(request, { ok: true });
   }
   if (action === "check") {
@@ -166,6 +187,22 @@ async function handlePOST(request: NextRequest) {
   }
 
   return bad(request, "UNKNOWN_ACTION");
+}
+
+/** Stripe 결제 뒤 돌아올 주소 — 화면이 보낸 주소는 이 요청과 같은 출처일 때만, 아니면 이 서버의 /pay. */
+function returnUrl(request: NextRequest, raw: unknown, tenant: string): string {
+  const own = new URL(payPath(tenant), request.nextUrl.origin);
+  if (typeof raw !== "string") return own.toString();
+  try {
+    const url = new URL(raw);
+    const origin = request.headers.get("origin") ?? request.nextUrl.origin;
+    if ((url.protocol === "https:" || url.protocol === "http:") && url.origin === origin) {
+      for (const name of ["i", "stripe"]) url.searchParams.delete(name);
+      url.hash = "";
+      return url.toString();
+    }
+  } catch {}
+  return own.toString();
 }
 
 export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });
