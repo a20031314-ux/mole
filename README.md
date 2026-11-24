@@ -1,6 +1,6 @@
 # appgongbang-engine
 
-앱공방의 앱 엔진입니다. 학원·체대입시·헬스장·커뮤니티 같은 조직 운영 시스템과 서비스 앱(회원 연결 등)을 서버 하나에서 가게(테넌트)별로 돌리고, 가게마다 업종(`src/lib/industry.ts`)과 모듈(`src/lib/modules.ts`)을 켜고 끕니다. 판매·소개 사이트는 별도 저장소 `software-market`(https://apps.languagebank.net).
+앱공방의 앱 엔진입니다. **기능 모듈을 켜고 꺼서 고객 이름의 앱을 만드는 엔진**이고, 업종(학원·체대입시·헬스장·동호회·회원 연결 등)은 모듈 조합의 출발점일 뿐입니다. 서버 하나에서 가게(테넌트)별로 돌리고, 가게마다 업종(`src/lib/industry.ts`)과 모듈(`src/lib/modules.ts`)을 켜고 끕니다. 영어앱에서 더 옮길 수 있는 모듈 후보는 [docs/MODULE-CANDIDATES.md](docs/MODULE-CANDIDATES.md). 판매·소개 사이트는 별도 저장소 `software-market`(https://apps.languagebank.net).
 
 처음에는 데이팅 앱(서로 좋아요를 누르면 대화가 열림) + 지역 번개 모임으로 시작해 저장소 이름이 `dating`이었습니다(2026-11-16 `appgongbang-engine`으로 바꿈, 옛 주소는 GitHub가 넘겨줌). 영어 학습 앱 [english-chat-mvp-android](https://github.com/a20031314-ux/english-chat-mvp-android)의 **커뮤니티 기능(계정·1:1 메시지·차단·신고·성인 본인인증)** 을 가져와 그 위에 얹었습니다.
 
@@ -57,7 +57,7 @@
 
 원본 테스트도 함께 옮겨 통과를 확인했습니다(`kv`·`account`·`dmStore`·`groupStore`·`socialStore`·`presenceStore`·`profileFacts`·`countries`·`dmSeen`).
 
-**가져오지 않은 것:** 학습 기능 전부(채팅 튜터·통화·커리큘럼·영상), 결제(RevenueCat)·포인트·광고, 말하는 방(Room)·게시판·팔로우, 단체방의 팀·워크스페이스 화면, 화면 컴포넌트(`components/rooms/*` — 학습 기능과 얽혀 있어 새로 만들었습니다).
+**아직 안 옮긴 것(모듈 후보):** 처음엔 데이팅 앱에 필요한 것만 옮겼을 뿐, 아래는 "안 쓰기로 한 것"이 아니라 **범용 모듈로 옮길 수 있는 후보**입니다 — 학습 기능(AI 채팅·음성 통화·문제은행·첫 측정·영상 자막), 인앱 구독(RevenueCat)·포인트·광고, 음성 채팅방(Room)·1:1 영상통화·방 게임, 게시판·팔로우·이모티콘, 팀 워크스페이스, 사진 Blob 저장, 화면 14개 언어, AI 호출 표·사용량 계량, 친구 초대 보상, 의견 보내기, 업데이트 알림. 후보마다 영어앱 코드 위치·엔진에 있는 것·옮기는 정도·쓸 수 있는 업종은 [docs/MODULE-CANDIDATES.md](docs/MODULE-CANDIDATES.md). 화면 컴포넌트(`components/rooms/*`)는 학습 기능과 얽혀 있어 새로 만들었습니다.
 
 ## 새로 만든 것
 
