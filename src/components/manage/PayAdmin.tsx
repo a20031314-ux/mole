@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { copyText } from "@/lib/copy";
 import { payAdmin, type AdminInvoice } from "@/lib/pay/client";
-import { STATUS_LABELS, won } from "@/lib/pay/rules";
+import { STATUS_LABELS, invoiceMoney, productAmount } from "@/lib/pay/rules";
+import { formatMoney, minorPerMajor, toMinor } from "@community/core/money.ts";
 import { bookAdmin } from "@/lib/book/client";
 import { dayLabel, ymdOf, type PassProduct } from "@/lib/book/rules";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
@@ -12,7 +13,7 @@ import { Section } from "./parts";
 /**
  * 가게 관리자 "청구" 탭(회원 결제 모듈): 합계(결제 전·미납·이번 달) → 청구 만들기(회원 전체 또는 아이디들,
  * 이용권 종류를 고르면 결제될 때 이용권 자동 발급) → 목록(결제 전·미납·결제됨·전체, 다시 알림·결제 확인·링크 복사·취소·환불).
- * 결제는 가게 명의 PG(운영자가 /ops에서 키를 넣음).
+ * 결제는 가게 명의 PG(포트원 또는 Stripe, 운영자가 /ops에서 키를 넣음). 금액은 가게 결제 통화로.
  */
 type Filter = "open" | "overdue" | "paid" | "all";
 
@@ -51,16 +52,16 @@ export function PayAdmin({ tenant, book }: { tenant: string; book: boolean }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-2 text-center">
-        <Total label="결제 전" value={data.totals.open} />
-        <Total label="미납" value={data.totals.overdue} alert={data.totals.overdue > 0} />
-        <Total label="이번 달 결제" value={data.totals.paidThisMonth} />
+        <Total label="결제 전" value={data.totals.open} currency={data.currency} />
+        <Total label="미납" value={data.totals.overdue} currency={data.currency} alert={data.totals.overdue > 0} />
+        <Total label="이번 달 결제" value={data.totals.paidThisMonth} currency={data.currency} />
       </div>
       {!data.ready && <p className="text-[14px] text-rose">결제 준비 중 — 가게 PG 키가 없어요(운영자)</p>}
       {notice && <p className="text-[14px] text-marigold">{notice}</p>}
       <ErrorLine error={error} />
 
       <Section title="청구 만들기">
-        <CreateForm products={products} busy={busy} onCreate={(input) => run(async () => {
+        <CreateForm products={products} currency={data.currency} busy={busy} onCreate={(input) => run(async () => {
           const r = await payAdmin.create(input);
           setNotice(`${r.created}명에게 보냄${r.missing.length ? ` · 못 찾음 ${r.missing.join(", ")}` : ""}`);
         })} />
@@ -93,16 +94,16 @@ export function PayAdmin({ tenant, book }: { tenant: string; book: boolean }) {
   );
 }
 
-function Total({ label, value, alert }: { label: string; value: number; alert?: boolean }) {
+function Total({ label, value, currency, alert }: { label: string; value: number; currency: string; alert?: boolean }) {
   return (
     <div className="rounded-2xl border border-line px-2 py-3">
       <p className="text-[12px] text-muted">{label}</p>
-      <p className={`font-semibold ${alert ? "text-rose" : ""}`}>{won(value)}</p>
+      <p className={`font-semibold ${alert ? "text-rose" : ""}`}>{formatMoney(value, currency)}</p>
     </div>
   );
 }
 
-function CreateForm({ products, busy, onCreate }: { products: PassProduct[]; busy: boolean; onCreate: (input: Parameters<typeof payAdmin.create>[0]) => Promise<void> }) {
+function CreateForm({ products, currency, busy, onCreate }: { products: PassProduct[]; currency: string; busy: boolean; onCreate: (input: Parameters<typeof payAdmin.create>[0]) => Promise<void> }) {
   const [everyone, setEveryone] = useState(false);
   const [targets, setTargets] = useState("");
   const [productId, setProductId] = useState("");
@@ -110,6 +111,7 @@ function CreateForm({ products, busy, onCreate }: { products: PassProduct[]; bus
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState("");
   const product = products.find((p) => p.id === productId);
+  const cents = minorPerMajor(currency) > 1;
 
   return (
     <div className="space-y-3">
@@ -133,7 +135,7 @@ function CreateForm({ products, busy, onCreate }: { products: PassProduct[]; bus
             {products.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {p.price > 0 ? ` · ${won(p.price)}` : ""}
+                {p.price > 0 ? ` · ${formatMoney(productAmount(p.price, currency) ?? 0, currency)}` : ""}
               </option>
             ))}
           </select>
@@ -143,8 +145,14 @@ function CreateForm({ products, busy, onCreate }: { products: PassProduct[]; bus
         <Field label="항목">
           <input className={inputClass} maxLength={40} placeholder={product?.name ?? "11월 회비"} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field label="금액(원)">
-          <input className={inputClass} inputMode="numeric" placeholder={product?.price ? String(product.price) : ""} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+        <Field label={`금액(${currency === "krw" ? "원" : currency.toUpperCase()})`}>
+          <input
+            className={inputClass}
+            inputMode={cents ? "decimal" : "numeric"}
+            placeholder={product?.price ? String(product.price) : ""}
+            value={amount}
+            onChange={(e) => setAmount(cents ? e.target.value.replace(/[^0-9.]/g, "").replace(/(\.\d{0,2}).*$/, "$1") : e.target.value.replace(/\D/g, ""))}
+          />
         </Field>
       </div>
       <Field label="기한">
@@ -157,7 +165,7 @@ function CreateForm({ products, busy, onCreate }: { products: PassProduct[]; bus
             targets: everyone ? "all" : targets.split(/[,\s]+/).filter(Boolean),
             productId: productId || undefined,
             title: title.trim() || undefined,
-            amount: amount ? Number(amount) : undefined,
+            amount: amount ? (toMinor(Number(amount), currency) ?? undefined) : undefined,
             due: due ? due.replaceAll("-", "") : undefined,
           }).then(() => {
             setTargets("");
@@ -190,7 +198,7 @@ function InvoiceRow({ invoice, tenant, busy, run }: { invoice: AdminInvoice; ten
             {invoice.by === "self" && " · 직접 구매"}
           </p>
         </div>
-        <p className="shrink-0 font-semibold">{won(invoice.amount)}</p>
+        <p className="shrink-0 font-semibold">{invoiceMoney(invoice)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-[13px]">
         {invoice.status === "open" && (

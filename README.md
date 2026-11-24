@@ -146,7 +146,7 @@
 | `book:v1:s:<시간표>.<YYYYMMDD>` · `book:v1:mine:<계정>` (가게별) | 회차 예약(계정·시각·쓴 이용권·출석 시각)·대기(순서대로), 내가 예약·대기한 회차(점수 = 시작) | 회차 뒤 120일 / 계정 삭제까지 |
 | `book:v1:visits:<YYYYMM>` · `book:v1:in:<계정>:<날>` · `book:v1:desk` · `book:v1:lock` (가게별) | 출석 기록(계정·시각·회차 또는 자유 이용·이용권·QR/직접), 그날 출석했는지, 매장 출석 QR 키, 예약·취소·출석을 하나씩 처리하는 잠금 | 400일 / 2일 / 바꿀 때까지 / 5초 |
 | `role:v1:staff` (가게별) | 직원 역할 `{id, role: manager \| staff, at, by}` 최대 100명(관리자는 가게 설정 `owners`) | 지울 때까지 |
-| `pay:v1:i:<청구>` · `pay:v1:all` · `pay:v1:mine:<계정>` · `pay:v1:lock:<청구>` (가게별) | 청구서(받는 사람·항목·금액·상태 open/paid/canceled/refunded·기한·이용권 종류·발급한 이용권·결제 시도 paymentId 10개·결제 시각·카드), 전체·내 청구 목록(점수 = 만든 시각), 결제 확인·환불 잠금 | 지울 때까지 / 10초 |
+| `pay:v1:i:<청구>` · `pay:v1:all` · `pay:v1:mine:<계정>` · `pay:v1:lock:<청구>` (가게별) | 청구서(받는 사람·항목·금액(통화의 가장 작은 단위)·통화(없으면 원)·상태 open/paid/canceled/refunded·기한·이용권 종류·발급한 이용권·결제 시도 10개(포트원 paymentId / Stripe 세션 id)·환불용 id(Stripe PaymentIntent)·결제 시각·카드), 전체·내 청구 목록(점수 = 만든 시각), 결제 확인·환불 잠금 | 지울 때까지 / 10초 |
 | `paykeys:v1:<가게>` | 회원 결제용 가게 PG 키(상점 아이디·채널 키·**암호화한** API 비밀 키) — 운영자만 | 지울 때까지 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
@@ -156,6 +156,8 @@
 **예약·이용권·출석 모듈(`book`, 헬스장·PT·필라테스·클래스)**: 회원 "예약" 탭 — 내 이용권(남은 횟수·끝 날짜), 내 예약, 날짜 → 그날 수업(남은 자리, 예약 / 자리 없으면 대기 / 취소). 예약하면 횟수권 1회 차감(기간권은 그대로), 취소 마감(기본 시작 3시간 전) 전에 취소하면 돌려받고 그 뒤면 묻고 안 돌려줌, 노쇼는 그대로. 빈자리가 나면 대기 앞 사람부터 쓸 수 있는 이용권으로 자동 예약 + 알림. 예약은 오늘부터 정한 날 수(기본 7일)까지. 출석: 매장에 붙인 QR(`/checkin?t=<가게>&k=<키>`)을 휴대폰 카메라로 → 지금(시작 1시간 전~끝) 내 예약 수업이면 그 수업 출석, 아니면 자유 이용으로 1회 차감(기간권은 그대로), 하루 한 번. 로그인 전에 찍으면 로그인·시작 화면 뒤 30분 안에 다시 출석 화면으로. 가게 관리자 "예약" 탭: 오늘(날짜 넘기기, 수업별 예약·대기 명단, 출석 표시, 관리자 취소 = 늘 1회 돌려줌 + 알림, 그날 출석 기록), 회원 이용권(이름 찾기, 발급 → 알림, 남은 횟수·끝 날짜 고치기, 지우기), 시간표(요일·시작·길이·정원·강사, 켜기/끄기 — 앞으로 예약이 있으면 못 지움), 이용권 종류(판매 중/꺼짐), 출석 QR(인쇄·주소 복사·QR 바꾸기 = 옛 QR 무효), 설정. 결제는 이 모듈이 하지 않음(이용권은 관리자가 발급). 예약·취소·출석은 가게 단위 잠금으로 하나씩 처리해 마지막 자리가 겹쳐 빠지지 않음. 규칙 `src/lib/book/rules.ts`, 저장 `src/lib/server/bookStore.ts`.
 **역할·권한**(`core/server/staffStore.ts` 누가 무슨 역할, `src/lib/roles.ts` 무엇을 할 수 있는지): 관리자(가게 `owners`, 운영자가 정함) · 매니저 · 강사·코치. 관리자가 `/admin` "직원" 탭에서 아이디·이메일로 매니저·강사를 정함. 매니저 = 직원 정하기·결제·가게 꾸미기 빼고 전부(회원 정지·신고·사용량·알림·학습·기록·예약 관리), 동호회 운영진(공지·가입 승인)도 됨. 강사·코치 = 학습·기록 전부, 예약은 오늘 명단·출석 표시·회원 이용권 보기·출석 QR 보기, 회원 목록 보기(정지 못 함). 관리자 화면은 역할에 맞는 탭만 보이고, 서버도 동작마다 막음(403 `NOT_ALLOWED`). 지점 구분은 아직 없음(지점마다 가게).
 **회원 결제 모듈(`pay`)**(`core/server/memberPay.ts` PG 키·포트원 확인·환불, `src/lib/server/payStore.ts` 청구): 회원이 **가게 명의 PG**로 가게에 돈을 냄(사장님 월 요금의 운영자 PG와 따로). 가게 관리자·매니저 "청구" 탭 — 합계(결제 전·미납·이번 달 결제), 청구 만들기(고른 사람 또는 회원 전체 = 이 가게 앱을 쓴 사람, 관리자·직원 빼고 / 이용권 종류를 고르면 결제될 때 이용권 자동 발급 / 항목·금액·기한), 목록(결제 전·미납·결제됨·전체, 다시 알림·링크 복사·결제 확인·취소·전액 환불). 청구하면 그 사람에게 알림(누르면 `/pay`). 회원 `/pay?t=<가게>&i=<청구>`(내 정보 "결제", 예약 탭 "이용권 사기"에서도) — 결제 전 청구(기한 지나면 빨갛게), 판매 중인 이용권 직접 사기, 지난 내역. 결제: 서버가 결제 시도마다 paymentId를 만들고 → 포트원 결제 창 → **서버가 포트원에서 그 결제를 직접 읽어** PAID·금액·KRW가 청구와 같을 때만 결제됨(화면이 보낸 값은 안 믿음) → 이용권 발급. 모바일은 결제 뒤 돌아온 주소에서 확인, 창을 닫아 버렸으면 "결제 확인"으로 최근 시도를 다시 확인. 환불은 포트원 전액 취소 + 안 쓴 이용권은 지움(쓴 것은 관리자가 고침). **PG 키**: 운영자 화면 가게 "돈" 칸에 상점 아이디·채널 키·API 비밀 키(비밀 키는 `PAY_KEYS_SECRET`으로 AES-256-GCM 암호화, 다시 안 보여 줌). 없으면 환경 변수 `PAY_PORTONE_API_SECRET`·`NEXT_PUBLIC_PAY_PORTONE_STORE_ID`·`NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY`(납품형) — 여러 가게가 같이 쓰는 서버에서는 기본 가게(main)만, `PAY_ENV_ALL_TENANTS=1`이면 전부. 키가 없으면 "결제 준비 중". 채널을 테스트 채널로 두면 돈이 안 나감. `/pay`는 웹 전용(앱에서는 브라우저로). 포트원 웹훅은 아직 없음(돌아온 주소·"결제 확인"으로 맞춤).
+**Stripe(해외 가게)**(`core/server/stripePay.ts`, SDK 없이 REST): 가게마다 결제사는 포트원 또는 Stripe 하나. 운영자 화면 "돈" 칸에서 Stripe를 고르고 비밀 키(`sk_test_`/`sk_live_`, `rk_` 제한 키도)·웹훅 서명 비밀 값(`whsec_`, 선택)·통화(USD·EUR·GBP·CAD·AUD 등, `core/money.ts`)를 넣음(포트원 키는 대신 지워짐, 비밀 값 둘 다 암호화). 청구는 만들 때 가게 결제 통화로 정해지고 금액은 그 통화의 가장 작은 단위(달러면 센트, 관리자 입력은 $29.50처럼). 이용권 가격(예약 모듈)은 큰 단위 정수(달러)로 읽어 바꿈. 결제: 서버가 Checkout Session을 만들어(금액·통화·청구 id를 서버가 정함, 시도 표시를 멱등 키로) → 회원은 Stripe 결제 페이지 → `?i=<청구>&stripe=<세션>`으로 돌아오면 확인, 또는 웹훅 `/api/pay/stripe?t=<가게>`(이벤트 `checkout.session.completed`·`async_payment_succeeded`, 서명 확인 5분) → 어느 쪽이든 **서버가 Stripe에서 세션을 다시 읽어** paid·금액·통화·청구 id가 맞을 때만 결제됨. 환불은 PaymentIntent 전액 환불. 돌아올 주소는 요청과 같은 출처만(아니면 이 서버 `/pay`). 통화가 다른 예전 청구(결제사를 바꾼 가게)는 결제 시작 때 `CURRENCY_MISMATCH` — 취소하고 다시 청구. 관리자 합계는 지금 통화의 청구만. 정기결제(월 회비 자동 청구)는 아직 없음. 예약 탭 이용권 가격 표시는 아직 원 표기(영어 화면 작업 때).
+**Stripe 로컬 확인**: `scripts/fake-stripe.py`(상태를 기억하는 가짜 Stripe, 결제됨·웹훅 본문 만들기) + `scripts/e2e-stripe.py`(가게 → 키 → 청구 → 결제 시작 → 서명 틀린/맞는 웹훅 → 환불). 요청 모양은 공식 `stripe-mock`(`go install github.com/stripe/stripe-mock@latest`, `PAY_STRIPE_API_BASE=http://localhost:12111`)으로 Stripe 규격 검사를 통과하는 것까지 확인.
 두 화면은 웹 전용 — 앱(APK)에는 싣지 않음(`scripts/build-capacitor.mjs`).
 
 **동호회 모듈(`club`)**: 가게 하나 = 동호회 하나. 홈 탭에 가입(바로 가입/승인제), 공지(관리자), 게시판, 회원 목록·내보내기, 관리자에게 가입 신청 수락. 일정은 모임 모듈(`meet`)을 같이 켜서 씀. 동호회가 켜진 가게는 홈 탭 제목이 가게 이름, 모임 탭 이름이 "일정".
@@ -195,6 +197,7 @@
 | `/api/verify` | `status` · `verify` |
 | `/api/book` | 회원: `home` · `book` · `cancel` · `checkin` · `visits` / 가게 관리자: `board` · `slots` · `slot.save/remove` · `products` · `product.save/remove` · `people` · `passes` · `pass.issue/adjust/remove` · `attend` · `kick` · `settings`/`settings.save` · `desk`/`desk.rotate` · `visits.all` (예약 모듈) |
 | `/api/pay` | 회원: `home` · `buy` · `start` · `confirm` · `cancel` / 관리자·매니저: `list` · `create` · `cancel.any` · `refund` · `remind` · `check` (회원 결제 모듈) |
+| `/api/pay/stripe` | Stripe 웹훅(로그인 없음, `Stripe-Signature` 서명 확인) — 결제 끝 이벤트면 세션을 다시 읽어 결제됨·이용권 발급 |
 | `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
@@ -251,6 +254,8 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 알림 | 웹 푸시 키(`node scripts/vapid-keys.mjs`로 만들어 직접 넣음, 비밀 키는 서버에만), 연락처 `mailto:…`. 없으면 알림 줄·보내기가 숨음. 키를 바꾸면 기존 구독은 다시 켜야 함 |
 | `PAY_KEYS_SECRET` | 회원 결제 | 가게 PG 비밀 키 암호화용(32자 이상, 직접 만들어 넣음 — 바꾸면 저장한 가게 키를 다시 넣어야 함) |
 | `PAY_PORTONE_API_SECRET` / `NEXT_PUBLIC_PAY_PORTONE_STORE_ID` / `NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY` / `PAY_ENV_ALL_TENANTS` | 회원 결제(납품형) | 가게 키가 없을 때 쓰는 PG(구매자 명의). 공유 서버에서는 main만, `PAY_ENV_ALL_TENANTS=1`이면 전부 |
+| `PAY_STRIPE_SECRET_KEY` / `PAY_STRIPE_WEBHOOK_SECRET` / `PAY_STRIPE_CURRENCY` | 회원 결제(납품형, 해외) | 가게 키도 포트원 환경 변수도 없을 때 쓰는 Stripe(구매자 명의). 웹훅 값은 선택, 통화 기본 usd. 같은 main 규칙 |
+| `PAY_STRIPE_API_BASE` | 로컬 확인 전용 | 가짜 Stripe 주소(운영에서는 비움) |
 | `ANTHROPIC_API_KEY` / `LEARN_AI_MODEL` | 학습 📷 사진 질문·📘 정답 사진 | 사진 읽기 AI 키(구매자 키, 사용료 구매자 부담), 모델 기본 `claude-sonnet-5-5`. 없으면 사진 질문·사진으로 문제 넣기·정답 사진 버튼이 숨음(교재 회독 자체는 키 없이 됨). `ANTHROPIC_API_BASE`는 로컬 가짜 서버용(운영에선 비움) |
 | `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
 | `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |

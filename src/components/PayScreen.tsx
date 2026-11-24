@@ -6,7 +6,9 @@ import { refreshAccount } from "@community/core/account/client.ts";
 import { clientTenant } from "@community/core/tenantClient.ts";
 import { appPath } from "@/lib/install";
 import { payApi, payInvoice, takeReturnedPayment, type PayHome } from "@/lib/pay/client";
-import { STATUS_LABELS, overdue, won, type Invoice } from "@/lib/pay/rules";
+import { STATUS_LABELS, invoiceMoney, overdue, productAmount, type Invoice } from "@/lib/pay/rules";
+import { formatMoney } from "@community/core/money.ts";
+
 import { dayLabel } from "@/lib/book/rules";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { PENDING_CHECKIN } from "./CheckinScreen";
@@ -14,7 +16,7 @@ import { Button, ErrorLine } from "./ui";
 
 /**
  * 결제(/pay?t=<가게>&i=<청구>) — 알림·관리자가 보낸 링크·앱 안 "결제"에서 열린다.
- * 결제 전 청구(미납 표시) → 결제 창(포트원) → 서버 확인. 판매 중인 이용권 사기. 지난 내역.
+ * 결제 전 청구(미납 표시) → 결제 창(포트원) 또는 결제 페이지(Stripe) → 서버 확인. 판매 중인 이용권 사기. 지난 내역.
  * 로그인 전이면 키를 잠깐 두고 앱으로 → 로그인 뒤 다시 이리로(App.tsx, 출석과 같은 자리).
  */
 const noSubscribe = () => () => {};
@@ -65,6 +67,7 @@ export function PayScreen() {
     setNotice("");
     try {
       const result = await payInvoice(invoice.id, account.id);
+      if ("redirected" in result) return;
       if ("error" in result) setError(new Error(result.error === "CANCELED" ? "CANCELED" : "PAY_FAILED"));
       else setNotice(result.issued ? "결제했어요 · 이용권이 들어왔어요" : "결제했어요");
     } catch (caught) {
@@ -137,7 +140,7 @@ export function PayScreen() {
                         {invoice.due ? `${dayLabel(invoice.due)}까지${overdue(invoice, home.today) ? " · 기한 지남" : ""}` : "기한 없음"}
                       </p>
                     </div>
-                    <p className="shrink-0 font-semibold">{won(invoice.amount)}</p>
+                    <p className="shrink-0 font-semibold">{invoiceMoney(invoice)}</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <Button className="h-10 px-5 text-[14px]" disabled={busy || !home.ready} onClick={() => void pay(invoice)}>
@@ -180,7 +183,7 @@ export function PayScreen() {
                         })
                       }
                     >
-                      {won(p.price)}
+                      {formatMoney(productAmount(p.price, home.currency) ?? 0, home.currency)}
                     </Button>
                   </li>
                 ))}
@@ -196,7 +199,7 @@ export function PayScreen() {
                   <li key={invoice.id} className="flex justify-between gap-3 py-2.5">
                     <span>{invoice.title}</span>
                     <span className="text-muted">
-                      {won(invoice.amount)} · {STATUS_LABELS[invoice.status]}
+                      {invoiceMoney(invoice)} · {STATUS_LABELS[invoice.status]}
                     </span>
                   </li>
                 ))}
