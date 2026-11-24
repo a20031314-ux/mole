@@ -182,6 +182,8 @@
 **헬스장 장면 스크린샷**(판매 사이트 `software-market` `/demo/gym`용, 로컬 서버 전용): `scripts/fake-portone.py`(가짜 포트원, 결제됨 장면용) + 시계 옮기기 서버 → `scripts/gym-demo-seed.py`(가상 헬스장 `gym-shots` "모아 피트니스": 이용권 4종·시간표 6개·관리자/매니저/코치·회원 24명, 가장 최근 평일 하루의 예약·QR 출석·코치 출석 표시를 그날 시계로, 앞으로 수업 예약(정원 찬 수업 대기), 청구 결제됨·결제 전·기한 지남) → `scripts/gym-demo-shots.py`(장면 `book-*`·`checkin-*`·`pay-*`·`manage-*`). 예약·결제·역할 모듈이 다 들어간 코드로 찍는다. 순서는 파일 머리 주석.
 **동호회 장면 스크린샷**(판매 사이트 `software-market` `/demo/club`용, 로컬 서버 전용): `scripts/club-demo-seed.py`가 가상 동호회 `club-shots`(승인제, 운영진 2·회원 18·가입 신청 3·방문자 1, 공지 2·게시글 8, 다가오는 정모 3개와 단체방 대화)를 만들고 `scripts/club-demo-shots.py`가 장면(`join-*`·`meet-*`·`board-*`·`admin-*`)을 찍습니다. 글·채팅 시각이 모두 "방금"이 되지 않게 서버를 `NODE_OPTIONS="--require ./scripts/demo-clock.cjs"`·`DEMO_CLOCK_FILE`로 띄우고, 스크립트가 글마다 서버 시계를 과거로 옮겨 놓고 씁니다(배포 서버에서는 쓰지 않음). 순서는 두 파일 머리 주석.
 
+**모듈 소개 이미지**(판매 사이트 첫 페이지 모듈 카드를 누르면 뜨는 화면, `software-market` `img/mod/`): `scripts/module-demo-seed.py`가 업종 색 없는 가상 모임 `module-shots`("샘플 모임", 동호회와 같은 흐름)를 만들고 `scripts/module-demo-shots.py`가 회원·가입, 공지, 모임 일정, 단체 채팅, 관리자 사용량, 설치 링크를 기능 영역만 잘라 찍습니다(`/tmp/module-shots/*.jpg`). 서버 띄우는 법은 동호회 장면과 같습니다.
+
 **사장님 월 요금**(`core/server/billing.ts`, 포트원 V2 빌링키): 운영자가 가게 월 요금을 정함 → 가게 관리자가 `/admin` "결제"에서 카드 등록 → 서버가 포트원에서 빌링키를 확인하고 바로 첫 달 결제 → 매일 크론(`/api/billing/cron`)이 결제일이 된 가게를 결제. 실패하면 다음 날 다시(최대 3번), 그 뒤엔 `past_due`로 두고 운영자가 판단(가게를 자동으로 멈추지 않음). 해지하면 포트원 빌링키도 지움. **결제 채널을 테스트 채널로 두면 돈이 나가지 않음.**
 
 ### API
