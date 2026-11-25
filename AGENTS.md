@@ -6,6 +6,7 @@
 - 영어앱(`english-chat-mvp-android`) 기능은 **모듈 후보 창고**다(`docs/MODULE-CANDIDATES.md`). 학습·데이팅 맥락에서 쓰였다는 것은 옮기지 않을 이유가 아니다. 영어앱은 운영 중이라 읽기만 하고, 옮긴 모듈은 엔진에 만든다. 후보를 옮기면 그 표의 줄을 "엔진에 지금"에 반영한다.
 - 프로젝트 설명·구조·원본 대응표는 `README.md`. 기능·저장 키·API가 바뀌면 같은 커밋에서 README를 고친다.
 - 공용 코어는 `packages/core/src/`(구조·연결 지점·원칙은 `docs/CORE.md`). 코어는 앱 코드(`src/`)를 가져오지 않는다 — 앱마다 다른 규칙은 `src/lib/server/hooks.ts`로 넘긴다. 코어를 고치면 모든 앱에 영향이 가니 테스트를 같이 고친다.
+- 환경 변수를 새로 읽거나 지우면 같은 커밋에서 키 명세(`packages/core/src/keys.ts` 코어 / `src/lib/keys/appKeys.ts` 앱, 모듈 것이면 `src/lib/modules.ts`의 `keys`)를 고치고 `npm run keys`. `.env.example`·`docs/KEYS.md`는 손으로 고치지 않는다(`npm test`가 어긋남을 잡는다).
 - 이름·앱 id·문구·켤 기능은 `brand.config.ts`, 색은 `src/brand.css`. 화면에 앱 이름·색을 직접 쓰지 않는다.
 - 색·글꼴은 `src/brand.css`·`src/app/globals.css` 토큰(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 쓴다. 장미색은 하트·매칭에만.
 - 화면 안에 기능 설명 글을 넣지 않는다(상태·오류·버튼 이름만). 하단 탭은 아이콘만, 이름은 aria-label.

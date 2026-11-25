@@ -227,7 +227,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test          # 단위 테스트 173개
+npm test          # 단위 테스트(키 명세 검사 포함)
 npm run typecheck
 npm run lint
 npm run build     # 웹·API (Vercel이 쓰는 빌드)
@@ -240,32 +240,22 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 1. Vercel에서 이 레포를 가져옵니다(빌드 명령 `npm run build` 그대로).
 2. Upstash Redis를 연결합니다(Vercel Marketplace → Upstash → `KV_REST_API_URL`·`KV_REST_API_TOKEN`이 자동으로 들어감).
 3. 서버 지역은 `vercel.json`에서 도쿄(`hnd1`) — Redis(`dating-redis`)도 도쿄라 둘이 가깝다.
-4. 환경 변수를 넣습니다.
+4. 환경 변수를 넣습니다. **전체 목록·발급처·형식·없을 때는 [`docs/KEYS.md`](docs/KEYS.md)**(자동 생성), 빈 틀은 `.env.example`(자동 생성).
+   최소: `KV_REST_API_URL`·`KV_REST_API_TOKEN`(2번에서 자동), `AUTH_SECRET`·`CRON_SECRET`(긴 임의 문자열). 나머지는 켠 모듈·기능에 따라.
 
-| 변수 | 필요 | 설명 |
-|---|---|---|
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | 필수 | 저장소 |
-| `AUTH_SECRET` | 권장 | 로그인 토큰 서명 키(긴 임의 문자열). 없으면 KV 토큰에서 만듦 |
-| `ALLOWED_ORIGINS` | 웹 도메인 쓸 때 | CORS 허용 주소, 쉼표로 여러 개 |
-| `GOOGLE_WEB_CLIENT_ID` | Google 로그인 쓸 때 | 쉼표로 여러 개 |
-| `RESEND_API_KEY` / `AUTH_EMAIL_FROM` | 이메일 로그인 쓸 때 | `AUTH_EMAIL_LOG_ONLY=1`이면 메일 대신 서버 로그 |
-| `APP_NAME` | 선택 | 로그인 메일 제목의 앱 이름 |
-| `ADULT_VERIFY_REQUIRED` | 출시 때 `1` | 본인인증한 사람끼리만 |
-| `PORTONE_API_SECRET` | 본인인증 | 서버에만 |
-| `NEXT_PUBLIC_PORTONE_STORE_ID` / `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 본인인증 | 앱에 들어가는 공개 값 |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 알림 | 웹 푸시 키(`node scripts/vapid-keys.mjs`로 만들어 직접 넣음, 비밀 키는 서버에만), 연락처 `mailto:…`. 없으면 알림 줄·보내기가 숨음. 키를 바꾸면 기존 구독은 다시 켜야 함 |
-| `PAY_KEYS_SECRET` | 회원 결제 | 가게 PG 비밀 키 암호화용(32자 이상, 직접 만들어 넣음 — 바꾸면 저장한 가게 키를 다시 넣어야 함) |
-| `PAY_PORTONE_API_SECRET` / `NEXT_PUBLIC_PAY_PORTONE_STORE_ID` / `NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY` / `PAY_ENV_ALL_TENANTS` | 회원 결제(납품형) | 가게 키가 없을 때 쓰는 PG(구매자 명의). 공유 서버에서는 main만, `PAY_ENV_ALL_TENANTS=1`이면 전부 |
-| `PAY_STRIPE_SECRET_KEY` / `PAY_STRIPE_WEBHOOK_SECRET` / `PAY_STRIPE_CURRENCY` | 회원 결제(납품형, 해외) | 가게 키도 포트원 환경 변수도 없을 때 쓰는 Stripe(구매자 명의). 웹훅 값은 선택, 통화 기본 usd. 같은 main 규칙 |
-| `PAY_STRIPE_API_BASE` | 로컬 확인 전용 | 가짜 Stripe 주소(운영에서는 비움) |
-| `ANTHROPIC_API_KEY` / `LEARN_AI_MODEL` | 학습 📷 사진 질문·📘 정답 사진 | 사진 읽기 AI 키(구매자 키, 사용료 구매자 부담), 모델 기본 `claude-sonnet-5-5`. 없으면 사진 질문·사진으로 문제 넣기·정답 사진 버튼이 숨음(교재 회독 자체는 키 없이 됨). `ANTHROPIC_API_BASE`는 로컬 가짜 서버용(운영에선 비움) |
-| `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 사장님 월 요금 | 빌링키 발급 채널(처음엔 테스트 채널). 서버는 `PORTONE_API_SECRET`을 같이 씀 |
-| `NEXT_PUBLIC_API_BASE` | 앱 빌드 | 앱이 부를 서버 주소, 예: `https://dating-app.vercel.app` |
-| `TENANT_ROOT_DOMAIN` | 가게별 주소 쓸 때 | 예: `example.com`이면 `club.example.com` → 가게 `club`. 와일드카드 도메인 연결 필요 |
-| `NEXT_PUBLIC_TENANT` | 가게 전용 앱 빌드 | 그 가게 id. 비우면 주소 `?t=` 또는 서버가 정함 |
-| `NEXT_PUBLIC_SERVICE` | 혼자 쓰기 서비스 배포 | `src/services.ts`의 서비스 id(예: `exam-book`). 넣으면 그 배포의 `/`가 서비스 화면, `/api/solo`는 그 서비스만. 가게 서버에서는 비움 |
-| `OPS_KEY` | 운영자 화면 쓸 때 | 긴 임의 문자열. `/ops`에서 이 값을 넣어 들어감. 없으면 운영자 기능이 닫힘 |
-| `CRON_SECRET` | 권장 | 지운 계정 정리(매주 일요일 18:17 UTC)·월 요금 결제(매일 01:13 UTC = 한국 10:13)가 이 값으로 확인(`vercel.json` crons). 없으면 둘 다 돌지 않음 |
+### 키 명세 (환경 변수)
+
+서버·앱이 읽는 환경 변수는 **키 명세 한 곳**에 적습니다 — 나중에 "키 시트"(발급 링크·입력칸·확인·저장 위치를 한 화면에)가 이 표를 읽습니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `packages/core/src/keys.ts` | 코어가 읽는 키(`CORE_KEYS`): 종류(직접 발급 비밀·공개 / 연결 버튼 / 자동 생성 / 설정값 / 로컬 확인 전용), 필요도, 용도, 없으면, 발급처, 형식 검사. 플랫폼이 넣는 값은 `SYSTEM_ENV` |
+| `src/lib/keys/appKeys.ts` | 이 앱이 읽는 키(`APP_KEYS`, 예: 학습 AI) |
+| `src/lib/modules.ts` `keys` | 그 모듈이 쓰는 키. 모듈에 안 묶인 키는 모든 앱의 기본. `keysFor(켠 모듈, MODULES)`(`src/lib/keys/registry.ts`)가 조합에 필요한 키만 고른다 |
+| `npm run keys` | `.env.example`·`docs/KEYS.md`를 다시 만든다(`-- --list`: 코드가 읽는데 명세에 없는 키) |
+| `src/lib/keys/keys.test.ts` | 코드가 읽는 환경 변수가 명세에 없거나, 명세에만 있고 안 쓰이거나, `NEXT_PUBLIC_` 키가 비밀로 적혔거나, 두 파일이 명세와 다르면 `npm test` 실패 |
+
+새 환경 변수를 코드에 쓰면 같은 커밋에서 명세에 줄을 더하고 `npm run keys`.
 
 ## 안드로이드 앱
 

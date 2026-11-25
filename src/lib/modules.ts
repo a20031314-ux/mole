@@ -13,16 +13,34 @@ import { brand } from "../../brand.config.ts";
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
  *
+ * keys: 그 모듈이 쓰는 환경 변수(키 명세 core/keys.ts·keys/appKeys.ts). 모듈에 안 묶인 키는 모든 앱의 기본.
+ *
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
  */
 export const MODULES: readonly ModuleDef[] = [
-  { id: "dating", label: "데이팅(추천·좋아요·매칭·대화)", billing: "monthly" },
+  { id: "dating", label: "데이팅(추천·좋아요·매칭·대화)", billing: "monthly", keys: ["ADULT_VERIFY_REQUIRED"] },
   { id: "meet", label: "지역 모임", billing: "monthly" },
   { id: "club", label: "동호회(가입·공지·게시판)", billing: "monthly" },
-  { id: "learn", label: "학습(문제은행·반·학생)", billing: "monthly" },
+  { id: "learn", label: "학습(문제은행·반·학생)", billing: "monthly", keys: ["ANTHROPIC_API_KEY", "LEARN_AI_MODEL", "ANTHROPIC_API_BASE"] },
   { id: "record", label: "기록(종목·회차·목표 점수)", billing: "monthly" },
   { id: "book", label: "예약·이용권·출석", billing: "monthly" },
-  { id: "pay", label: "회원 결제(청구·이용권 구매)", billing: "monthly" },
+  {
+    id: "pay",
+    label: "회원 결제(청구·이용권 구매)",
+    billing: "monthly",
+    keys: [
+      "PAY_KEYS_SECRET",
+      "PAY_PORTONE_API_SECRET",
+      "NEXT_PUBLIC_PAY_PORTONE_STORE_ID",
+      "NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY",
+      "PAY_ENV_ALL_TENANTS",
+      "PAY_STRIPE_SECRET_KEY",
+      "PAY_STRIPE_WEBHOOK_SECRET",
+      "PAY_STRIPE_CURRENCY",
+      "PAY_PORTONE_API_BASE",
+      "PAY_STRIPE_API_BASE",
+    ],
+  },
   { id: "comp", label: "대회(대진표·순위표)", billing: "monthly" },
 ] as const;
 

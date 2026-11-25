@@ -1,0 +1,85 @@
+# 키 명세
+
+> 자동 생성 — 손으로 고치지 마세요. 원본은 `packages/core/src/keys.ts`(코어가 읽는 키)와 `src/lib/keys/appKeys.ts`(앱이 읽는 키),
+> 모듈과의 연결은 `src/lib/modules.ts`의 `keys`. 고친 뒤 `npm run keys`. 코드가 읽는 환경 변수가 명세에 없으면 `npm test`가 실패합니다.
+
+종류: **직접 발급(비밀)** 서버에만 · **직접 발급(공개)** 앱에 실려도 됨 · **연결 버튼** Vercel 연동이 자동으로 넣음 · **자동 생성** 무작위로 만들어 넣음 · **설정값** 스위치·주소·이름 · **로컬 확인 전용** 운영에서는 비움.
+
+## 저장소
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `KV_REST_API_URL` | 연결 버튼 | 핵심 | 기본 | 모든 서버 데이터(계정·대화·가게·모듈 기록)를 담는 Upstash Redis 주소 | 메모리에 저장 — 서버가 다시 뜨면 전부 사라짐(개발용) | [Vercel 프로젝트 → Storage → Upstash(Redis) 연결](https://vercel.com/dashboard) · `https://…upstash.io` · 또는 `UPSTASH_REDIS_REST_URL` |
+| `KV_REST_API_TOKEN` | 연결 버튼 | 핵심 | 기본 | 위 저장소 접근 토큰 | 메모리에 저장(개발용) | KV_REST_API_URL과 같이 자동으로 들어옴 · 또는 `UPSTASH_REDIS_REST_TOKEN` |
+| `UPSTASH_REDIS_REST_URL` | 직접 발급(비밀) | 선택 | 기본 | KV_REST_API_URL 대신 — Upstash 콘솔에서 직접 만든 DB를 쓸 때 | KV_* 쌍이 있으면 필요 없음 | [Upstash 콘솔 → Redis DB → REST API](https://console.upstash.com) · `https://…upstash.io` · 또는 `KV_REST_API_URL` |
+| `UPSTASH_REDIS_REST_TOKEN` | 직접 발급(비밀) | 선택 | 기본 | 위 DB 토큰 | KV_* 쌍이 있으면 필요 없음 | Upstash 콘솔 → Redis DB → REST API · 또는 `KV_REST_API_TOKEN` |
+
+## 로그인
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `AUTH_SECRET` | 자동 생성 | 핵심 | 기본 | 로그인 토큰 서명 비밀 | KV 토큰에서 만들어 씀 | 무작위 32바이트 · 바꾸면 모두 로그아웃된다 — 한 번 정하면 그대로 |
+| `GOOGLE_WEB_CLIENT_ID` | 직접 발급(공개) | 기능 | 기본 | Google 로그인(웹 애플리케이션 OAuth 클라이언트 id, 쉼표로 여러 개) | Google 로그인 버튼이 안 보임 | [Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)](https://console.cloud.google.com/apis/credentials) · `…apps.googleusercontent.com` |
+| `RESEND_API_KEY` | 직접 발급(비밀) | 기능 | 기본 | 이메일 코드 로그인 메일 발송(Resend) | 이메일 로그인 불가 | [Resend → API Keys → Create(보내기 권한만)](https://resend.com/api-keys) · `re_…` |
+| `AUTH_EMAIL_FROM` | 설정값 | 기능 | 기본 | 로그인 메일 보내는 주소(Resend에서 인증한 도메인) | 이메일 로그인 불가 | Resend → Domains에서 도메인 인증 후 그 도메인 주소 · `이름 <no-reply@도메인>` |
+| `AUTH_EMAIL_LOG_ONLY` | 로컬 확인 전용 | 선택 | 기본 | 1이면 메일을 보내지 않고 서버 로그에 코드 출력 | 메일로 보냄 |  |
+| `APP_NAME` | 설정값 | 선택 | 기본 | 로그인 메일 제목의 앱 이름(brand.config.ts의 name과 같게) | 기본 이름으로 나감 |  |
+
+## 본인인증
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `ADULT_VERIFY_REQUIRED` | 설정값 | 선택 | 모듈 dating | 1이면 본인인증한 사람끼리만 추천·좋아요 | 본인인증 없이도 됨 |  |
+| `PORTONE_API_SECRET` | 직접 발급(비밀) | 기능 | 기본 | 본인인증 결과 조회 + 사장님 월 요금 결제(포트원 V2, 서버에만) | 본인인증·월 요금 결제 불가 | [포트원 관리자 콘솔 → 결제 연동 → 연동 정보 → V2 API Secret](https://admin.portone.io) |
+| `NEXT_PUBLIC_PORTONE_STORE_ID` | 직접 발급(공개) | 기능 | 기본 | 포트원 상점 id(본인인증·카드 등록 창이 같이 씀) | 본인인증·카드 등록 불가 | [포트원 관리자 콘솔 → 연동 정보 → 상점 아이디](https://admin.portone.io) · `store-…` |
+| `NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY` | 직접 발급(공개) | 기능 | 기본 | 본인인증 채널 키 | 본인인증 불가 | [포트원 관리자 콘솔 → 결제 연동 → 채널 관리 → 본인인증 채널](https://admin.portone.io) · `channel-key-…` |
+| `RANDOM_ENABLED` | 설정값 | 선택 | 기본 | 1이면 랜덤 연결이 돈다(성인인증 계약·법률 확인 뒤) | 랜덤 연결 꺼짐 |  |
+
+## 사장님 월 요금
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY` | 직접 발급(공개) | 기능 | 기본 | 가게 관리자 카드 등록(빌링키 발급) 채널 — 처음엔 테스트 채널 | 카드 등록·월 요금 자동 결제 불가 | [포트원 관리자 콘솔 → 결제 연동 → 채널 관리 → 빌링키 채널](https://admin.portone.io) · `channel-key-…` · 서버는 PORTONE_API_SECRET을 같이 씀 |
+
+## 회원 결제
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `PAY_KEYS_SECRET` | 자동 생성 | 기능 | 모듈 pay | 가게별 PG 비밀 키를 저장소에 암호화해 두는 열쇠(32자 이상) | 가게 PG 키 저장 불가 | 무작위 32바이트 · 바꾸면 저장해 둔 가게 키를 다시 넣어야 한다 |
+| `PAY_PORTONE_API_SECRET` | 직접 발급(비밀) | 선택 | 모듈 pay | 납품형(한 서버 = 한 가게)에서 환경 변수로 넣는 포트원 결제 비밀 | 운영자 화면에서 가게 키를 넣어 씀 | [구매자 포트원 관리자 콘솔 → 연동 정보 → V2 API Secret](https://admin.portone.io) |
+| `NEXT_PUBLIC_PAY_PORTONE_STORE_ID` | 직접 발급(공개) | 선택 | 모듈 pay | 위 결제의 포트원 상점 id | 운영자 화면에서 가게 키를 넣어 씀 | [구매자 포트원 관리자 콘솔 → 연동 정보 → 상점 아이디](https://admin.portone.io) · `store-…` |
+| `NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY` | 직접 발급(공개) | 선택 | 모듈 pay | 위 결제의 결제 채널 키(테스트 채널이면 돈이 안 나감) | 운영자 화면에서 가게 키를 넣어 씀 | [구매자 포트원 관리자 콘솔 → 채널 관리 → 결제 채널](https://admin.portone.io) · `channel-key-…` |
+| `PAY_ENV_ALL_TENANTS` | 설정값 | 선택 | 모듈 pay | 1이면 환경 변수 결제 키를 모든 가게가 씀(아니면 main 가게만) | main 가게만 |  |
+| `PAY_STRIPE_SECRET_KEY` | 직접 발급(비밀) | 선택 | 모듈 pay | 해외 납품형: 포트원이 없을 때 쓰는 Stripe 비밀 키 | Stripe 결제 없음 | [구매자 Stripe 대시보드 → 개발자 → API 키 → 비밀 키](https://dashboard.stripe.com/apikeys) · `sk_test_… / sk_live_…` · 테스트 키(sk_test_)면 돈이 안 나감 |
+| `PAY_STRIPE_WEBHOOK_SECRET` | 직접 발급(비밀) | 선택 | 모듈 pay | Stripe 웹훅 서명 확인 값 | 웹훅 없이 결제 후 조회로만 확인 | [구매자 Stripe 대시보드 → 개발자 → 웹훅 → 엔드포인트 추가 → 서명 비밀](https://dashboard.stripe.com/webhooks) · `whsec_…` |
+| `PAY_STRIPE_CURRENCY` | 설정값 | 선택 | 모듈 pay | Stripe 결제 통화 | usd |  |
+| `PAY_PORTONE_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 pay | 가짜 포트원 주소(scripts/fake-portone.py) | 실제 포트원 |  |
+| `PAY_STRIPE_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 pay | 가짜 Stripe 주소(scripts/fake-stripe.py) | 실제 Stripe |  |
+
+## 알림
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `VAPID_PUBLIC_KEY` | 자동 생성 | 기능 | 기본 | 웹 푸시 공개 키(비밀 키와 쌍) | 알림 줄·보내기가 숨음 | `node scripts/vapid-keys.mjs`로 만듦 · 바꾸면 기존 구독은 다시 켜야 함 |
+| `VAPID_PRIVATE_KEY` | 자동 생성 | 기능 | 기본 | 웹 푸시 비밀 키(서버에만, 공개 키와 쌍) | 알림 꺼짐 | `node scripts/vapid-keys.mjs`로 만듦 |
+| `VAPID_SUBJECT` | 설정값 | 기능 | 기본 | 푸시 보낸 쪽 연락처 | 알림 꺼짐 | `mailto:…` |
+
+## 서버
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `ALLOWED_ORIGINS` | 설정값 | 선택 | 기본 | CORS 허용 웹 주소(쉼표로 여러 개) | 기본 주소만 |  |
+| `NEXT_PUBLIC_API_BASE` | 설정값 | 핵심 | 기본 | 앱(Capacitor) 빌드가 부를 서버 주소 | 앱이 서버를 못 찾음 | `https://…` |
+| `TENANT_ROOT_DOMAIN` | 설정값 | 선택 | 기본 | 가게별 주소(club.example.com → 가게 club)의 뿌리 도메인 | 주소 ?t= 또는 헤더로 가게를 정함 |  |
+| `NEXT_PUBLIC_TENANT` | 설정값 | 선택 | 기본 | 가게 전용 앱 빌드의 가게 id | 주소 ?t= 또는 서버가 정함 |  |
+| `OPS_KEY` | 자동 생성 | 기능 | 기본 | 운영자 화면(/ops) 열쇠 | 운영자 기능이 닫힘 | 무작위 24바이트 |
+| `CRON_SECRET` | 자동 생성 | 핵심 | 기본 | 예약 작업(지운 계정 정리·월 요금 결제)을 Vercel만 부르게 | 예약 작업이 돌지 않음 | 무작위 32바이트 · Vercel이 예약 호출에 Authorization: Bearer 값으로 붙여 보낸다 |
+| `NEXT_PUBLIC_SERVICE` | 설정값 | 선택 | 기본 | 혼자 쓰기 서비스 배포의 서비스 id(src/services.ts, 예: exam-book) | 가게 서버로 동작 |  |
+
+## 학습 AI
+
+| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |
+|---|---|---|---|---|---|---|
+| `ANTHROPIC_API_KEY` | 직접 발급(비밀) | 기능 | 모듈 learn | 학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기). 구매자 키, 사용료 구매자 부담 | 그 버튼들이 숨음(교재 회독 자체는 키 없이 됨) | [Claude Console → API Keys](https://console.anthropic.com) · `sk-ant-…` |
+| `LEARN_AI_MODEL` | 설정값 | 선택 | 모듈 learn | 사진 읽기에 쓰는 모델 | claude-sonnet-5-5 |  |
+| `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
