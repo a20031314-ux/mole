@@ -3,6 +3,7 @@ import { jsonWithCors } from "./cors.ts";
 import { requestAuth } from "./request.ts";
 import { runWithTenant, tenantFromRequest } from "./tenant.ts";
 import { noteTenantMember, tenantIsOpen } from "./tenantStore.ts";
+import { applyVault } from "./keyVault.ts";
 
 type Handler = (request: NextRequest, context?: unknown) => Promise<Response> | Response;
 
@@ -15,6 +16,7 @@ type Handler = (request: NextRequest, context?: unknown) => Promise<Response> | 
  * - 없는 가게·멈춘 가게면 404 TENANT_NOT_FOUND. 모양이 틀리면 400 BAD_TENANT.
  * - OPTIONS(사전 요청)는 가게를 따지지 않는다.
  * - 로그인한 요청이면 "이 계정이 이 가게를 쓴다"를 남긴다 — 계정 삭제 때 가게마다 정리하려고.
+ * - 키 시트로 넣은 키(server/keyVault.ts)를 먼저 process.env에 얹는다.
  */
 export function withTenant<T extends Record<string, Handler>>(handlers: T): T {
   const wrapped = {} as Record<string, Handler>;
@@ -24,6 +26,7 @@ export function withTenant<T extends Record<string, Handler>>(handlers: T): T {
       continue;
     }
     wrapped[method] = async (request: NextRequest, context?: unknown) => {
+      await applyVault();
       const tenant = tenantFromRequest(request);
       if (!tenant) return jsonWithCors(request, { error: "BAD_TENANT" }, { status: 400 });
       if (!(await tenantIsOpen(tenant))) return jsonWithCors(request, { error: "TENANT_NOT_FOUND" }, { status: 404 });

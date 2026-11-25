@@ -13,20 +13,77 @@ import { brand } from "../../brand.config.ts";
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
  *
+ * keys: 그 모듈이 쓰는 환경 변수(키 명세 core/keys.ts·keys/appKeys.ts). 모듈에 안 묶인 키는 모든 앱의 기본.
+ *
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
  */
 export const MODULES: readonly ModuleDef[] = [
-  { id: "dating", label: "데이팅(추천·좋아요·매칭·대화)", billing: "monthly" },
-  { id: "meet", label: "지역 모임", billing: "monthly" },
-  { id: "club", label: "동호회(가입·공지·게시판)", billing: "monthly" },
-  { id: "learn", label: "학습(문제은행·반·학생)", billing: "monthly" },
-  { id: "record", label: "기록(종목·회차·목표 점수)", billing: "monthly" },
-  { id: "book", label: "예약·이용권·출석", billing: "monthly" },
-  { id: "pay", label: "회원 결제(청구·이용권 구매)", billing: "monthly" },
-  { id: "comp", label: "대회(대진표·순위표)", billing: "monthly" },
+  {
+    id: "dating",
+    label: "데이팅(추천·좋아요·매칭·대화)",
+    summary: "서로 좋아요하면 대화가 열리는 추천·매칭",
+    billing: "monthly",
+    keys: ["ADULT_VERIFY_REQUIRED"],
+  },
+  {
+    id: "meet",
+    label: "지역 모임",
+    summary: "지역 모임 모집·신청·승인, 참가자 단체방",
+    billing: "monthly",
+  },
+  {
+    id: "club",
+    label: "동호회(가입·공지·게시판)",
+    summary: "가입 승인, 공지·게시판, 회원 목록",
+    billing: "monthly",
+  },
+  {
+    id: "learn",
+    label: "학습(문제은행·반·학생)",
+    summary: "문제은행·반·학생, 사진으로 묻고 단계별 힌트",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "LEARN_AI_MODEL", "ANTHROPIC_API_BASE"],
+  },
+  {
+    id: "record",
+    label: "기록(종목·회차·목표 점수)",
+    summary: "종목별 회차 기록, 추이·목표 점수, 학부모 링크",
+    billing: "monthly",
+  },
+  {
+    id: "book",
+    label: "예약·이용권·출석",
+    summary: "주간 시간표·정원·대기, 이용권, QR 출석",
+    billing: "monthly",
+  },
+  {
+    id: "pay",
+    label: "회원 결제(청구·이용권 구매)",
+    summary: "회비·이용권 청구, 결제되면 이용권 자동 발급, 환불",
+    billing: "monthly",
+    keys: [
+      "PAY_KEYS_SECRET",
+      "PAY_PORTONE_API_SECRET",
+      "NEXT_PUBLIC_PAY_PORTONE_STORE_ID",
+      "NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY",
+      "PAY_ENV_ALL_TENANTS",
+      "PAY_STRIPE_SECRET_KEY",
+      "PAY_STRIPE_WEBHOOK_SECRET",
+      "PAY_STRIPE_CURRENCY",
+      "PAY_PORTONE_API_BASE",
+      "PAY_STRIPE_API_BASE",
+    ],
+  },
+  {
+    id: "comp",
+    label: "대회(대진표·순위표)",
+    summary: "토너먼트·리그 대진, 결과 입력, 공개 순위표",
+    billing: "monthly",
+  },
 ] as const;
 
-export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
+export type ModuleId =
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -37,4 +94,12 @@ export function needsDatingProfile(modules: Record<string, boolean>): boolean {
 }
 
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, pay: false, comp: false, ...brand.features };
+export const MODULE_DEFAULTS: Record<string, boolean> = {
+  club: false,
+  learn: false,
+  record: false,
+  book: false,
+  pay: false,
+  comp: false,
+  ...brand.features,
+};

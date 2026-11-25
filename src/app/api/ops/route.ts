@@ -8,7 +8,11 @@ import { isTenantId, runWithTenant } from "@community/core/server/tenant.ts";
 import { createTenant, listTenantMembers, listTenants, readTenant, updateTenant } from "@community/core/server/tenantStore.ts";
 import { billingConfigured, publicBilling, readBilling, setMonthlyPrice } from "@community/core/server/billing.ts";
 import { readUsage } from "@community/core/server/usageStore.ts";
-import { MODULES } from "@/lib/modules";
+import { applyVault, keyStates, noteKeyCheck, removeVaultKey, saveVaultKey, vaultReady } from "@community/core/server/keyVault.ts";
+import { checkKey, checkRecord } from "@community/core/server/keyCheck.ts";
+import { MODULE_DEFAULTS, MODULES } from "@/lib/modules";
+import { ALL_KEYS } from "@/lib/keys/registry";
+import { modulesInUse, sheetRows } from "@/lib/keys/sheet";
 import { TEMPLATES, findTemplate } from "@/lib/templates";
 import { isIndustry } from "@/lib/industry";
 import { personRows, reportViews, untilFrom } from "@/lib/server/manage";
@@ -33,6 +37,10 @@ export const dynamic = "force-dynamic";
  *   payKeys / payKeys.save { id, storeId, channelKey, secret? } / payKeys.saveStripe { id, secret?, webhookSecret?, currency } / payKeys.remove { id }
  *                             회원 결제용 가게 PG 키 — 포트원 또는 Stripe 하나(비밀 키는 있는지만)
  *   usage { tenant }                         → { usage }       최근 3달 칸별 사용량·활동 회원
+ *   keys                                     → { keys: KeyRow[], vaultReady }   키 시트(lib/keys/sheet.ts) — 값은 안 실음
+ *   keys.save { name, value }                → 형식 검사 → 실제 확인(있으면) → 금고에 암호화 저장(core/server/keyVault.ts)
+ *   keys.check { name }                      → 지금 쓰는 값(환경 변수 또는 금고)으로 다시 확인
+ *   keys.remove { name }                     → 금고에서 지움(환경 변수는 못 지움)
  */
 async function OPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -67,6 +75,7 @@ function moduleFlags(input: unknown): Record<string, boolean> | undefined {
 async function POST(request: NextRequest) {
   if (!opsConfigured()) return bad(request, "OPS_DISABLED", 503);
   if (!isOpsRequest(request)) return bad(request, "NOT_OPS", 401);
+  await applyVault();
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -161,6 +170,35 @@ async function POST(request: NextRequest) {
     }
     if (action === "payKeys.remove") await removePayKeys(body.id);
     return jsonWithCors(request, { keys: await payKeysStatus(body.id) });
+  }
+
+  // 키 시트. 값은 응답·로그에 싣지 않는다.
+  if (action === "keys" || action === "keys.save" || action === "keys.check" || action === "keys.remove") {
+    if (action !== "keys") {
+      const spec = ALL_KEYS.find((key) => key.name === body.name);
+      if (!spec) return bad(request, "UNKNOWN_KEY", 404);
+      if (action === "keys.save") {
+        if (spec.storeIn !== "vault") return bad(request, "ENV_ONLY");
+        const value = typeof body.value === "string" ? body.value : "";
+        const outcome = await checkKey(spec, value);
+        // 형식이 틀리거나 서비스가 키를 거절하면 넣지 않는다. 서비스에 닿지 못한 것은 넣되 "확인 못 함"으로 남긴다.
+        if (!outcome.ok && outcome.error === "BAD_FORMAT") return bad(request, "BAD_FORMAT", 400, { format: spec.format });
+        if (!outcome.ok && outcome.error === "REJECTED") return bad(request, "KEY_REJECTED");
+        const saved = await saveVaultKey(spec.name, value, checkRecord(outcome));
+        if (!saved.ok) return bad(request, saved.error, saved.error === "KEYS_SECRET_MISSING" ? 503 : 400);
+      }
+      if (action === "keys.check") {
+        const value = process.env[spec.name] ?? "";
+        if (!value.trim()) return bad(request, "KEY_MISSING", 404);
+        const record = checkRecord(await checkKey(spec, value));
+        if (record) await noteKeyCheck(spec.name, record);
+      }
+      if (action === "keys.remove") await removeVaultKey(spec.name);
+    }
+    const tenants = await listTenants();
+    const on = modulesInUse(MODULE_DEFAULTS, tenants.map((tenant) => publicConfigOf(tenant.id, tenant).modules));
+    const states = await keyStates(ALL_KEYS.map((key) => key.name));
+    return jsonWithCors(request, { keys: sheetRows(ALL_KEYS, MODULES, on, states, vaultReady()), vaultReady: vaultReady() });
   }
 
   if (action === "usage") {
