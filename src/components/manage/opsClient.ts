@@ -3,7 +3,7 @@
 import { ApiError } from "@community/core/api.ts";
 import { apiUrl } from "@community/core/apiBase.ts";
 
-/** 운영자 화면들(/ops, /build)이 같이 쓰는 것: 운영자 키(이 탭에만)와 /api/ops 부르기. */
+/** 운영자 화면(/ops)이 쓰는 것: 운영자 키(이 탭에만)와 /api/ops 부르기. */
 const KEY_STORE = "ops-key";
 
 /** 운영자 키 — 이 탭(sessionStorage)에만. 서버 미리 그리기에는 없음(null). */

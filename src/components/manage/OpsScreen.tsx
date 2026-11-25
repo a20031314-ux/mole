@@ -104,9 +104,6 @@ export function OpsScreen() {
     <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
       <header className="flex items-baseline justify-between">
         <h1 className="font-serif text-[28px]">운영자</h1>
-        <a className="ml-auto mr-4 text-[14px] text-marigold" href="/build">
-          앱 만들기
-        </a>
         <button
           className="text-[14px] text-muted"
           onClick={() => {

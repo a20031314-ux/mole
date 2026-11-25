@@ -243,12 +243,6 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 4. 환경 변수를 넣습니다. **전체 목록·발급처·형식·없을 때는 [`docs/KEYS.md`](docs/KEYS.md)**(자동 생성), 빈 틀은 `.env.example`(자동 생성).
    최소: `KV_REST_API_URL`·`KV_REST_API_TOKEN`(2번에서 자동), `AUTH_SECRET`·`CRON_SECRET`(긴 임의 문자열). 나머지는 켠 모듈·기능에 따라.
 
-### 앱 만들기 (/build)
-
-모듈 조합 화면: 출발점(업종 템플릿, `src/lib/templates.ts`) → 모듈 고르기(`MODULES`의 `summary`, `requires`는 같이 켜짐) → **필요한 서비스**(키 명세의 `service`로 묶음 — 모든 앱 공통 / 고른 모듈 때문에 필요한 것, 꼭 필요/선택, 운영자 키가 있으면 연결됨·입력 필요) → **데모 앱 만들기**(`/api/ops` `create`로 가게를 만들고 `/?t=<주소 이름>` 링크·키 시트로).
-계산은 `src/lib/compose.ts`(`withRequires`·`servicesFor`·`serviceState`, 테스트 `compose.test.ts`), 화면은 `src/components/manage/BuildScreen.tsx`. 운영자 키·`/api/ops` 부르기는 `/ops`와 같이 `src/components/manage/opsClient.ts`.
-아직 가게(테넌트) 방식만 — 고객 명의 새 레포를 만드는 생성기는 다음 단계.
-
 ### 키 명세 (환경 변수)
 
 서버·앱이 읽는 환경 변수는 **키 명세 한 곳**에 적습니다 — 나중에 "키 시트"(발급 링크·입력칸·확인·저장 위치를 한 화면에)가 이 표를 읽습니다.
