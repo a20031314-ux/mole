@@ -27,7 +27,7 @@ export function renderEnvExample(keys: readonly KeySpec[], modules: readonly Mod
   for (const [group, list] of groups(keys.filter((key) => key.kind !== "dev"))) {
     lines.push("", `# ── ${group} ──`);
     for (const key of list) {
-      lines.push(`# ${key.purpose} [${KIND_LABEL[key.kind]} · ${NEED_LABEL[key.need]} · ${moduleNote(key.name, owners)}]`);
+      lines.push(`# ${key.purpose} [${KIND_LABEL[key.kind]} · ${NEED_LABEL[key.need]} · ${moduleNote(key.name, owners)}${key.storeIn === "vault" ? " · /ops 키 시트로도" : ""}]`);
       lines.push(`${key.name}=${key.example ?? ""}`);
     }
   }
@@ -52,20 +52,25 @@ export function renderKeysDoc(keys: readonly KeySpec[], modules: readonly Module
     "> 자동 생성 — 손으로 고치지 마세요. 원본은 `packages/core/src/keys.ts`(코어가 읽는 키)와 `src/lib/keys/appKeys.ts`(앱이 읽는 키),",
     "> 모듈과의 연결은 `src/lib/modules.ts`의 `keys`. 고친 뒤 `npm run keys`. 코드가 읽는 환경 변수가 명세에 없으면 `npm test`가 실패합니다.",
     "",
+    "넣는 곳: **키 시트** = 운영자 화면(/ops) \"키\"에서 넣으면 저장소에 암호화해 두고 바로 적용(KEYS_SECRET 필요, 환경 변수가 있으면 그것이 이김) · **환경 변수** = Vercel에 넣고 다시 배포.",
+    "",
     "종류: **직접 발급(비밀)** 서버에만 · **직접 발급(공개)** 앱에 실려도 됨 · **연결 버튼** Vercel 연동이 자동으로 넣음 · **자동 생성** 무작위로 만들어 넣음 · **설정값** 스위치·주소·이름 · **로컬 확인 전용** 운영에서는 비움.",
     "",
   ];
   for (const [group, list] of groups(keys)) {
-    lines.push(`## ${group}`, "", "| 키 | 종류 | 필요 | 모듈 | 용도 | 없으면 | 발급 · 형식 |", "|---|---|---|---|---|---|---|");
+    lines.push(`## ${group}`, "", "| 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |", "|---|---|---|---|---|---|---|---|");
     for (const key of list) {
       const issue = [key.issue ? (key.issue.url ? `[${cell(key.issue.how)}](${key.issue.url})` : cell(key.issue.how)) : "", key.format ? `\`${cell(key.format)}\`` : ""]
         .concat(key.generateBytes ? [`무작위 ${key.generateBytes}바이트`] : [])
         .concat(key.generateWith ? [`\`${key.generateWith}\`로 만듦`] : [])
         .concat(key.alt ? [`또는 \`${key.alt}\``] : [])
+        .concat(key.permission ? [`권한: ${cell(key.permission)}`] : [])
+        .concat(key.cost ? [`비용: ${cell(key.cost)}`] : [])
+        .concat(key.check ? [`넣을 때 확인(${key.check})`] : [])
         .concat(key.note ? [cell(key.note)] : [])
         .filter(Boolean)
         .join(" · ");
-      lines.push(`| \`${key.name}\` | ${KIND_LABEL[key.kind]} | ${NEED_LABEL[key.need]} | ${moduleNote(key.name, owners)} | ${cell(key.purpose)} | ${cell(key.without)} | ${issue} |`);
+      lines.push(`| \`${key.name}\` | ${KIND_LABEL[key.kind]} | ${NEED_LABEL[key.need]} | ${moduleNote(key.name, owners)} | ${key.storeIn === "vault" ? "키 시트·환경 변수" : "환경 변수"} | ${cell(key.purpose)} | ${cell(key.without)} | ${issue} |`);
     }
     lines.push("");
   }

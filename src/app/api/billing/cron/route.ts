@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chargeDueTenants } from "@community/core/server/billing.ts";
+import { applyVault } from "@community/core/server/keyVault.ts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
+  await applyVault(); // 키 시트로 넣은 PORTONE_API_SECRET 등
   const results = await chargeDueTenants();
   console.log("[billing-cron]", results);
   return NextResponse.json({ results });

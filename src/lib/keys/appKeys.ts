@@ -11,10 +11,13 @@ export const APP_KEYS: readonly KeySpec[] = [
     without: "그 버튼들이 숨음(교재 회독 자체는 키 없이 됨)",
     issue: { how: "Claude Console → API Keys", url: "https://console.anthropic.com" },
     format: "sk-ant-…", pattern: "^sk-ant-",
+    storeIn: "vault", check: "anthropic",
+    cost: "사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준)",
   },
   {
     name: "LEARN_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI",
     purpose: "사진 읽기에 쓰는 모델", without: "claude-sonnet-5-5",
+    storeIn: "vault",
   },
   {
     name: "ANTHROPIC_API_BASE", kind: "dev", need: "optional", group: "학습 AI",

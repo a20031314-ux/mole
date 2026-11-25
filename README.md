@@ -257,6 +257,18 @@ npm run build     # 웹·API (Vercel이 쓰는 빌드)
 
 새 환경 변수를 코드에 쓰면 같은 커밋에서 명세에 줄을 더하고 `npm run keys`.
 
+**키 시트(/ops "키")**: 켠 모듈(기본 가게 + 어느 가게든 켠 모듈)에 필요한 키를 한 화면에 — 넣어야 할 것(필요한데 비었거나 확인에서 떨어진 키)이 맨 위.
+키마다 용도·없으면·발급 링크·권한·비용, 자동 생성 키는 "만들기"(이 브라우저에서 무작위로 만들어 복사).
+
+| 파일 | 하는 일 |
+|---|---|
+| `packages/core/src/server/keyVault.ts` | 키 금고: 명세에서 `storeIn: "vault"`인 키를 키 시트로 넣으면 `keys:v1:vault`에 `KEYS_SECRET`으로 암호화해 두고, `applyVault()`가 `process.env`에 얹는다(30초마다 다시 읽음, 진짜 환경 변수가 이김). 값은 밖으로 안 나감(어디서 왔나·확인 결과만). `NEXT_PUBLIC_`·저장소 접속·열쇠(`VAULT_DENY`)는 못 넣음 |
+| `packages/core/src/server/keyCheck.ts` | 넣을 때 확인: 형식(`pattern`) → 돈 안 드는 읽기 요청(Resend 도메인·Anthropic 모델 목록·Stripe 잔액). 거절(401·403)이면 안 넣고, 서비스에 닿지 못하면 넣되 "확인 실패"로 남김 |
+| `packages/core/src/server/vaultRoute.ts` | `withVault` — 가게를 타지 않는 라우트(로그인 설정·이메일·Google·본인인증)를 감쌈. `withTenant`·`/api/ops`·월 요금 크론은 직접 `applyVault()` |
+| `src/lib/keys/sheet.ts` · `src/components/manage/KeySheet.tsx` | 키 시트 한 줄(값 없음)·화면. API는 `/api/ops`의 `keys`·`keys.save`·`keys.check`·`keys.remove` |
+
+Vercel 환경 변수로만 넣는 키(저장소 접속, `AUTH_SECRET`·`OPS_KEY`·`CRON_SECRET`·`KEYS_SECRET`·`PAY_KEYS_SECRET`, `NEXT_PUBLIC_*`)는 키 시트에 상태·발급 방법만 나오고, 넣은 뒤 다시 배포해야 적용된다.
+
 ## 안드로이드 앱
 
 원본과 같은 방식입니다(Next 정적 내보내기 → Capacitor).

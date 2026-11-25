@@ -11,9 +11,10 @@ import type { TenantTemplate } from "@/lib/templates";
 import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { INDUSTRIES, industryOf, type IndustryId } from "@/lib/industry";
+import { KeySheet } from "./KeySheet";
 
 /**
- * 운영자 화면(/ops): 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
+ * 운영자 화면(/ops): 키 시트(켠 모듈에 필요한 키), 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
  * 운영자 키는 이 탭(sessionStorage)에만 기억한다.
  */
 type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number; billing: PublicBilling };
@@ -63,6 +64,8 @@ export function OpsScreen() {
 
   const [version, setVersion] = useState(0);
   const load = useCallback(async () => setVersion((v) => v + 1), []);
+  /** 키 시트가 부르는 운영자 API(키는 이 탭에만). 가게 모듈을 바꾸면(version) 키 목록도 다시 읽게 새로 만든다. */
+  const callOps = useCallback(<T,>(body: Record<string, unknown>) => ops<T>(key ?? "", body), [key, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!key) return;
@@ -144,6 +147,8 @@ export function OpsScreen() {
         </button>
       </header>
       <ErrorLine error={error} />
+
+      <KeySheet call={callOps} />
 
       <Section title="가게">
         {tenants === null ? (

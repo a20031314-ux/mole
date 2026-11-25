@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { SYSTEM_ENV } from "@community/core/keys.ts";
+import { SYSTEM_ENV, VAULT_DENY } from "@community/core/keys.ts";
 import { MODULES } from "../modules.ts";
 import { ALL_KEYS, keysFor } from "./registry.ts";
 import { renderEnvExample, renderKeysDoc } from "./render.ts";
@@ -31,6 +31,11 @@ test("키 이름은 한 번씩만", () => {
 test("NEXT_PUBLIC_으로 시작하는 키는 비밀이 아니다(앱 번들에 그대로 실림)", () => {
   const leaked = ALL_KEYS.filter((key) => key.name.startsWith("NEXT_PUBLIC_") && (key.kind === "secret" || key.kind === "generated")).map((key) => key.name);
   assert.deepEqual(leaked, []);
+});
+
+test("키 시트(금고)에 두는 키는 서버만 읽는 키다 — NEXT_PUBLIC_·저장소 접속·열쇠는 안 됨", () => {
+  const wrong = ALL_KEYS.filter((key) => key.storeIn === "vault" && (key.name.startsWith("NEXT_PUBLIC_") || VAULT_DENY.includes(key.name))).map((key) => key.name);
+  assert.deepEqual(wrong, []);
 });
 
 test("모듈이 가리키는 키는 명세에 있다", () => {

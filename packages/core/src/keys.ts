@@ -49,10 +49,28 @@ export type KeySpec = {
   example?: string;
   /** 바꾸면 생기는 일 등 주의. */
   note?: string;
+  /**
+   * 어디에 넣나. env(기본): Vercel 환경 변수 — 넣은 뒤 다시 배포해야 적용.
+   * vault: 키 시트에서 넣으면 저장소에 암호화해 두고 바로 적용(server/keyVault.ts). 서버만 읽는 키만 된다 —
+   * NEXT_PUBLIC_(빌드 때 박힘)·저장소 접속·열쇠 자체(VAULT_DENY)는 안 됨.
+   */
+  storeIn?: "env" | "vault";
+  /** 발급할 때 줄 권한(최소한으로). */
+  permission?: string;
+  /** 요금 — 확인된 사실만(어림은 근거와 함께). */
+  cost?: string;
+  /** 넣을 때 실제로 불러 보는 확인(server/keyCheck.ts의 이름). 없으면 형식만 본다. */
+  check?: "resend" | "anthropic" | "stripe";
 };
 
 /** 플랫폼·빌드 도구가 넣는 값 — 명세에 적지 않는다(키 시트에 안 나옴). */
 export const SYSTEM_ENV: readonly string[] = ["NODE_ENV", "VERCEL_URL", "CAPACITOR_STATIC", "CAPACITOR_DEV_SERVER_URL"];
+
+/** 키 시트(저장소)에 둘 수 없는 키 — 저장소 접속·열쇠·운영자 열쇠·Vercel이 직접 쓰는 값. */
+export const VAULT_DENY: readonly string[] = [
+  "KV_REST_API_URL", "KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN",
+  "KEYS_SECRET", "PAY_KEYS_SECRET", "AUTH_SECRET", "OPS_KEY", "CRON_SECRET",
+];
 
 const VERCEL_STORAGE = "https://vercel.com/dashboard";
 const PORTONE_ADMIN = "https://admin.portone.io";
@@ -94,17 +112,20 @@ export const CORE_KEYS: readonly KeySpec[] = [
     purpose: "Google 로그인(웹 애플리케이션 OAuth 클라이언트 id, 쉼표로 여러 개)", without: "Google 로그인 버튼이 안 보임",
     issue: { how: "Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)", url: "https://console.cloud.google.com/apis/credentials" },
     format: "…apps.googleusercontent.com",
+    storeIn: "vault", cost: "무료",
   },
   {
     name: "RESEND_API_KEY", kind: "secret", need: "feature", group: "로그인",
     purpose: "이메일 코드 로그인 메일 발송(Resend)", without: "이메일 로그인 불가",
     issue: { how: "Resend → API Keys → Create(보내기 권한만)", url: "https://resend.com/api-keys" },
     format: "re_…", pattern: "^re_",
+    storeIn: "vault", check: "resend", permission: "Sending access(보내기만)", cost: "Resend 요금제(무료 한도 있음) — 구매자 계정",
   },
   {
     name: "AUTH_EMAIL_FROM", kind: "setting", need: "feature", group: "로그인",
     purpose: "로그인 메일 보내는 주소(Resend에서 인증한 도메인)", without: "이메일 로그인 불가",
     issue: { how: "Resend → Domains에서 도메인 인증 후 그 도메인 주소" }, format: "이름 <no-reply@도메인>",
+    storeIn: "vault",
   },
   {
     name: "AUTH_EMAIL_LOG_ONLY", kind: "dev", need: "optional", group: "로그인",
@@ -113,17 +134,20 @@ export const CORE_KEYS: readonly KeySpec[] = [
   {
     name: "APP_NAME", kind: "setting", need: "optional", group: "로그인",
     purpose: "로그인 메일 제목의 앱 이름(brand.config.ts의 name과 같게)", without: "기본 이름으로 나감",
+    storeIn: "vault",
   },
 
   // ── 본인인증 · 랜덤 연결 ─────────────────────────────
   {
     name: "ADULT_VERIFY_REQUIRED", kind: "setting", need: "optional", group: "본인인증",
     purpose: "1이면 본인인증한 사람끼리만 추천·좋아요", without: "본인인증 없이도 됨", example: "0",
+    storeIn: "vault",
   },
   {
     name: "PORTONE_API_SECRET", kind: "secret", need: "feature", group: "본인인증",
     purpose: "본인인증 결과 조회 + 사장님 월 요금 결제(포트원 V2, 서버에만)", without: "본인인증·월 요금 결제 불가",
     issue: { how: "포트원 관리자 콘솔 → 결제 연동 → 연동 정보 → V2 API Secret", url: PORTONE_ADMIN },
+    storeIn: "vault", cost: "포트원 계약·PG 수수료 — 구매자 계약",
   },
   {
     name: "NEXT_PUBLIC_PORTONE_STORE_ID", kind: "public", need: "feature", group: "본인인증",
@@ -138,6 +162,7 @@ export const CORE_KEYS: readonly KeySpec[] = [
   {
     name: "RANDOM_ENABLED", kind: "setting", need: "optional", group: "본인인증",
     purpose: "1이면 랜덤 연결이 돈다(성인인증 계약·법률 확인 뒤)", without: "랜덤 연결 꺼짐",
+    storeIn: "vault",
   },
 
   // ── 사장님 월 요금(가게 → 운영자) ─────────────────────────────
@@ -158,6 +183,7 @@ export const CORE_KEYS: readonly KeySpec[] = [
     name: "PAY_PORTONE_API_SECRET", kind: "secret", need: "optional", group: "회원 결제",
     purpose: "납품형(한 서버 = 한 가게)에서 환경 변수로 넣는 포트원 결제 비밀", without: "운영자 화면에서 가게 키를 넣어 씀",
     issue: { how: "구매자 포트원 관리자 콘솔 → 연동 정보 → V2 API Secret", url: PORTONE_ADMIN },
+    storeIn: "vault", cost: "PG 수수료 — 구매자 계약",
   },
   {
     name: "NEXT_PUBLIC_PAY_PORTONE_STORE_ID", kind: "public", need: "optional", group: "회원 결제",
@@ -172,22 +198,26 @@ export const CORE_KEYS: readonly KeySpec[] = [
   {
     name: "PAY_ENV_ALL_TENANTS", kind: "setting", need: "optional", group: "회원 결제",
     purpose: "1이면 환경 변수 결제 키를 모든 가게가 씀(아니면 main 가게만)", without: "main 가게만",
+    storeIn: "vault",
   },
   {
     name: "PAY_STRIPE_SECRET_KEY", kind: "secret", need: "optional", group: "회원 결제",
     purpose: "해외 납품형: 포트원이 없을 때 쓰는 Stripe 비밀 키", without: "Stripe 결제 없음",
     issue: { how: "구매자 Stripe 대시보드 → 개발자 → API 키 → 비밀 키", url: "https://dashboard.stripe.com/apikeys" },
     format: "sk_test_… / sk_live_…", pattern: "^sk_(test|live)_", note: "테스트 키(sk_test_)면 돈이 안 나감",
+    storeIn: "vault", check: "stripe", permission: "제한 키를 쓴다면 Checkout Sessions·Refunds 쓰기 + Balance 읽기(넣을 때 확인용)", cost: "Stripe 결제 수수료 — 구매자 계정",
   },
   {
     name: "PAY_STRIPE_WEBHOOK_SECRET", kind: "secret", need: "optional", group: "회원 결제",
     purpose: "Stripe 웹훅 서명 확인 값", without: "웹훅 없이 결제 후 조회로만 확인",
     issue: { how: "구매자 Stripe 대시보드 → 개발자 → 웹훅 → 엔드포인트 추가 → 서명 비밀", url: "https://dashboard.stripe.com/webhooks" },
     format: "whsec_…", pattern: "^whsec_",
+    storeIn: "vault",
   },
   {
     name: "PAY_STRIPE_CURRENCY", kind: "setting", need: "optional", group: "회원 결제",
     purpose: "Stripe 결제 통화", without: "usd",
+    storeIn: "vault",
   },
   {
     name: "PAY_PORTONE_API_BASE", kind: "dev", need: "optional", group: "회원 결제",
@@ -231,6 +261,11 @@ export const CORE_KEYS: readonly KeySpec[] = [
   {
     name: "NEXT_PUBLIC_TENANT", kind: "setting", need: "optional", group: "서버",
     purpose: "가게 전용 앱 빌드의 가게 id", without: "주소 ?t= 또는 서버가 정함",
+  },
+  {
+    name: "KEYS_SECRET", kind: "generated", need: "feature", group: "서버",
+    purpose: "키 시트에서 넣은 키를 저장소에 암호화해 두는 열쇠(32자 이상)", without: "키 시트에서 키를 넣을 수 없음(환경 변수로만)",
+    generateBytes: 32, note: "바꾸면 키 시트로 넣은 키를 다시 넣어야 한다",
   },
   {
     name: "OPS_KEY", kind: "generated", need: "feature", group: "서버",

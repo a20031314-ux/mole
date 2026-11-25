@@ -243,6 +243,12 @@ const MESSAGES: Record<string, string> = {
   GROUPS_NOT_DONE: "조별 경기 결과를 모두 넣어 주세요.",
   KO_STARTED: "본선이 이미 있어요.",
   PAY_FAILED: "결제하지 못했어요. 다시 눌러 주세요.",
+  BAD_FORMAT: "키 모양이 달라요. 복사할 때 빠진 글자가 없는지 봐 주세요.",
+  KEY_REJECTED: "서비스가 이 키를 거절했어요. 키가 맞는지, 권한이 있는지 봐 주세요.",
+  KEY_MISSING: "아직 넣은 값이 없어요.",
+  KEYS_SECRET_MISSING: "키 금고 열쇠(KEYS_SECRET)가 없어요. 먼저 Vercel에 넣어 주세요.",
+  ENV_ONLY: "이 키는 Vercel 환경 변수로만 넣어요.",
+  UNKNOWN_KEY: "없는 키예요.",
 };
 
 export function errorText(error: unknown): string {
