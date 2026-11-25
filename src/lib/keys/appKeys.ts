@@ -6,7 +6,7 @@ import type { KeySpec } from "@community/core/keys.ts";
  */
 export const APP_KEYS: readonly KeySpec[] = [
   {
-    name: "ANTHROPIC_API_KEY", kind: "secret", need: "feature", group: "학습 AI",
+    name: "ANTHROPIC_API_KEY", kind: "secret", need: "feature", group: "학습 AI", service: "Anthropic",
     purpose: "학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기). 구매자 키, 사용료 구매자 부담",
     without: "그 버튼들이 숨음(교재 회독 자체는 키 없이 됨)",
     issue: { how: "Claude Console → API Keys", url: "https://console.anthropic.com" },
@@ -15,7 +15,7 @@ export const APP_KEYS: readonly KeySpec[] = [
     cost: "사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준)",
   },
   {
-    name: "LEARN_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI",
+    name: "LEARN_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI", service: "Anthropic",
     purpose: "사진 읽기에 쓰는 모델", without: "claude-sonnet-5-5",
     storeIn: "vault",
   },

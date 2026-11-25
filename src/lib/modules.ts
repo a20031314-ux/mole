@@ -18,15 +18,48 @@ import { brand } from "../../brand.config.ts";
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
  */
 export const MODULES: readonly ModuleDef[] = [
-  { id: "dating", label: "데이팅(추천·좋아요·매칭·대화)", billing: "monthly", keys: ["ADULT_VERIFY_REQUIRED"] },
-  { id: "meet", label: "지역 모임", billing: "monthly" },
-  { id: "club", label: "동호회(가입·공지·게시판)", billing: "monthly" },
-  { id: "learn", label: "학습(문제은행·반·학생)", billing: "monthly", keys: ["ANTHROPIC_API_KEY", "LEARN_AI_MODEL", "ANTHROPIC_API_BASE"] },
-  { id: "record", label: "기록(종목·회차·목표 점수)", billing: "monthly" },
-  { id: "book", label: "예약·이용권·출석", billing: "monthly" },
+  {
+    id: "dating",
+    label: "데이팅(추천·좋아요·매칭·대화)",
+    summary: "서로 좋아요하면 대화가 열리는 추천·매칭",
+    billing: "monthly",
+    keys: ["ADULT_VERIFY_REQUIRED"],
+  },
+  {
+    id: "meet",
+    label: "지역 모임",
+    summary: "지역 모임 모집·신청·승인, 참가자 단체방",
+    billing: "monthly",
+  },
+  {
+    id: "club",
+    label: "동호회(가입·공지·게시판)",
+    summary: "가입 승인, 공지·게시판, 회원 목록",
+    billing: "monthly",
+  },
+  {
+    id: "learn",
+    label: "학습(문제은행·반·학생)",
+    summary: "문제은행·반·학생, 사진으로 묻고 단계별 힌트",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "LEARN_AI_MODEL", "ANTHROPIC_API_BASE"],
+  },
+  {
+    id: "record",
+    label: "기록(종목·회차·목표 점수)",
+    summary: "종목별 회차 기록, 추이·목표 점수, 학부모 링크",
+    billing: "monthly",
+  },
+  {
+    id: "book",
+    label: "예약·이용권·출석",
+    summary: "주간 시간표·정원·대기, 이용권, QR 출석",
+    billing: "monthly",
+  },
   {
     id: "pay",
     label: "회원 결제(청구·이용권 구매)",
+    summary: "회비·이용권 청구, 결제되면 이용권 자동 발급, 환불",
     billing: "monthly",
     keys: [
       "PAY_KEYS_SECRET",
@@ -41,10 +74,16 @@ export const MODULES: readonly ModuleDef[] = [
       "PAY_STRIPE_API_BASE",
     ],
   },
-  { id: "comp", label: "대회(대진표·순위표)", billing: "monthly" },
+  {
+    id: "comp",
+    label: "대회(대진표·순위표)",
+    summary: "토너먼트·리그 대진, 결과 입력, 공개 순위표",
+    billing: "monthly",
+  },
 ] as const;
 
-export type ModuleId = "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
+export type ModuleId =
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -55,4 +94,12 @@ export function needsDatingProfile(modules: Record<string, boolean>): boolean {
 }
 
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = { club: false, learn: false, record: false, book: false, pay: false, comp: false, ...brand.features };
+export const MODULE_DEFAULTS: Record<string, boolean> = {
+  club: false,
+  learn: false,
+  record: false,
+  book: false,
+  pay: false,
+  comp: false,
+  ...brand.features,
+};

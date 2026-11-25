@@ -12,45 +12,13 @@ import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { INDUSTRIES, industryOf, type IndustryId } from "@/lib/industry";
 import { KeySheet } from "./KeySheet";
+import { keyStore, ops } from "./opsClient";
 
 /**
  * 운영자 화면(/ops): 키 시트(켠 모듈에 필요한 키), 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
  * 운영자 키는 이 탭(sessionStorage)에만 기억한다.
  */
 type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number; billing: PublicBilling };
-
-const KEY_STORE = "ops-key";
-
-/** 운영자 키 — 이 탭(sessionStorage)에만. 서버 미리 그리기에는 없음(null). */
-const keyListeners = new Set<() => void>();
-const keyStore = {
-  subscribe(listener: () => void) {
-    keyListeners.add(listener);
-    return () => keyListeners.delete(listener);
-  },
-  read: () => sessionStorage.getItem(KEY_STORE),
-  set(value: string | null) {
-    if (value) sessionStorage.setItem(KEY_STORE, value);
-    else sessionStorage.removeItem(KEY_STORE);
-    for (const listener of keyListeners) listener();
-  },
-};
-
-async function ops<T>(key: string, body: Record<string, unknown>): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(apiUrl("/api/ops"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-ops-key": key },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError("NETWORK", 0);
-  }
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new ApiError(data.error ?? "UNKNOWN", response.status, data as Record<string, unknown>);
-  return data;
-}
 
 export function OpsScreen() {
   const key = useSyncExternalStore(keyStore.subscribe, keyStore.read, () => null);
@@ -136,6 +104,9 @@ export function OpsScreen() {
     <main className="mx-auto w-full max-w-2xl space-y-5 px-5 pb-16 pt-10">
       <header className="flex items-baseline justify-between">
         <h1 className="font-serif text-[28px]">운영자</h1>
+        <a className="ml-auto mr-4 text-[14px] text-marigold" href="/build">
+          앱 만들기
+        </a>
         <button
           className="text-[14px] text-muted"
           onClick={() => {

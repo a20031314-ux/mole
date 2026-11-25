@@ -29,6 +29,8 @@ export type KeySpec = {
   need: KeyNeed;
   /** 키 시트·문서에서 묶는 이름(저장소, 로그인, 본인인증…). */
   group: string;
+  /** 계정을 만들어야 하는 외부 서비스(Upstash, Resend, 포트원…). 없으면 이 앱 안에서 정하는 값. 조합 화면이 서비스별로 묶는다. */
+  service?: string;
   /** 무엇에 쓰나(한 줄). */
   purpose: string;
   /** 비워 두면 어떻게 되나(한 줄). */
@@ -78,25 +80,25 @@ const PORTONE_ADMIN = "https://admin.portone.io";
 export const CORE_KEYS: readonly KeySpec[] = [
   // ── 저장소 ─────────────────────────────
   {
-    name: "KV_REST_API_URL", kind: "linked", need: "core", group: "저장소",
+    name: "KV_REST_API_URL", kind: "linked", need: "core", group: "저장소", service: "Upstash",
     purpose: "모든 서버 데이터(계정·대화·가게·모듈 기록)를 담는 Upstash Redis 주소",
     without: "메모리에 저장 — 서버가 다시 뜨면 전부 사라짐(개발용)",
     issue: { how: "Vercel 프로젝트 → Storage → Upstash(Redis) 연결", url: VERCEL_STORAGE },
     format: "https://…upstash.io", pattern: "^https://.+\\.upstash\\.io/?$", alt: "UPSTASH_REDIS_REST_URL",
   },
   {
-    name: "KV_REST_API_TOKEN", kind: "linked", need: "core", group: "저장소",
+    name: "KV_REST_API_TOKEN", kind: "linked", need: "core", group: "저장소", service: "Upstash",
     purpose: "위 저장소 접근 토큰", without: "메모리에 저장(개발용)",
     issue: { how: "KV_REST_API_URL과 같이 자동으로 들어옴" }, alt: "UPSTASH_REDIS_REST_TOKEN",
   },
   {
-    name: "UPSTASH_REDIS_REST_URL", kind: "secret", need: "optional", group: "저장소",
+    name: "UPSTASH_REDIS_REST_URL", kind: "secret", need: "optional", group: "저장소", service: "Upstash",
     purpose: "KV_REST_API_URL 대신 — Upstash 콘솔에서 직접 만든 DB를 쓸 때", without: "KV_* 쌍이 있으면 필요 없음",
     issue: { how: "Upstash 콘솔 → Redis DB → REST API", url: "https://console.upstash.com" },
     format: "https://…upstash.io", pattern: "^https://.+\\.upstash\\.io/?$", alt: "KV_REST_API_URL",
   },
   {
-    name: "UPSTASH_REDIS_REST_TOKEN", kind: "secret", need: "optional", group: "저장소",
+    name: "UPSTASH_REDIS_REST_TOKEN", kind: "secret", need: "optional", group: "저장소", service: "Upstash",
     purpose: "위 DB 토큰", without: "KV_* 쌍이 있으면 필요 없음",
     issue: { how: "Upstash 콘솔 → Redis DB → REST API" }, alt: "KV_REST_API_TOKEN",
   },
@@ -108,21 +110,21 @@ export const CORE_KEYS: readonly KeySpec[] = [
     generateBytes: 32, note: "바꾸면 모두 로그아웃된다 — 한 번 정하면 그대로",
   },
   {
-    name: "GOOGLE_WEB_CLIENT_ID", kind: "public", need: "feature", group: "로그인",
+    name: "GOOGLE_WEB_CLIENT_ID", kind: "public", need: "feature", group: "로그인", service: "Google Cloud",
     purpose: "Google 로그인(웹 애플리케이션 OAuth 클라이언트 id, 쉼표로 여러 개)", without: "Google 로그인 버튼이 안 보임",
     issue: { how: "Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)", url: "https://console.cloud.google.com/apis/credentials" },
     format: "…apps.googleusercontent.com",
     storeIn: "vault", cost: "무료",
   },
   {
-    name: "RESEND_API_KEY", kind: "secret", need: "feature", group: "로그인",
+    name: "RESEND_API_KEY", kind: "secret", need: "feature", group: "로그인", service: "Resend",
     purpose: "이메일 코드 로그인 메일 발송(Resend)", without: "이메일 로그인 불가",
     issue: { how: "Resend → API Keys → Create(보내기 권한만)", url: "https://resend.com/api-keys" },
     format: "re_…", pattern: "^re_",
     storeIn: "vault", check: "resend", permission: "Sending access(보내기만)", cost: "Resend 요금제(무료 한도 있음) — 구매자 계정",
   },
   {
-    name: "AUTH_EMAIL_FROM", kind: "setting", need: "feature", group: "로그인",
+    name: "AUTH_EMAIL_FROM", kind: "setting", need: "feature", group: "로그인", service: "Resend",
     purpose: "로그인 메일 보내는 주소(Resend에서 인증한 도메인)", without: "이메일 로그인 불가",
     issue: { how: "Resend → Domains에서 도메인 인증 후 그 도메인 주소" }, format: "이름 <no-reply@도메인>",
     storeIn: "vault",
@@ -144,18 +146,18 @@ export const CORE_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
-    name: "PORTONE_API_SECRET", kind: "secret", need: "feature", group: "본인인증",
+    name: "PORTONE_API_SECRET", kind: "secret", need: "feature", group: "본인인증", service: "포트원",
     purpose: "본인인증 결과 조회 + 사장님 월 요금 결제(포트원 V2, 서버에만)", without: "본인인증·월 요금 결제 불가",
     issue: { how: "포트원 관리자 콘솔 → 결제 연동 → 연동 정보 → V2 API Secret", url: PORTONE_ADMIN },
     storeIn: "vault", cost: "포트원 계약·PG 수수료 — 구매자 계약",
   },
   {
-    name: "NEXT_PUBLIC_PORTONE_STORE_ID", kind: "public", need: "feature", group: "본인인증",
+    name: "NEXT_PUBLIC_PORTONE_STORE_ID", kind: "public", need: "feature", group: "본인인증", service: "포트원",
     purpose: "포트원 상점 id(본인인증·카드 등록 창이 같이 씀)", without: "본인인증·카드 등록 불가",
     issue: { how: "포트원 관리자 콘솔 → 연동 정보 → 상점 아이디", url: PORTONE_ADMIN }, format: "store-…", pattern: "^store-",
   },
   {
-    name: "NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY", kind: "public", need: "feature", group: "본인인증",
+    name: "NEXT_PUBLIC_PORTONE_IDV_CHANNEL_KEY", kind: "public", need: "feature", group: "본인인증", service: "포트원",
     purpose: "본인인증 채널 키", without: "본인인증 불가",
     issue: { how: "포트원 관리자 콘솔 → 결제 연동 → 채널 관리 → 본인인증 채널", url: PORTONE_ADMIN }, format: "channel-key-…", pattern: "^channel-key-",
   },
@@ -167,7 +169,7 @@ export const CORE_KEYS: readonly KeySpec[] = [
 
   // ── 사장님 월 요금(가게 → 운영자) ─────────────────────────────
   {
-    name: "NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY", kind: "public", need: "feature", group: "사장님 월 요금",
+    name: "NEXT_PUBLIC_PORTONE_BILLING_CHANNEL_KEY", kind: "public", need: "feature", group: "사장님 월 요금", service: "포트원",
     purpose: "가게 관리자 카드 등록(빌링키 발급) 채널 — 처음엔 테스트 채널", without: "카드 등록·월 요금 자동 결제 불가",
     issue: { how: "포트원 관리자 콘솔 → 결제 연동 → 채널 관리 → 빌링키 채널", url: PORTONE_ADMIN }, format: "channel-key-…", pattern: "^channel-key-",
     note: "서버는 PORTONE_API_SECRET을 같이 씀",
@@ -180,18 +182,18 @@ export const CORE_KEYS: readonly KeySpec[] = [
     generateBytes: 32, note: "바꾸면 저장해 둔 가게 키를 다시 넣어야 한다",
   },
   {
-    name: "PAY_PORTONE_API_SECRET", kind: "secret", need: "optional", group: "회원 결제",
+    name: "PAY_PORTONE_API_SECRET", kind: "secret", need: "optional", group: "회원 결제", service: "포트원",
     purpose: "납품형(한 서버 = 한 가게)에서 환경 변수로 넣는 포트원 결제 비밀", without: "운영자 화면에서 가게 키를 넣어 씀",
     issue: { how: "구매자 포트원 관리자 콘솔 → 연동 정보 → V2 API Secret", url: PORTONE_ADMIN },
     storeIn: "vault", cost: "PG 수수료 — 구매자 계약",
   },
   {
-    name: "NEXT_PUBLIC_PAY_PORTONE_STORE_ID", kind: "public", need: "optional", group: "회원 결제",
+    name: "NEXT_PUBLIC_PAY_PORTONE_STORE_ID", kind: "public", need: "optional", group: "회원 결제", service: "포트원",
     purpose: "위 결제의 포트원 상점 id", without: "운영자 화면에서 가게 키를 넣어 씀",
     issue: { how: "구매자 포트원 관리자 콘솔 → 연동 정보 → 상점 아이디", url: PORTONE_ADMIN }, format: "store-…", pattern: "^store-",
   },
   {
-    name: "NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY", kind: "public", need: "optional", group: "회원 결제",
+    name: "NEXT_PUBLIC_PAY_PORTONE_CHANNEL_KEY", kind: "public", need: "optional", group: "회원 결제", service: "포트원",
     purpose: "위 결제의 결제 채널 키(테스트 채널이면 돈이 안 나감)", without: "운영자 화면에서 가게 키를 넣어 씀",
     issue: { how: "구매자 포트원 관리자 콘솔 → 채널 관리 → 결제 채널", url: PORTONE_ADMIN }, format: "channel-key-…", pattern: "^channel-key-",
   },
@@ -201,21 +203,21 @@ export const CORE_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
-    name: "PAY_STRIPE_SECRET_KEY", kind: "secret", need: "optional", group: "회원 결제",
+    name: "PAY_STRIPE_SECRET_KEY", kind: "secret", need: "optional", group: "회원 결제", service: "Stripe",
     purpose: "해외 납품형: 포트원이 없을 때 쓰는 Stripe 비밀 키", without: "Stripe 결제 없음",
     issue: { how: "구매자 Stripe 대시보드 → 개발자 → API 키 → 비밀 키", url: "https://dashboard.stripe.com/apikeys" },
     format: "sk_test_… / sk_live_…", pattern: "^sk_(test|live)_", note: "테스트 키(sk_test_)면 돈이 안 나감",
     storeIn: "vault", check: "stripe", permission: "제한 키를 쓴다면 Checkout Sessions·Refunds 쓰기 + Balance 읽기(넣을 때 확인용)", cost: "Stripe 결제 수수료 — 구매자 계정",
   },
   {
-    name: "PAY_STRIPE_WEBHOOK_SECRET", kind: "secret", need: "optional", group: "회원 결제",
+    name: "PAY_STRIPE_WEBHOOK_SECRET", kind: "secret", need: "optional", group: "회원 결제", service: "Stripe",
     purpose: "Stripe 웹훅 서명 확인 값", without: "웹훅 없이 결제 후 조회로만 확인",
     issue: { how: "구매자 Stripe 대시보드 → 개발자 → 웹훅 → 엔드포인트 추가 → 서명 비밀", url: "https://dashboard.stripe.com/webhooks" },
     format: "whsec_…", pattern: "^whsec_",
     storeIn: "vault",
   },
   {
-    name: "PAY_STRIPE_CURRENCY", kind: "setting", need: "optional", group: "회원 결제",
+    name: "PAY_STRIPE_CURRENCY", kind: "setting", need: "optional", group: "회원 결제", service: "Stripe",
     purpose: "Stripe 결제 통화", without: "usd",
     storeIn: "vault",
   },

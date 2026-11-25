@@ -10,6 +10,8 @@ export type ModuleDef = {
   id: string;
   /** 운영자·관리자 화면에 보일 이름. */
   label: string;
+  /** 이 모듈로 할 수 있는 일 한 줄(조합 화면 카드). */
+  summary?: string;
   /** 이 모듈이 켜지려면 같이 켜져 있어야 하는 모듈. */
   requires?: string[];
   billing: ModuleBilling;
