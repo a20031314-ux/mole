@@ -222,6 +222,15 @@ const MESSAGES: Record<string, string> = {
   BAD_PRODUCT: "이름·횟수·기간을 확인해 주세요.",
   PAY_NOT_READY: "결제 준비 중이에요.",
   NOT_OPEN: "이미 결제됐거나 취소된 청구예요.",
+  VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
+  SOLD_OUT: "다 팔렸어요.",
+  BAD_GOAL: "목표 금액을 확인해 주세요.",
+  BAD_PEOPLE: "최소 인원을 확인해 주세요.",
+  BAD_LIMIT: "개수를 확인해 주세요.",
+  BAD_MONTH: "달을 확인해 주세요.",
+  BAD_SHARE: "지분은 0%보다 크고 100% 이하로 적어 주세요.",
+  SHARE_OVER: "지분 합이 100%를 넘어요.",
+  BAD_OUTCOME: "성사 또는 취소를 골라 주세요.",
   NOT_PAID: "결제가 아직 확인되지 않았어요.",
   AMOUNT_MISMATCH: "결제 금액이 청구와 달라요. 가게에 문의해 주세요.",
   BAD_TITLE: "항목 이름을 적어 주세요.",
@@ -331,6 +340,12 @@ export const Icon = {
   home: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+    </svg>
+  ),
+  growth: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M4 19h16M6 15l4-4 3 3 5-6" />
+      <path d="M15 8h3v3" />
     </svg>
   ),
   plus: ({ className }: IconProps) => (

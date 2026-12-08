@@ -4,7 +4,7 @@
  * 코드를 업종마다 갈라치지 않는다 — 다른 것은 이 표뿐.
  */
 
-export type IndustryId = "default" | "club" | "running" | "study" | "academy" | "sports" | "gym" | "local" | "dating";
+export type IndustryId = "default" | "club" | "running" | "study" | "academy" | "sports" | "gym" | "local" | "dating" | "venture";
 
 export type IndustryWords = {
   /** 앱 홈 "회원 n명", 관리자 "회원" 탭. */
@@ -80,12 +80,21 @@ export const INDUSTRIES: Record<IndustryId, IndustryUi> = {
   },
   local: { ...BASE, id: "local", label: "지역 번개", appTabs: ["meet", "me"] },
   dating: { ...BASE, id: "dating", label: "소개팅" },
+  venture: {
+    ...BASE,
+    id: "venture",
+    label: "공동창업 프로젝트",
+    words: { members: "참여자", join: "참여 신청", joinOpen: "참여하기", peopleTab: "참여자" },
+    appTabs: ["venture", "club", "me"],
+    adminTabs: ["venture", "pay", "people", "push", "staff", "brand"],
+  },
 };
 
 export const isIndustry = (value: unknown): value is IndustryId => typeof value === "string" && value in INDUSTRIES;
 
 /** 업종이 저장되지 않은 예전 가게: 켜진 모듈로 짐작. */
 export function guessIndustry(modules: Record<string, boolean>): IndustryId {
+  if (modules.venture) return "venture";
   if (modules.learn) return "academy";
   if (modules.record) return "sports";
   if (modules.book) return "gym";
