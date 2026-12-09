@@ -11,12 +11,14 @@ import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 
 /**
- * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·GitHub·영역·CODEOWNERS).
+ * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·구조도·GitHub·영역·CODEOWNERS).
+ * 앞의 네 칸은 소프트웨어 프로젝트만 — 설정에서 구조도(코드에서 뽑은 structure.json)나 데모 주소를 연결한 방에만 보인다.
  * 구조도에서 고른 대상은 "고치자"로 대화에 붙여 올린다(ref). 대화의 ref를 누르면 그 대상으로 돌아간다.
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
 type Section = "demo" | MapSection | "chat" | "tasks" | "log" | "setup";
+const SOFTWARE_ONLY: Section[] = ["demo", "screens", "features", "whole"];
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "demo", label: "데모" },
   { id: "screens", label: "화면" },
@@ -71,10 +73,13 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 }
 
 export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
-  const [section, setSection] = useState<Section>("demo");
+  const [picked, setSection] = useState<Section | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [asking, setAsking] = useState<RoomRef | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
+  // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
+  const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
+  const section: Section = picked && (software || !SOFTWARE_ONLY.includes(picked)) ? picked : software ? "demo" : "chat";
   const [messages, setMessages] = useState<RoomMessageView[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -138,9 +143,9 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   return (
     <Overlay title={view?.card.title ?? ""} onClose={onClose}>
       <nav className="flex items-center gap-2 overflow-x-auto px-4 pb-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => software || !SOFTWARE_ONLY.includes(s.id)).map((s) => (
           <span key={s.id} className="contents">
-            {s.id === "chat" && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />}
+            {s.id === "chat" && software && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />}
             <Chip on={section === s.id} onClick={() => go(s.id, null)}>
               {s.label}
             </Chip>
@@ -441,9 +446,33 @@ function Setup({ view, busy, run }: RunProps) {
   const [login, setLogin] = useState(view.room.github[view.me] ?? "");
   const [repo, setRepo] = useState(view.room.repo);
   const [paths, setPaths] = useState<Record<string, string>>(Object.fromEntries(view.card.roles.map((r) => [r.id, (view.room.paths[r.id] ?? []).join("\n")])));
+  const [structure, setStructure] = useState(view.room.structureUrl === "self" ? "" : view.room.structureUrl);
 
   return (
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-10">
+      <section className="space-y-2">
+        <h3 className="text-[13px] text-muted">구조도</h3>
+        {view.room.structureUrl ? (
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-[14px]">{view.room.structureUrl === "self" ? view.card.title : view.room.structureUrl}</span>
+            <button className="shrink-0 text-[13px] text-muted" disabled={busy} onClick={() => run(() => roomApi.structureUrl(id, ""))}>
+              끊기
+            </button>
+          </div>
+        ) : (
+          <>
+            <input className={inputClass} value={structure} onChange={(e) => setStructure(e.target.value)} placeholder="https://raw.githubusercontent.com/…/structure.json" />
+            <div className="flex gap-2">
+              <Button tone="quiet" className="h-10 flex-1" disabled={busy || !structure.trim()} onClick={() => run(() => roomApi.structureUrl(id, structure))}>
+                가져오기
+              </Button>
+              <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(() => roomApi.structureUrl(id, "self"))}>
+                이 서비스
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
       <section className="space-y-2">
         <h3 className="text-[13px] text-muted">링크</h3>
         <ul className="space-y-2">
