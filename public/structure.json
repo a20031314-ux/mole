@@ -20,6 +20,7 @@
         {
           "id": "dating.me",
           "name": "me",
+          "label": "me",
           "args": "",
           "result": "{ profile | null, likesLeft, verified, verifyRequired }",
           "note": "",
@@ -28,6 +29,7 @@
         {
           "id": "dating.save",
           "name": "save",
+          "label": "저장",
           "args": "{ gender, birthYear, region, want, visible }",
           "result": "{ profile }",
           "note": "",
@@ -36,6 +38,7 @@
         {
           "id": "dating.photoAdd",
           "name": "photoAdd",
+          "label": "photoAdd",
           "args": "{ image }",
           "result": "{ profile }",
           "note": "data URL, 앱이 줄여서 보냄",
@@ -44,6 +47,7 @@
         {
           "id": "dating.photoRemove",
           "name": "photoRemove",
+          "label": "photoRemove",
           "args": "{ version }",
           "result": "{ profile }",
           "note": "",
@@ -52,6 +56,7 @@
         {
           "id": "dating.photoOrder",
           "name": "photoOrder",
+          "label": "앞이 대표 사진",
           "args": "{ order }",
           "result": "{ profile }",
           "note": "앞이 대표 사진",
@@ -60,6 +65,7 @@
         {
           "id": "dating.discover",
           "name": "discover",
+          "label": "서로 조건이 맞는 사람",
           "args": "",
           "result": "{ cards }",
           "note": "서로 조건이 맞는 사람, 이미 본 사람 제외",
@@ -68,6 +74,7 @@
         {
           "id": "dating.like",
           "name": "like",
+          "label": "like",
           "args": "{ target }",
           "result": "{ matched, threadId? }",
           "note": "",
@@ -76,6 +83,7 @@
         {
           "id": "dating.pass",
           "name": "pass",
+          "label": "pass",
           "args": "{ target }",
           "result": "{ ok }",
           "note": "",
@@ -84,6 +92,7 @@
         {
           "id": "dating.likedMe",
           "name": "likedMe",
+          "label": "나에게 좋아요",
           "args": "",
           "result": "{ cards }",
           "note": "나에게 좋아요, 내가 아직 답 안 함",
@@ -92,6 +101,7 @@
         {
           "id": "dating.matches",
           "name": "matches",
+          "label": "matches",
           "args": "",
           "result": "{ matches: MatchRow[] }",
           "note": "",
@@ -100,6 +110,7 @@
         {
           "id": "dating.unmatch",
           "name": "unmatch",
+          "label": "unmatch",
           "args": "{ target }",
           "result": "{ ok }",
           "note": "",
@@ -145,6 +156,7 @@
         {
           "id": "meet.list",
           "name": "list",
+          "label": "그 지역",
           "args": "{ region }",
           "result": "{ meets: MeetView[], appliesLeft }",
           "note": "그 지역, 가까운 시각 순",
@@ -153,6 +165,7 @@
         {
           "id": "meet.mine",
           "name": "mine",
+          "label": "내가 열었거나 신청한 것",
           "args": "",
           "result": "{ meets: MeetView[] }",
           "note": "내가 열었거나 신청한 것",
@@ -161,6 +174,7 @@
         {
           "id": "meet.get",
           "name": "get",
+          "label": "보기",
           "args": "{ id }",
           "result": "{ meet, members, applicants? }",
           "note": "applicants는 방장만",
@@ -169,6 +183,7 @@
         {
           "id": "meet.create",
           "name": "create",
+          "label": "create",
           "args": "{ region, area, place, at, seats, cost, note }",
           "result": "{ meet }",
           "note": "",
@@ -177,6 +192,7 @@
         {
           "id": "meet.apply",
           "name": "apply",
+          "label": "apply",
           "args": "",
           "result": "",
           "note": "",
@@ -185,6 +201,7 @@
         {
           "id": "meet.cancel",
           "name": "cancel",
+          "label": "취소",
           "args": "",
           "result": "",
           "note": "",
@@ -193,6 +210,7 @@
         {
           "id": "meet.leave",
           "name": "leave",
+          "label": "빠지기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -201,6 +219,7 @@
         {
           "id": "meet.approve",
           "name": "approve",
+          "label": "방장",
           "args": "",
           "result": "",
           "note": "방장",
@@ -209,6 +228,7 @@
         {
           "id": "meet.reject",
           "name": "reject",
+          "label": "방장",
           "args": "",
           "result": "",
           "note": "방장",
@@ -217,6 +237,7 @@
         {
           "id": "meet.kick",
           "name": "kick",
+          "label": "방장",
           "args": "{ id, target }",
           "result": "",
           "note": "방장",
@@ -225,6 +246,7 @@
         {
           "id": "meet.close",
           "name": "close",
+          "label": "방장",
           "args": "{ id }",
           "result": "",
           "note": "방장",
@@ -233,6 +255,7 @@
         {
           "id": "meet.chat",
           "name": "chat",
+          "label": "들어온 사람만",
           "args": "{ id, since }",
           "result": "{ messages, gone }",
           "note": "들어온 사람만, 읽음 표시",
@@ -241,6 +264,7 @@
         {
           "id": "meet.send",
           "name": "send",
+          "label": "send",
           "args": "{ id, text }",
           "result": "{ message }",
           "note": "",
@@ -297,6 +321,7 @@
         {
           "id": "club.home",
           "name": "home",
+          "label": "공지는 누구나",
           "args": "",
           "result": "ClubHome",
           "note": "공지는 누구나, 글·가입 신청은 회원·관리자에게만",
@@ -305,6 +330,7 @@
         {
           "id": "club.join",
           "name": "join",
+          "label": "합류",
           "args": "",
           "result": "{ role }",
           "note": "",
@@ -313,6 +339,7 @@
         {
           "id": "club.leave",
           "name": "leave",
+          "label": "빠지기",
           "args": "",
           "result": "{ role }",
           "note": "",
@@ -321,6 +348,7 @@
         {
           "id": "club.post",
           "name": "post",
+          "label": "공지는 관리자만",
           "args": "{ text, notice? }",
           "result": "{ post }",
           "note": "공지는 관리자만, 공지는 회원에게 알림. 업종이 board=false면 글쓰기도 관리자만",
@@ -329,6 +357,7 @@
         {
           "id": "club.remove",
           "name": "remove",
+          "label": "쓴 사람·관리자",
           "args": "{ id }",
           "result": "{ ok }",
           "note": "쓴 사람·관리자",
@@ -337,6 +366,7 @@
         {
           "id": "club.members",
           "name": "members",
+          "label": "회원·관리자",
           "args": "",
           "result": "{ members: ClubPerson[] }",
           "note": "회원·관리자",
@@ -345,6 +375,7 @@
         {
           "id": "club.approve",
           "name": "approve",
+          "label": "관리자",
           "args": "",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
@@ -353,6 +384,7 @@
         {
           "id": "club.reject",
           "name": "reject",
+          "label": "관리자",
           "args": "",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
@@ -361,6 +393,7 @@
         {
           "id": "club.kick",
           "name": "kick",
+          "label": "관리자",
           "args": "{ target }",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
@@ -369,6 +402,7 @@
         {
           "id": "club.mode",
           "name": "mode",
+          "label": "mode",
           "args": "{ joinMode }",
           "result": "",
           "note": "(관리자) 바로 가입 open / 승인제 approval",
@@ -415,6 +449,7 @@
         {
           "id": "learn.outline",
           "name": "outline",
+          "label": "단원·개념",
           "args": "",
           "result": "LearnOutline",
           "note": "단원·개념(개념별 문제 수)·반·학생",
@@ -423,6 +458,7 @@
         {
           "id": "learn.unit.add",
           "name": "unit.add",
+          "label": "더하기",
           "args": "{ name }",
           "result": "",
           "note": "",
@@ -431,6 +467,7 @@
         {
           "id": "learn.unit.rename",
           "name": "unit.rename",
+          "label": "unit.rename",
           "args": "{ id, name }",
           "result": "",
           "note": "",
@@ -439,6 +476,7 @@
         {
           "id": "learn.unit.move",
           "name": "unit.move",
+          "label": "unit.move",
           "args": "{ id, by: -1|1 }",
           "result": "",
           "note": "",
@@ -447,6 +485,7 @@
         {
           "id": "learn.unit.remove",
           "name": "unit.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -455,6 +494,7 @@
         {
           "id": "learn.concept.add",
           "name": "concept.add",
+          "label": "더하기",
           "args": "{ unit, name }",
           "result": "",
           "note": "문제가 남으면 HAS_PROBLEMS",
@@ -463,6 +503,7 @@
         {
           "id": "learn.concept.rename",
           "name": "concept.rename",
+          "label": "concept.rename",
           "args": "{ id, name }",
           "result": "",
           "note": "문제가 남으면 HAS_PROBLEMS",
@@ -471,6 +512,7 @@
         {
           "id": "learn.concept.remove",
           "name": "concept.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "문제가 남으면 HAS_PROBLEMS",
@@ -479,6 +521,7 @@
         {
           "id": "learn.problems",
           "name": "problems",
+          "label": "새것부터",
           "args": "{ concept }",
           "result": "{ problems }",
           "note": "새것부터",
@@ -487,6 +530,7 @@
         {
           "id": "learn.problem.save",
           "name": "problem.save",
+          "label": "저장",
           "args": "{ problem }",
           "result": "{ problem }",
           "note": "id 있으면 고치기",
@@ -495,6 +539,7 @@
         {
           "id": "learn.problem.remove",
           "name": "problem.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -503,6 +548,7 @@
         {
           "id": "learn.import",
           "name": "import",
+          "label": "붙여넣기·CSV",
           "args": "{ text, dryRun }",
           "result": "ImportReport",
           "note": "붙여넣기·CSV. 오류 줄은 건너뜀",
@@ -511,6 +557,7 @@
         {
           "id": "learn.class.add",
           "name": "class.add",
+          "label": "더하기",
           "args": "{ name }",
           "result": "",
           "note": "",
@@ -519,6 +566,7 @@
         {
           "id": "learn.class.remove",
           "name": "class.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -527,6 +575,7 @@
         {
           "id": "learn.students.add",
           "name": "students.add",
+          "label": "줄마다 \"이름\" 또는 \"이름",
           "args": "{ text, classId }",
           "result": "{ students }",
           "note": "줄마다 \"이름\" 또는 \"이름, 반\"",
@@ -535,6 +584,7 @@
         {
           "id": "learn.student.update",
           "name": "student.update",
+          "label": "고치기",
           "args": "{ id, name?, classId? }",
           "result": "",
           "note": "",
@@ -543,6 +593,7 @@
         {
           "id": "learn.student.code",
           "name": "student.code",
+          "label": "student.code",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -551,6 +602,7 @@
         {
           "id": "learn.student.remove",
           "name": "student.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -559,6 +611,7 @@
         {
           "id": "learn.attend.",
           "name": "attend.",
+          "label": "attend.",
           "args": "",
           "result": "",
           "note": "* — 출석부·수업 출결 번호(src/lib/server/attendRoute.ts, 기록 모듈과 같이 씀)",
@@ -567,6 +620,7 @@
         {
           "id": "learn.grade.sheet",
           "name": "grade.sheet",
+          "label": "채점표",
           "args": "{ classId | \"all\" | \"none\", concept, session? }",
           "result": "{ session, students, problems, marks }",
           "note": "채점표(학생 × 문제, 그 회차에 넣은 칸)",
@@ -575,6 +629,7 @@
         {
           "id": "learn.grade.save",
           "name": "grade.save",
+          "label": "같은 회차·문제는 바꿔 씀",
           "args": "{ session?, marks: [{ student, problem, correct: true|false|null, hint?, ms? }] }",
           "result": "{ saved, session }",
           "note": "같은 회차·문제는 바꿔 씀",
@@ -583,6 +638,7 @@
         {
           "id": "learn.report.student",
           "name": "report.student",
+          "label": "개념 × 회차 숙달도",
           "args": "{ id }",
           "result": "{ student, concepts, report }",
           "note": "개념 × 회차 숙달도, 추이, 약점(반 평균), 문장",
@@ -591,6 +647,7 @@
         {
           "id": "learn.report.class",
           "name": "report.class",
+          "label": "학생 × 개념 숙달도",
           "args": "{ classId | \"all\" | \"none\" }",
           "result": "{ students, concepts, report, summaries }",
           "note": "학생 × 개념 숙달도, 개념별 반 평균, 학생 카드 요약",
@@ -599,6 +656,7 @@
         {
           "id": "learn.classes",
           "name": "classes",
+          "label": "반 카드",
           "args": "",
           "result": "{ classes, concepts }",
           "note": "반 카드(학생 수·채점한 학생·반 평균·가장 낮은 개념), 반 없는 학생은 id \"none\"",
@@ -607,6 +665,7 @@
         {
           "id": "learn.sheet.make",
           "name": "sheet.make",
+          "label": "sheet.make",
           "args": "{ mode: \"student\"|\"each\"|\"common\", student?, classId?, title?, ratio?, count?, now?, seed? }",
           "result": "{ sheets }",
           "note": "",
@@ -615,6 +674,7 @@
         {
           "id": "learn.sheets",
           "name": "sheets",
+          "label": "새것부터 30장",
           "args": "{ student? , classId? }",
           "result": "{ sheets }",
           "note": "새것부터 30장(문항 목록만)",
@@ -623,6 +683,7 @@
         {
           "id": "learn.sheet.get",
           "name": "sheet.get",
+          "label": "문제 내용·학생 이름 붙여서",
           "args": "{ ids?: [], batch? }",
           "result": "{ academy, sheets }",
           "note": "문제 내용·학생 이름 붙여서(인쇄·채점), academy = 가게 이름(시험지 머리말)",
@@ -631,6 +692,7 @@
         {
           "id": "learn.sheet.remove",
           "name": "sheet.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -639,6 +701,7 @@
         {
           "id": "learn.sheet.hints",
           "name": "sheet.hints",
+          "label": "sheet.hints",
           "args": "{ id, open }",
           "result": "{ sheet }",
           "note": "공개 설정이 \"강사 허용\"일 때 이 시험지 힌트 열기/닫기",
@@ -647,6 +710,7 @@
         {
           "id": "learn.reveal",
           "name": "reveal",
+          "label": "힌트",
           "args": "",
           "result": "{ settings }",
           "note": "힌트·해설 공개 설정(solve.ts RevealSettings)",
@@ -655,6 +719,7 @@
         {
           "id": "learn.reveal.save",
           "name": "reveal.save",
+          "label": "해설 공개 설정",
           "args": "{ settings }",
           "result": "{ settings }",
           "note": "힌트·해설 공개 설정(solve.ts RevealSettings)",
@@ -663,6 +728,7 @@
         {
           "id": "learn.asks",
           "name": "asks",
+          "label": "학생 질문을 문제별로",
           "args": "{ classId | \"all\" | \"none\" }",
           "result": "AskBoard",
           "note": "학생 질문을 문제별로(문제 번호·본문·해설·학생 이름, 처리 안 한 수)",
@@ -671,6 +737,7 @@
         {
           "id": "learn.asks.settle",
           "name": "asks.settle",
+          "label": "수업에서 다룸",
           "args": "{ ids, status: \"class\"|\"answered\"|\"open\", reply? }",
           "result": "{ changed }",
           "note": "수업에서 다룸 / 답장(글 필수) / 되돌림",
@@ -679,6 +746,7 @@
         {
           "id": "learn.snaps",
           "name": "snaps",
+          "label": "📷 사진 질문",
           "args": "{ classId | \"all\" | \"none\" }",
           "result": "SnapBoard",
           "note": "📷 사진 질문(선생님께 물은 것 먼저, 사진·읽은 문제·힌트·풀이·정답·학생 이름, 개념별 수)",
@@ -687,6 +755,7 @@
         {
           "id": "learn.snaps.settle",
           "name": "snaps.settle",
+          "label": "답장",
           "args": "{ id, status: \"answered\"|\"class\"|\"new\", reply?, ink? }",
           "result": "{ ok }",
           "note": "답장(글이나 사진 위 필기) / 수업에서 다룸 / 되돌림",
@@ -695,6 +764,7 @@
         {
           "id": "learn.photo.read",
           "name": "photo.read",
+          "label": "사진으로 문제 넣기 초안",
           "args": "{ image }",
           "result": "{ read }",
           "note": "사진으로 문제 넣기 초안(저장 안 함). AI 키 없으면 503 AI_NOT_SET",
@@ -703,6 +773,7 @@
         {
           "id": "learn.graph.read",
           "name": "graph.read",
+          "label": "✏️ 손그림",
           "args": "{ image }",
           "result": "{ graph, dropped }",
           "note": "✏️ 손그림(필기·종이 사진) → 문제 그래프 글(저장 안 함)",
@@ -711,6 +782,7 @@
         {
           "id": "learn.ai",
           "name": "ai",
+          "label": "사진 읽기를 쓸 수 있는지",
           "args": "",
           "result": "{ enabled }",
           "note": "사진 읽기를 쓸 수 있는지(ANTHROPIC_API_KEY)",
@@ -719,6 +791,7 @@
         {
           "id": "learn.books",
           "name": "books",
+          "label": "📘 교재",
           "args": "",
           "result": "{ books }",
           "note": "📘 교재(이름·쓰는 반·묶음 번호 범위·개념·정답표)",
@@ -727,6 +800,7 @@
         {
           "id": "learn.book.save",
           "name": "book.save",
+          "label": "저장",
           "args": "{ book }",
           "result": "{ book }",
           "note": "id 있으면 고치기. 묶음 { id?, name, from, to, concept }, 정답 { \"<묶음>:<번호>\": 답 }",
@@ -735,6 +809,7 @@
         {
           "id": "learn.book.remove",
           "name": "book.remove",
+          "label": "학생 회독 기록도 지움",
           "args": "{ id }",
           "result": "{ ok }",
           "note": "학생 회독 기록도 지움",
@@ -743,6 +818,7 @@
         {
           "id": "learn.book.board",
           "name": "book.board",
+          "label": "학생마다 회독",
           "args": "{ id, classId | \"all\" | \"none\" }",
           "result": "BookBoard",
           "note": "학생마다 회독·진행·다시 볼 번호, 많이 틀린 번호",
@@ -751,6 +827,7 @@
         {
           "id": "learn.book.answers",
           "name": "book.answers",
+          "label": "빠른 정답 사진 → 번호·답",
           "args": "{ parts, image }",
           "result": "{ read: { answers, newParts, count } }",
           "note": "빠른 정답 사진 → 번호·답(저장 안 함)",
@@ -759,6 +836,7 @@
         {
           "id": "learn.share.get",
           "name": "share.get",
+          "label": "학부모 링크",
           "args": "{ student }",
           "result": "{ share: { key, at } | null }",
           "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
@@ -767,6 +845,7 @@
         {
           "id": "learn.share.make",
           "name": "share.make",
+          "label": "학부모 링크",
           "args": "{ student }",
           "result": "{ share: { key, at } | null }",
           "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
@@ -775,6 +854,7 @@
         {
           "id": "learn.share.remove",
           "name": "share.remove",
+          "label": "학부모 링크",
           "args": "{ student }",
           "result": "{ share: { key, at } | null }",
           "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
@@ -851,6 +931,7 @@
         {
           "id": "record.outline",
           "name": "outline",
+          "label": "outline",
           "args": "",
           "result": "{ events, standards, classes, students }",
           "note": "",
@@ -859,6 +940,7 @@
         {
           "id": "record.event.save",
           "name": "event.save",
+          "label": "저장",
           "args": "{ event: { id?, name, unit, better: \"up\"|\"down\", digits: 0|1|2 } }",
           "result": "{ event }",
           "note": "id 있으면 고치기",
@@ -867,6 +949,7 @@
         {
           "id": "record.event.move",
           "name": "event.move",
+          "label": "event.move",
           "args": "{ id, by: -1|1 }",
           "result": "{ events }",
           "note": "/ event.remove { id }   (기록은 남음)",
@@ -875,6 +958,7 @@
         {
           "id": "record.standard.save",
           "name": "standard.save",
+          "label": "저장",
           "args": "{ standard: { id?, name, rows: { 종목: \"값 점수\\n…\" } } }",
           "result": "{ standard }",
           "note": "/ standard.remove { id }",
@@ -883,6 +967,7 @@
         {
           "id": "record.class.add",
           "name": "class.add",
+          "label": "더하기",
           "args": "{ name }",
           "result": "",
           "note": "",
@@ -891,6 +976,7 @@
         {
           "id": "record.class.remove",
           "name": "class.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -899,6 +985,7 @@
         {
           "id": "record.students.add",
           "name": "students.add",
+          "label": "더하기",
           "args": "{ text, classId }",
           "result": "",
           "note": "",
@@ -907,6 +994,7 @@
         {
           "id": "record.student.update",
           "name": "student.update",
+          "label": "고치기",
           "args": "{ id, name?, classId? }",
           "result": "",
           "note": "",
@@ -915,6 +1003,7 @@
         {
           "id": "record.student.code",
           "name": "student.code",
+          "label": "student.code",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -923,6 +1012,7 @@
         {
           "id": "record.student.remove",
           "name": "student.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -931,6 +1021,7 @@
         {
           "id": "record.entry.sheet",
           "name": "entry.sheet",
+          "label": "입력표",
           "args": "{ classId | \"all\" | \"none\", session? }",
           "result": "EntrySheet",
           "note": "입력표(반 학생 × 종목, 그 회차 값). 회차를 비우면 오늘 \"11/15\"",
@@ -939,6 +1030,7 @@
         {
           "id": "record.entry.save",
           "name": "entry.save",
+          "label": "저장",
           "args": "{ session?, rows: [{ student, event, value: \"245\" | null }] }",
           "result": "{ saved, session }",
           "note": "숫자가 아니면 BAD_VALUE(하나도 안 저장)",
@@ -947,6 +1039,7 @@
         {
           "id": "record.classes",
           "name": "classes",
+          "label": "반 카드",
           "args": "",
           "result": "{ classes, events }",
           "note": "반 카드(학생 수·잰 학생·마지막 회차·종목별 평균)",
@@ -955,6 +1048,7 @@
         {
           "id": "record.class",
           "name": "class",
+          "label": "학생 카드",
           "args": "{ classId }",
           "result": "RecordClassDetail",
           "note": "학생 카드(최근 회차·가장 좋아진 종목·목표 점수) + 학생 × 종목 최근 값 + 반 평균",
@@ -963,6 +1057,7 @@
         {
           "id": "record.student",
           "name": "student",
+          "label": "종목별 회차 값",
           "args": "{ id }",
           "result": "RecordStudentDetail",
           "note": "종목별 회차 값·첫/최근/최고·변화, 반 평균, 목표 점수·다음 줄까지·집중 종목, 문장, 코치 한 줄",
@@ -971,6 +1066,7 @@
         {
           "id": "record.target.set",
           "name": "target.set",
+          "label": "target.set",
           "args": "{ student, standard | null }",
           "result": "",
           "note": "",
@@ -979,6 +1075,7 @@
         {
           "id": "record.note.set",
           "name": "note.set",
+          "label": "note.set",
           "args": "{ student, text }",
           "result": "",
           "note": "",
@@ -987,6 +1084,7 @@
         {
           "id": "record.share.get",
           "name": "share.get",
+          "label": "보기",
           "args": "",
           "result": "{ share: { key, at } | null }",
           "note": "",
@@ -995,6 +1093,7 @@
         {
           "id": "record.share.make",
           "name": "share.make",
+          "label": "share.make",
           "args": "",
           "result": "{ share: { key, at } | null }",
           "note": "",
@@ -1003,6 +1102,7 @@
         {
           "id": "record.share.remove",
           "name": "share.remove",
+          "label": "지우기",
           "args": "{ student }",
           "result": "{ share: { key, at } | null }",
           "note": "",
@@ -1011,6 +1111,7 @@
         {
           "id": "record.attend.",
           "name": "attend.",
+          "label": "attend.",
           "args": "",
           "result": "",
           "note": "* — 출석부·수업 출결 번호(src/lib/server/attendRoute.ts, 학습 모듈과 같이 씀)",
@@ -1076,6 +1177,7 @@
         {
           "id": "book.home",
           "name": "home",
+          "label": "내 이용권·열린 회차",
           "args": "",
           "result": "{ passes, ended, sessions, settings, products }",
           "note": "내 이용권·열린 회차(내 상태)·판매 중인 이용권",
@@ -1084,6 +1186,7 @@
         {
           "id": "book.book",
           "name": "book",
+          "label": "회차 id = <시간표>",
           "args": "{ id }",
           "result": "{ status: booked | waiting }",
           "note": "회차 id = <시간표>.<YYYYMMDD>. 이용권 1회 차감(대기는 안 함)",
@@ -1092,6 +1195,7 @@
         {
           "id": "book.cancel",
           "name": "cancel",
+          "label": "마감 전이면 1회 돌려줌",
           "args": "{ id }",
           "result": "{ refunded }",
           "note": "마감 전이면 1회 돌려줌. 빈자리는 대기 앞 사람이 자동 예약(알림)",
@@ -1100,6 +1204,7 @@
         {
           "id": "book.checkin",
           "name": "checkin",
+          "label": "매장 QR",
           "args": "{ key }",
           "result": "{ already, session, pass }",
           "note": "매장 QR(/checkin?t=&k=). 하루 한 번",
@@ -1108,6 +1213,7 @@
         {
           "id": "book.visits",
           "name": "visits",
+          "label": "내 이번 달·지난 달 출석",
           "args": "",
           "result": "{ visits }",
           "note": "내 이번 달·지난 달 출석",
@@ -1116,6 +1222,7 @@
         {
           "id": "book.board",
           "name": "board",
+          "label": "board",
           "args": "{ ymd }",
           "result": "{ sessions: [{ session, booked:[사람], waiting:[사람] }] }",
           "note": "",
@@ -1124,6 +1231,7 @@
         {
           "id": "book.slots",
           "name": "slots",
+          "label": "시간표",
           "args": "",
           "result": "",
           "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
@@ -1132,6 +1240,7 @@
         {
           "id": "book.slot.save",
           "name": "slot.save",
+          "label": "시간표",
           "args": "{ slot }",
           "result": "",
           "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
@@ -1140,6 +1249,7 @@
         {
           "id": "book.slot.remove",
           "name": "slot.remove",
+          "label": "시간표",
           "args": "{ id }",
           "result": "",
           "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
@@ -1148,6 +1258,7 @@
         {
           "id": "book.products",
           "name": "products",
+          "label": "products",
           "args": "",
           "result": "",
           "note": "",
@@ -1156,6 +1267,7 @@
         {
           "id": "book.product.save",
           "name": "product.save",
+          "label": "저장",
           "args": "{ product }",
           "result": "",
           "note": "",
@@ -1164,6 +1276,7 @@
         {
           "id": "book.product.remove",
           "name": "product.remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -1172,6 +1285,7 @@
         {
           "id": "book.people",
           "name": "people",
+          "label": "people",
           "args": "",
           "result": "{ people }",
           "note": "가게 회원 + 이용권 가진 사람, 살아 있는 이용권 한 줄",
@@ -1180,6 +1294,7 @@
         {
           "id": "book.passes",
           "name": "passes",
+          "label": "passes",
           "args": "{ target }",
           "result": "",
           "note": "",
@@ -1188,6 +1303,7 @@
         {
           "id": "book.pass.issue",
           "name": "pass.issue",
+          "label": "pass.issue",
           "args": "{ target, productId, start?, note? }",
           "result": "",
           "note": "",
@@ -1196,6 +1312,7 @@
         {
           "id": "book.pass.adjust",
           "name": "pass.adjust",
+          "label": "pass.adjust",
           "args": "{ target, passId, left?, end?, note? }",
           "result": "",
           "note": "",
@@ -1204,6 +1321,7 @@
         {
           "id": "book.pass.remove",
           "name": "pass.remove",
+          "label": "지우기",
           "args": "",
           "result": "",
           "note": "",
@@ -1212,6 +1330,7 @@
         {
           "id": "book.attend",
           "name": "attend",
+          "label": "명단에서 출석 표시",
           "args": "{ id, target, on }",
           "result": "",
           "note": "명단에서 출석 표시",
@@ -1220,6 +1339,7 @@
         {
           "id": "book.kick",
           "name": "kick",
+          "label": "관리자 취소",
           "args": "{ id, target }",
           "result": "",
           "note": "관리자 취소(늘 1회 돌려줌, 그 사람에게 알림)",
@@ -1228,6 +1348,7 @@
         {
           "id": "book.settings",
           "name": "settings",
+          "label": "settings",
           "args": "",
           "result": "",
           "note": "",
@@ -1236,6 +1357,7 @@
         {
           "id": "book.settings.save",
           "name": "settings.save",
+          "label": "저장",
           "args": "{ settings }",
           "result": "",
           "note": "",
@@ -1244,6 +1366,7 @@
         {
           "id": "book.desk",
           "name": "desk",
+          "label": "매장 QR 키",
           "args": "",
           "result": "{ key }",
           "note": "매장 QR 키(바꾸면 옛 QR은 안 됨)",
@@ -1252,6 +1375,7 @@
         {
           "id": "book.desk.rotate",
           "name": "desk.rotate",
+          "label": "매장 QR 키",
           "args": "",
           "result": "{ key }",
           "note": "매장 QR 키(바꾸면 옛 QR은 안 됨)",
@@ -1260,6 +1384,7 @@
         {
           "id": "book.visits.all",
           "name": "visits.all",
+          "label": "visits.all",
           "args": "{ yyyymm }",
           "result": "{ visits }",
           "note": "",
@@ -1311,6 +1436,7 @@
         {
           "id": "pay.home",
           "name": "home",
+          "label": "내 청구",
           "args": "",
           "result": "{ invoices, ready, provider, currency, products, today }",
           "note": "내 청구(새것부터)·결제 준비(가게 PG 키)·결제사·통화·직접 살 수 있는 이용권(예약 모듈, 가격 있는 것)",
@@ -1319,6 +1445,7 @@
         {
           "id": "pay.buy",
           "name": "buy",
+          "label": "판매 중인 이용권 사기",
           "args": "{ productId }",
           "result": "{ invoice }",
           "note": "판매 중인 이용권 사기(결제 전 청구를 만들거나 다시 씀)",
@@ -1327,6 +1454,7 @@
         {
           "id": "pay.start",
           "name": "start",
+          "label": "시작",
           "args": "{ id, returnUrl? }",
           "result": "",
           "note": "포트원 { provider: \"portone\", paymentId, storeId, channelKey, orderName, amount }   결제 창 열기 전",
@@ -1335,6 +1463,7 @@
         {
           "id": "pay.confirm",
           "name": "confirm",
+          "label": "서버가 결제사에서 확인",
           "args": "{ id, paymentId? }",
           "result": "{ invoice, issued }",
           "note": "서버가 결제사에서 확인(PAID·금액·통화) → 결제됨·이용권 발급",
@@ -1343,6 +1472,7 @@
         {
           "id": "pay.cancel",
           "name": "cancel",
+          "label": "취소",
           "args": "{ id }",
           "result": "{ invoice }",
           "note": "내가 직접 산 결제 전 청구 취소",
@@ -1351,6 +1481,7 @@
         {
           "id": "pay.list",
           "name": "list",
+          "label": "목록",
           "args": "",
           "result": "{ invoices(이름·미납 포함), totals }",
           "note": "",
@@ -1359,6 +1490,7 @@
         {
           "id": "pay.create",
           "name": "create",
+          "label": "청구 + 알림",
           "args": "{ targets: [아이디·이메일·계정 id] | \"all\", title?, amount?, productId?, due?, note? }",
           "result": "{ created, missing }",
           "note": "청구 + 알림. \"all\" = 이 가게 앱을 쓴 회원(관리자·직원 빼고, 최대 500)",
@@ -1367,6 +1499,7 @@
         {
           "id": "pay.cancel.any",
           "name": "cancel.any",
+          "label": "결제사에서 다시 확인",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1375,6 +1508,7 @@
         {
           "id": "pay.refund",
           "name": "refund",
+          "label": "결제사에서 다시 확인",
           "args": "{ id, reason }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1383,6 +1517,7 @@
         {
           "id": "pay.remind",
           "name": "remind",
+          "label": "결제사에서 다시 확인",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1391,6 +1526,7 @@
         {
           "id": "pay.check",
           "name": "check",
+          "label": "결제사에서 다시 확인",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1443,6 +1579,7 @@
         {
           "id": "comp.list",
           "name": "list",
+          "label": "명단 반",
           "args": "",
           "result": "{ comps: CompSummary[], roster: { classes, counts } }",
           "note": "명단 반(학습·기록 모듈 명단, 반마다 학생 수)",
@@ -1451,6 +1588,7 @@
         {
           "id": "comp.get",
           "name": "get",
+          "label": "보기",
           "args": "{ id }",
           "result": "{ comp }",
           "note": "",
@@ -1459,6 +1597,7 @@
         {
           "id": "comp.create",
           "name": "create",
+          "label": "create",
           "args": "{ name, day?, format, groupCount?, advance? }",
           "result": "{ comp }",
           "note": "",
@@ -1467,6 +1606,7 @@
         {
           "id": "comp.update",
           "name": "update",
+          "label": "방식",
           "args": "{ id, rev, name?, day?, format?, groupCount?, advance? }",
           "result": "{ comp }",
           "note": "방식·조 수·본선 순위는 편성 전에만",
@@ -1475,6 +1615,7 @@
         {
           "id": "comp.players.set",
           "name": "players.set",
+          "label": "\"이름",
           "args": "{ id, rev, text }",
           "result": "{ comp }",
           "note": "\"이름, 소속\" 줄마다, 순서 = 시드(편성 전에만)",
@@ -1483,6 +1624,7 @@
         {
           "id": "comp.players.roster",
           "name": "players.roster",
+          "label": "명단 반 학생을 뒤에 붙임",
           "args": "{ id, rev, classIds }",
           "result": "{ comp }",
           "note": "명단 반 학생을 뒤에 붙임(소속 = 반 이름, \"none\" = 반 없음)",
@@ -1491,6 +1633,7 @@
         {
           "id": "comp.draw",
           "name": "draw",
+          "label": "조·대진 만들기",
           "args": "{ id, rev, mode: \"order\"|\"shuffle\" }",
           "result": "{ comp }",
           "note": "조·대진 만들기(결과가 있으면 DRAW_LOCKED)",
@@ -1499,6 +1642,7 @@
         {
           "id": "comp.reset",
           "name": "reset",
+          "label": "편성·결과 모두 지우기",
           "args": "{ id, rev }",
           "result": "{ comp }",
           "note": "편성·결과 모두 지우기(참가자는 그대로)",
@@ -1507,6 +1651,7 @@
         {
           "id": "comp.result",
           "name": "result",
+          "label": "result",
           "args": "{ id, rev, match, sa, sb, winner? }",
           "result": "{ comp }",
           "note": "점수 둘 다 null이면 지우기. 토너먼트 동점은 winner 필요(NEED_WINNER)",
@@ -1515,6 +1660,7 @@
         {
           "id": "comp.knockout.start",
           "name": "knockout.start",
+          "label": "조별이 다 끝나면 본선",
           "args": "",
           "result": "{ comp }",
           "note": "조별이 다 끝나면 본선, 본선 결과가 없으면 되돌리기",
@@ -1523,6 +1669,7 @@
         {
           "id": "comp.knockout.undo",
           "name": "knockout.undo",
+          "label": "조별이 다 끝나면 본선",
           "args": "{ id, rev }",
           "result": "{ comp }",
           "note": "조별이 다 끝나면 본선, 본선 결과가 없으면 되돌리기",
@@ -1531,6 +1678,7 @@
         {
           "id": "comp.share",
           "name": "share",
+          "label": "공개 링크 새로 만들기",
           "args": "{ id, on: boolean }",
           "result": "{ comp }",
           "note": "공개 링크 새로 만들기(옛 링크 끊김)·끊기",
@@ -1539,6 +1687,7 @@
         {
           "id": "comp.remove",
           "name": "remove",
+          "label": "지우기",
           "args": "{ id }",
           "result": "",
           "note": "",
@@ -1592,6 +1741,7 @@
         {
           "id": "ideas.home",
           "name": "home",
+          "label": "최근 글",
           "args": "{ kind?, tag? }",
           "result": "{ posts(보기용), skill, canModerate, now }",
           "note": "최근 글(차단한 사람 글 빼고)",
@@ -1600,6 +1750,7 @@
         {
           "id": "ideas.post",
           "name": "post",
+          "label": "글쓰기",
           "args": "{ kind, text, tags }",
           "result": "{ post }",
           "note": "글쓰기(하루 5개). 사람 찾기 글이면 태그가 겹치는 사람에게 바로 알림",
@@ -1608,6 +1759,7 @@
         {
           "id": "ideas.react",
           "name": "react",
+          "label": "반응 켜고 끄기",
           "args": "{ id, react }",
           "result": "{ post }",
           "note": "반응 켜고 끄기(want·can·have)",
@@ -1616,6 +1768,7 @@
         {
           "id": "ideas.thread",
           "name": "thread",
+          "label": "글과 댓글",
           "args": "{ id }",
           "result": "{ post, comments(이름) }",
           "note": "",
@@ -1624,6 +1777,7 @@
         {
           "id": "ideas.comment",
           "name": "comment",
+          "label": "댓글",
           "args": "{ id, text, can }",
           "result": "{ post }",
           "note": "댓글, 또는 사람 찾기 글에 \"가능해요\" 응답(글쓴이에게 알림)",
@@ -1632,6 +1786,7 @@
         {
           "id": "ideas.report",
           "name": "report",
+          "label": "신고",
           "args": "{ id }",
           "result": "",
           "note": "신고(3명이면 숨김) / 차단",
@@ -1640,6 +1795,7 @@
         {
           "id": "ideas.block",
           "name": "block",
+          "label": "차단",
           "args": "{ account, on }",
           "result": "",
           "note": "신고(3명이면 숨김) / 차단",
@@ -1648,6 +1804,7 @@
         {
           "id": "ideas.remove",
           "name": "remove",
+          "label": "내 글 지우기",
           "args": "{ id }",
           "result": "{ ok }",
           "note": "내 글 지우기(관리자는 아무 글)",
@@ -1656,6 +1813,7 @@
         {
           "id": "ideas.skill.save",
           "name": "skill.save",
+          "label": "기술 태그",
           "args": "{ tags, open, notify }",
           "result": "{ skill }",
           "note": "기술 태그·여유 있음·알림 받기",
@@ -1664,6 +1822,7 @@
         {
           "id": "ideas.cards",
           "name": "cards",
+          "label": "카드 목록",
           "args": "",
           "result": "{ cards(보기용) }",
           "note": "",
@@ -1672,6 +1831,7 @@
         {
           "id": "ideas.card.start",
           "name": "card.start",
+          "label": "프로젝트 만들어볼게요",
           "args": "{ postId?, title, problem, roles[{name,need}], joinAs? }",
           "result": "{ card }",
           "note": "프로젝트 만들어볼게요. 글쓴이·가능해요 응답자에게 알림",
@@ -1680,6 +1840,7 @@
         {
           "id": "ideas.card.join",
           "name": "card.join",
+          "label": "역할 자리에 합류",
           "args": "{ id, roleId }",
           "result": "{ card }",
           "note": "역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림",
@@ -1688,6 +1849,7 @@
         {
           "id": "ideas.card.leave",
           "name": "card.leave",
+          "label": "빠지기",
           "args": "{ id }",
           "result": "{ card }",
           "note": "역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림",
@@ -1696,6 +1858,7 @@
         {
           "id": "ideas.room.get",
           "name": "room.get",
+          "label": "보기",
           "args": "{ id }",
           "result": "{ card, room(비밀 값·웹훅 주소 포함), members(이름·GitHub), messages, codeowners, contributions }",
           "note": "",
@@ -1704,6 +1867,7 @@
         {
           "id": "ideas.room.messages",
           "name": "room.messages",
+          "label": "새 메시지",
           "args": "{ id, since }",
           "result": "{ messages }",
           "note": "since(ms) 뒤 대화만(앱이 몇 초마다 부름)",
@@ -1712,6 +1876,7 @@
         {
           "id": "ideas.room.say",
           "name": "room.say",
+          "label": "보내기",
           "args": "{ id, text }",
           "result": "{ message }",
           "note": "",
@@ -1720,6 +1885,7 @@
         {
           "id": "ideas.room.task.add",
           "name": "room.task.add",
+          "label": "할 일 더하기",
           "args": "{ id, title, area, assignee }",
           "result": "",
           "note": "",
@@ -1728,6 +1894,7 @@
         {
           "id": "ideas.room.task.update",
           "name": "room.task.update",
+          "label": "할 일 고치기",
           "args": "{ id, taskId, status?, assignee?, area? }",
           "result": "",
           "note": "",
@@ -1736,6 +1903,7 @@
         {
           "id": "ideas.room.task.remove",
           "name": "room.task.remove",
+          "label": "할 일 지우기",
           "args": "{ id, taskId }",
           "result": "",
           "note": "",
@@ -1744,6 +1912,7 @@
         {
           "id": "ideas.room.decide",
           "name": "room.decide",
+          "label": "결정 기록",
           "args": "{ id, text }",
           "result": "",
           "note": "결정 기록(공개 타임라인에도)",
@@ -1752,6 +1921,7 @@
         {
           "id": "ideas.room.link.add",
           "name": "room.link.add",
+          "label": "링크 더하기",
           "args": "{ id, label, url }",
           "result": "",
           "note": "",
@@ -1760,6 +1930,7 @@
         {
           "id": "ideas.room.link.remove",
           "name": "room.link.remove",
+          "label": "링크 지우기",
           "args": "{ id, linkId }",
           "result": "",
           "note": "",
@@ -1768,6 +1939,7 @@
         {
           "id": "ideas.room.paths",
           "name": "room.paths",
+          "label": "영역",
           "args": "{ id, roleId, paths }",
           "result": "",
           "note": "영역(역할) 저장소 경로 → CODEOWNERS",
@@ -1776,6 +1948,7 @@
         {
           "id": "ideas.room.github",
           "name": "room.github",
+          "label": "내 GitHub 아이디",
           "args": "{ id, login }",
           "result": "",
           "note": "내 GitHub 아이디 / room.repo { id, repo } / room.rotate { id }  웹훅 비밀 값 새로",
@@ -1784,6 +1957,7 @@
         {
           "id": "ideas.room.structure.url",
           "name": "room.structure.url",
+          "label": "구조도 원본",
           "args": "{ id, url }",
           "result": "",
           "note": "구조도 원본(\"self\" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴",
@@ -1792,6 +1966,7 @@
         {
           "id": "ideas.room.structure.refresh",
           "name": "room.structure.refresh",
+          "label": "구조도 다시 가져오기",
           "args": "{ id }",
           "result": "{ structure }",
           "note": "구조도 다시 가져오기",
@@ -1800,6 +1975,7 @@
         {
           "id": "ideas.room.owner",
           "name": "room.owner",
+          "label": "블록 맡기",
           "args": "{ id, nodeId, on }",
           "result": "",
           "note": "블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)",
@@ -1808,6 +1984,7 @@
         {
           "id": "ideas.public",
           "name": "public",
+          "label": "공개 페이지",
           "args": "{ id }",
           "result": "{ card, timeline(이름), waitlist(수), waiting, contributions }",
           "note": "",
@@ -1816,6 +1993,7 @@
         {
           "id": "ideas.wait",
           "name": "wait",
+          "label": "써보고 싶어요 대기 명단 넣기",
           "args": "{ id }",
           "result": "",
           "note": "써보고 싶어요 대기 명단 넣기·빼기",
@@ -1889,6 +2067,7 @@
         {
           "id": "venture.home",
           "name": "home",
+          "label": "첫 화면",
           "args": "",
           "result": "{ project, progress, rewards(+left), orders(내 주문), ready, holding(내 출자 현황 | null), series(성사 뒤 달마다 순이익·순자산), nav(지금 순자산 — 마지막 실적 달 뒤 배당까지 뺀 값), today }",
           "note": "",
@@ -1897,6 +2076,7 @@
         {
           "id": "venture.order",
           "name": "order",
+          "label": "선구매 주문",
           "args": "{ rewardId }",
           "result": "{ order, invoiceId }",
           "note": "선구매 주문(청구서 하나). 같은 상품 결제 전 주문이 있으면 그것을 돌려줌 → 앱이 /api/pay start로 결제 창",
@@ -1905,6 +2085,7 @@
         {
           "id": "venture.cancel",
           "name": "cancel",
+          "label": "내 결제 전 주문 취소",
           "args": "{ id }",
           "result": "{ order }",
           "note": "내 결제 전 주문 취소(청구도 취소)",
@@ -1913,6 +2094,7 @@
         {
           "id": "venture.admin",
           "name": "admin",
+          "label": "관리 화면",
           "args": "",
           "result": "{ project, progress, orders(이름), holdings(이름·현황), perf, dividends(이름), capital, nav }",
           "note": "",
@@ -1921,6 +2103,7 @@
         {
           "id": "venture.save",
           "name": "save",
+          "label": "기본 정보",
           "args": "{ title, summary, goal, minPeople, deadline, capital }",
           "result": "",
           "note": "기본 정보(goal·capital 원, deadline YYYYMMDD | null)",
@@ -1929,6 +2112,7 @@
         {
           "id": "venture.open",
           "name": "open",
+          "label": "준비 중 ↔ 모집 중",
           "args": "{ open }",
           "result": "",
           "note": "준비 중 ↔ 모집 중",
@@ -1937,6 +2121,7 @@
         {
           "id": "venture.reward.save",
           "name": "reward.save",
+          "label": "선구매 상품",
           "args": "{ reward }",
           "result": "",
           "note": "선구매 상품(주문이 있으면 지우지 않고 판매만 멈춤)",
@@ -1945,6 +2130,7 @@
         {
           "id": "venture.reward.remove",
           "name": "reward.remove",
+          "label": "선구매 상품",
           "args": "{ id }",
           "result": "",
           "note": "선구매 상품(주문이 있으면 지우지 않고 판매만 멈춤)",
@@ -1953,6 +2139,7 @@
         {
           "id": "venture.close",
           "name": "close",
+          "label": "마감",
           "args": "{ outcome: \"launch\" | \"cancel\" }",
           "result": "",
           "note": "마감. cancel = 결제된 선구매 모두 환불 → { refunded, failed }. 주문한 사람에게 알림",
@@ -1961,6 +2148,7 @@
         {
           "id": "venture.hold.save",
           "name": "hold.save",
+          "label": "출자 기록",
           "args": "{ target(아이디·이메일·계정 id), paid, sharePct, note }",
           "result": "",
           "note": "출자 기록(지분 합 100% 이하)",
@@ -1969,6 +2157,7 @@
         {
           "id": "venture.hold.remove",
           "name": "hold.remove",
+          "label": "출자 기록",
           "args": "{ account }",
           "result": "",
           "note": "출자 기록(지분 합 100% 이하)",
@@ -1977,6 +2166,7 @@
         {
           "id": "venture.perf.save",
           "name": "perf.save",
+          "label": "달마다 실적",
           "args": "{ month(YYYYMM), revenue, cost, note }",
           "result": "",
           "note": "달마다 실적",
@@ -1985,6 +2175,7 @@
         {
           "id": "venture.perf.remove",
           "name": "perf.remove",
+          "label": "달마다 실적",
           "args": "{ month }",
           "result": "",
           "note": "달마다 실적",
@@ -1993,6 +2184,7 @@
         {
           "id": "venture.dividend",
           "name": "dividend",
+          "label": "배당 지급 기록",
           "args": "{ total }",
           "result": "",
           "note": "배당 지급 기록(세전 총액을 지분대로, 원천징수 15.4%). 출자자에게 알림",

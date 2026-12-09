@@ -20,7 +20,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const exists = (path: string) => existsSync(join(ROOT, path));
 
-export type StructureAction = { id: string; name: string; args: string; result: string; note: string; admin: boolean };
+export type StructureAction = { id: string; name: string; label: string; args: string; result: string; note: string; admin: boolean };
 export type StructureLink = { to: string; kind: "requires" | "shared"; label: string };
 export type StructureFeature = {
   id: string;
@@ -71,6 +71,50 @@ function balanced(text: string, i: number): { body: string; end: number } | null
   return null;
 }
 
+const VERB: Record<string, string> = {
+  home: "첫 화면",
+  public: "공개 페이지",
+  list: "목록",
+  get: "보기",
+  save: "저장",
+  remove: "지우기",
+  add: "더하기",
+  update: "고치기",
+  start: "시작",
+  join: "합류",
+  leave: "빠지기",
+  messages: "새 메시지",
+  say: "보내기",
+  owner: "블록 맡기",
+  cards: "카드 목록",
+  thread: "글과 댓글",
+  members: "회원 목록",
+  cancel: "취소",
+  confirm: "결제 확인",
+  admin: "관리 화면",
+};
+
+/**
+ * 동작의 읽는 이름. 설명 첫 마디(16자까지). "합류·빠지기"처럼 여러 동작이 한 줄이면 순서대로 나눠 갖는다.
+ * 설명이 없거나 길면 자주 쓰는 영어 동사 사전, 그것도 없으면 코드 이름.
+ */
+const MID: Record<string, string> = { task: "할 일", link: "링크", structure: "구조도", reward: "리워드", hold: "출자", perf: "실적", slot: "시간표", product: "이용권" };
+
+export function readableName(name: string, note: string, index = 0, count = 1): string {
+  const slashParts = note.split(/\s\/\s/);
+  const source = count > 1 && slashParts.length >= count ? slashParts[index] : slashParts[0];
+  const first = (source.split(/[.(,—]/)[0] ?? "").trim();
+  const parts = first.split("·").map((s) => s.trim()).filter(Boolean);
+  const korean = (t: string) => /[가-힣]/.test(t) && !/^[A-Za-z]/.test(t);
+  if (count > 1 && slashParts.length < count && parts.length >= count && korean(parts[index]) && parts[index].length <= 16) return parts[index];
+  if (first && korean(first) && first.length <= 16) return first;
+  if (parts[0] && korean(parts[0]) && parts[0].length <= 16) return parts[0];
+  const segs = name.split(".");
+  const verb = VERB[segs[segs.length - 1]];
+  if (verb && segs.length >= 3 && MID[segs[segs.length - 2]]) return `${MID[segs[segs.length - 2]]} ${verb}`;
+  return verb ?? name;
+}
+
 /**
  * 라우트 머리 주석의 동작 목록. 한 줄 = "  이름 [{ 인자 }] [/ 이름 [{ 인자 }]]… [→ 결과] [설명]".
  * "관리자·매니저" 머리글 아래에 있는 동작은 admin. 들여쓴 이어지는 줄은 앞 동작의 설명에 붙인다.
@@ -99,7 +143,7 @@ export function parseActions(source: string, moduleId: string): StructureAction[
         args = b.body.replace(/\s+/g, " ");
         rest = rest.slice(b.end).trimStart();
       }
-      group.push({ id: `${moduleId}.${m[1]}`, name: m[1], args, result: "", note: "", admin });
+      group.push({ id: `${moduleId}.${m[1]}`, name: m[1], label: "", args, result: "", note: "", admin });
       const slash = /^\/\s*/.exec(rest);
       if (!slash) break;
       rest = rest.slice(slash[0].length);
@@ -119,7 +163,7 @@ export function parseActions(source: string, moduleId: string): StructureAction[
       }
     }
     const note = rest.trim().replace(/^\((.*)\)$/, "$1").trim();
-    for (const a of group) out.push({ ...a, result, note });
+    group.forEach((a, i) => out.push({ ...a, result, note, label: readableName(a.name, note, i, group.length) }));
   }
   return out;
 }

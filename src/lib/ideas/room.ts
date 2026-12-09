@@ -216,7 +216,7 @@ export type StructureFeatureView = {
   summary: string;
   description: string;
   tabs: { id: string; label: string }[];
-  actions: { id: string; name: string; args: string; result: string; note: string; admin: boolean }[];
+  actions: { id: string; name: string; label: string; args: string; result: string; note: string; admin: boolean }[];
   links: { to: string; kind: string; label: string }[];
   files: { kind: string; path: string }[];
 };
@@ -240,7 +240,7 @@ export function cleanStructure(value: unknown): StructureFeatureView[] | null {
         tabs: arr(f.tabs, 10).map((t) => ({ id: s((t as Record<string, unknown>).id, 40), label: s((t as Record<string, unknown>).label, 40) })),
         actions: arr(f.actions, 80).map((a) => {
           const r = a as Record<string, unknown>;
-          return { id: s(r.id, 80), name: s(r.name, 40), args: s(r.args, 120), result: s(r.result, 120), note: s(r.note, 200), admin: r.admin === true };
+          return { id: s(r.id, 80), name: s(r.name, 40), label: s(r.label, 40), args: s(r.args, 120), result: s(r.result, 120), note: s(r.note, 200), admin: r.admin === true };
         }),
         links: arr(f.links, 20).map((l) => {
           const r = l as Record<string, unknown>;
