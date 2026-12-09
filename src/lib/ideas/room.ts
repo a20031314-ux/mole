@@ -1,0 +1,191 @@
+/**
+ * 프로젝트 방(`ideas` 모듈) — 카드 멤버가 같이 일하는 곳. 순수 함수만.
+ *
+ * 노션·디스코드·GitHub를 다시 만들지 않는다. 방은 연결과 기록을 맡는다:
+ * - 대화, 할 일(영역·담당·상태), 결정 기록, 링크 모음
+ * - 작업 영역: 카드의 역할 자리가 곧 영역. 영역마다 저장소 경로를 적으면 CODEOWNERS를 만들어 준다
+ * - GitHub 웹훅(방마다 비밀 값): PR 열림·합쳐짐, 배포 미리보기 → 방에 표시, 합쳐지면 공개 타임라인·기여 기록
+ * - 공개: 멤버가 아니어도 타임라인과 "써보고 싶어요" 대기 명단을 본다
+ */
+
+export type TaskStatus = "todo" | "doing" | "done";
+export const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "done"];
+
+export type RoomTask = {
+  id: string;
+  title: string;
+  /** 영역 = 카드 역할 id. "" = 공용. */
+  area: string;
+  assignee: string | null;
+  status: TaskStatus;
+  /** 이 할 일의 PR(웹훅이 브랜치 이름으로 이어 줌). */
+  pr: { number: number; url: string; state: "open" | "merged" | "closed"; preview: string | null } | null;
+  at: number;
+  doneAt: number | null;
+};
+
+export type RoomMessage = { id: string; author: string; text: string; at: number };
+export type RoomDecision = { id: string; author: string; text: string; at: number };
+export type RoomLink = { id: string; label: string; url: string };
+
+/** 공개 타임라인 한 줄. kind로 아이콘·문구를 고른다. */
+export type TimelineEntry = {
+  id: string;
+  kind: "start" | "task" | "decision" | "merge" | "note";
+  text: string;
+  /** 기여한 계정(없으면 null — GitHub 사용자를 멤버와 못 이은 경우). */
+  account: string | null;
+  at: number;
+};
+
+export type PullRequestRow = {
+  number: number;
+  title: string;
+  url: string;
+  login: string;
+  branch: string;
+  state: "open" | "merged" | "closed";
+  preview: string | null;
+  at: number;
+};
+
+export type Room = {
+  cardId: string;
+  /** 영역(역할 id) → 저장소 경로들(CODEOWNERS용). */
+  paths: Record<string, string[]>;
+  /** 계정 → GitHub 아이디. */
+  github: Record<string, string>;
+  /** "owner/name". */
+  repo: string;
+  /** 웹훅 서명 비밀 값(멤버에게만 보임). */
+  secret: string;
+  tasks: RoomTask[];
+  decisions: RoomDecision[];
+  links: RoomLink[];
+  prs: PullRequestRow[];
+  timeline: TimelineEntry[];
+  /** 써보고 싶어요 대기 명단(계정). */
+  waitlist: string[];
+};
+
+export const ROOM_LIMITS = {
+  message: 1000,
+  messages: 500,
+  task: 120,
+  tasks: 300,
+  decision: 300,
+  decisions: 300,
+  linkLabel: 40,
+  links: 30,
+  paths: 20,
+  path: 120,
+  prs: 100,
+  timeline: 500,
+} as const;
+
+export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function emptyRoom(cardId: string, secret: string): Room {
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [] };
+}
+
+const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+export function cleanTaskTitle(value: unknown): Clean<string> {
+  const title = squash(value, ROOM_LIMITS.task);
+  return title ? { ok: true, value: title } : { ok: false, error: "EMPTY_TEXT" };
+}
+
+/** http(s) 주소만. 이름이 비면 주소의 호스트. */
+export function cleanLink(input: Record<string, unknown>): Clean<{ label: string; url: string }> {
+  const raw = typeof input.url === "string" ? input.url.trim() : "";
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, error: "BAD_URL" };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return { ok: false, error: "BAD_URL" };
+  return { ok: true, value: { label: squash(input.label, ROOM_LIMITS.linkLabel) || url.host, url: url.toString() } };
+}
+
+/** "owner/name"만. GitHub 주소를 붙여 넣어도 받아 준다. */
+export function cleanRepo(value: unknown): Clean<string> {
+  const raw = typeof value === "string" ? value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "") : "";
+  if (raw === "") return { ok: true, value: "" };
+  return /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(raw) ? { ok: true, value: raw } : { ok: false, error: "BAD_REPO" };
+}
+
+/** GitHub 아이디: 영문·숫자·하이픈, 39자. */
+export function cleanGithubLogin(value: unknown): Clean<string> {
+  const login = typeof value === "string" ? value.trim().replace(/^@/, "") : "";
+  if (login === "") return { ok: true, value: "" };
+  return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login) ? { ok: true, value: login } : { ok: false, error: "BAD_LOGIN" };
+}
+
+/** 저장소 경로 목록: 줄·쉼표로 나눔, 앞 / 붙임, 공백·.. 금지. */
+export function cleanPaths(value: unknown): Clean<string[]> {
+  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[\n,]/) : [];
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const path = item.trim();
+    if (!path) continue;
+    if (path.length > ROOM_LIMITS.path || /\s/.test(path) || path.includes("..")) return { ok: false, error: "BAD_PATH" };
+    const normal = path.startsWith("/") ? path : `/${path}`;
+    if (!out.includes(normal)) out.push(normal);
+    if (out.length >= ROOM_LIMITS.paths) break;
+  }
+  return { ok: true, value: out };
+}
+
+/** 할 일 브랜치 이름: t/<할 일 id 앞 6자>-<제목에서 영문·숫자>. 웹훅은 t/<id6>로 할 일을 찾는다. */
+export function branchFor(task: { id: string; title: string }): string {
+  const slug = task.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+  return `t/${task.id.slice(0, 6)}${slug ? `-${slug}` : ""}`;
+}
+
+export function taskForBranch(tasks: RoomTask[], branch: string): RoomTask | null {
+  const match = /^t\/([0-9a-f]{6})/.exec(branch);
+  return match ? (tasks.find((t) => t.id.startsWith(match[1])) ?? null) : null;
+}
+
+/**
+ * CODEOWNERS 글: 영역마다 경로 × 그 역할 멤버의 GitHub 아이디. 아이디가 없는 영역은 주석으로 남긴다.
+ * 맨 위 기본 줄(*)은 카드 만든 사람.
+ */
+export function codeownersText(
+  roles: { id: string; name: string; members: string[] }[],
+  room: Pick<Room, "paths" | "github">,
+  creator: string,
+): string {
+  const at = (account: string) => (room.github[account] ? `@${room.github[account]}` : null);
+  const lines = ["# 프로젝트 방에서 만든 CODEOWNERS — 영역 담당자의 승인이 있어야 합쳐진다"];
+  const lead = at(creator);
+  if (lead) lines.push(`* ${lead}`);
+  for (const role of roles) {
+    const paths = room.paths[role.id] ?? [];
+    if (paths.length === 0) continue;
+    const owners = role.members.map(at).filter((x): x is string => x !== null);
+    lines.push("", `# ${role.name}`);
+    for (const path of paths) lines.push(owners.length > 0 ? `${path} ${owners.join(" ")}` : `# ${path} (GitHub 아이디 없음)`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** 멤버별 기여 수: 합쳐진 PR · 끝낸 할 일 · 결정 기록. 타임라인에서 센다. */
+export function contributionsOf(timeline: TimelineEntry[]): Record<string, { merge: number; task: number; decision: number }> {
+  const out: Record<string, { merge: number; task: number; decision: number }> = {};
+  for (const entry of timeline) {
+    if (!entry.account || (entry.kind !== "merge" && entry.kind !== "task" && entry.kind !== "decision")) continue;
+    out[entry.account] ??= { merge: 0, task: 0, decision: 0 };
+    out[entry.account][entry.kind] += 1;
+  }
+  return out;
+}
+
+/** GitHub 아이디 → 계정(대소문자 무시). */
+export function accountForLogin(room: Pick<Room, "github">, login: string): string | null {
+  const lower = login.toLowerCase();
+  return Object.entries(room.github).find(([, value]) => value.toLowerCase() === lower)?.[0] ?? null;
+}

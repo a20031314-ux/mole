@@ -1,0 +1,528 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import type { TaskStatus, TimelineEntry } from "@/lib/ideas/room";
+import { Button, Chip, ErrorLine, Field, Icon, inputClass } from "../ui";
+
+/**
+ * 프로젝트 방(카드 멤버): 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·GitHub·영역·CODEOWNERS).
+ * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
+ */
+
+type Section = "chat" | "tasks" | "log" | "setup";
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "chat", label: "대화" },
+  { id: "tasks", label: "할 일" },
+  { id: "log", label: "기록" },
+  { id: "setup", label: "설정" },
+];
+const STATUS: { id: TaskStatus; label: string }[] = [
+  { id: "todo", label: "할 일" },
+  { id: "doing", label: "진행 중" },
+  { id: "done", label: "끝냄" },
+];
+const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "합쳐짐", note: "소식" };
+
+const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
+const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+
+function Overlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-40 flex justify-center bg-night">
+      <div className="flex h-dvh w-full max-w-md flex-col">
+        <header className="flex items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
+          <button aria-label="뒤로" onClick={onClose}>
+            <Icon.back className="h-6 w-6" />
+          </button>
+          <h2 className="min-w-0 flex-1 truncate font-serif text-[22px]">{title}</h2>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Copy({ text, label = "복사" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      className="shrink-0 text-[13px] text-marigold"
+      onClick={() => {
+        navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? "복사됨" : label}
+    </button>
+  );
+}
+
+export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
+  const [section, setSection] = useState<Section>("chat");
+  const [view, setView] = useState<RoomView | null>(null);
+  const [messages, setMessages] = useState<RoomMessageView[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    let alive = true;
+    roomApi.get(id).then(
+      (next) => {
+        if (!alive) return;
+        setView(next);
+        setMessages(next.messages);
+        setError(null);
+      },
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, version]);
+
+  // 대화는 5초마다 새 것만.
+  const lastAt = messages.at(-1)?.at ?? 0;
+  useEffect(() => {
+    if (section !== "chat") return;
+    const timer = setInterval(() => {
+      roomApi.messages(id, lastAt).then(
+        (r) => r.messages.length > 0 && setMessages((old) => [...old, ...r.messages.filter((m) => !old.some((o) => o.id === m.id))]),
+        () => {},
+      );
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [id, section, lastAt]);
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true);
+    try {
+      await work();
+      setError(null);
+      reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Overlay title={view?.card.title ?? ""} onClose={onClose}>
+      <nav className="flex gap-2 px-4 pb-3">
+        {SECTIONS.map((s) => (
+          <Chip key={s.id} on={section === s.id} onClick={() => setSection(s.id)}>
+            {s.label}
+          </Chip>
+        ))}
+      </nav>
+      <div className="px-4">
+        <ErrorLine error={error} />
+      </div>
+      {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} />}
+      {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
+      {view && section === "log" && <Log view={view} busy={busy} run={run} />}
+      {view && section === "setup" && <Setup view={view} busy={busy} run={run} />}
+    </Overlay>
+  );
+}
+
+function Chat({ id, messages, onSent }: { id: string; messages: RoomMessageView[]; onSent: (m: RoomMessageView) => void }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages.length]);
+
+  async function send() {
+    const body = text.trim();
+    if (!body) return;
+    try {
+      await roomApi.say(id, body);
+      const r = await roomApi.messages(id, messages.at(-1)?.at ?? 0);
+      r.messages.forEach(onSent);
+      setText("");
+      setError(null);
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  return (
+    <>
+      <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-3">
+        {messages.map((m, i) => (
+          <li key={m.id} className={`flex flex-col ${m.own ? "items-end" : "items-start"}`}>
+            {!m.own && messages[i - 1]?.author !== m.author && <span className="mb-1 text-[12px] text-muted">{m.name}</span>}
+            <span className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[15px] ${m.own ? "bg-marigold text-night" : "bg-surface"}`}>{m.text}</span>
+            <span className="mt-0.5 text-[11px] text-muted">{time(m.at)}</span>
+          </li>
+        ))}
+        <div ref={end} />
+      </ul>
+      <div className="flex gap-2 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+        <input
+          className={`${inputClass} flex-1`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()}
+        />
+        <Button className="h-12" disabled={!text.trim()} onClick={send}>
+          보내기
+        </Button>
+      </div>
+      <div className="px-4">
+        <ErrorLine error={error} />
+      </div>
+    </>
+  );
+}
+
+type RunProps = { view: RoomView; busy: boolean; run: (work: () => Promise<unknown>) => void };
+
+function Tasks({ view, busy, run }: RunProps) {
+  const id = view.card.id;
+  const areas = [{ id: "", name: "공용" }, ...view.card.roles.map((r) => ({ id: r.id, name: r.name }))];
+  const [title, setTitle] = useState("");
+  const [area, setArea] = useState(view.card.roles.find((r) => r.mine)?.id ?? "");
+  const [assignee, setAssignee] = useState(view.me);
+  const areaName = (areaId: string) => areas.find((a) => a.id === areaId)?.name ?? "공용";
+
+  return (
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
+      <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+        <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="시간표 공유 기능" />
+        <div className="flex gap-2">
+          <select className={`${inputClass} flex-1`} value={area} onChange={(e) => setArea(e.target.value)} aria-label="영역">
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+          <select className={`${inputClass} flex-1`} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="담당">
+            <option value="">담당 없음</option>
+            {view.members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button
+          className="h-11 w-full"
+          disabled={busy || !title.trim()}
+          onClick={() =>
+            run(async () => {
+              await roomApi.addTask(id, { title, area, assignee });
+              setTitle("");
+            })
+          }
+        >
+          할 일 더하기
+        </Button>
+      </section>
+
+      {STATUS.map((status) => {
+        const tasks = view.room.tasks.filter((t) => t.status === status.id);
+        if (tasks.length === 0) return null;
+        return (
+          <section key={status.id} className="space-y-2">
+            <h3 className="text-[13px] text-muted">
+              {status.label} {tasks.length}
+            </h3>
+            <ul className="space-y-2">
+              {tasks.map((task) => (
+                <li key={task.id} className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className={`text-[15px] ${task.status === "done" ? "text-muted line-through" : ""}`}>{task.title}</p>
+                    <button aria-label="지우기" className="text-muted" disabled={busy} onClick={() => run(() => roomApi.removeTask(id, task.id))}>
+                      <Icon.close className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-muted">
+                    {areaName(task.area)} · {task.assigneeName ?? "담당 없음"}
+                  </p>
+                  <div className="flex items-center gap-2 text-[12px] text-muted">
+                    <code className="min-w-0 flex-1 truncate">{task.branch}</code>
+                    <Copy text={task.branch} />
+                  </div>
+                  {task.pr && (
+                    <div className="flex gap-4 text-[13px]">
+                      <a className="text-marigold" href={task.pr.url} target="_blank" rel="noreferrer">
+                        PR #{task.pr.number} · {task.pr.state === "merged" ? "합쳐짐" : task.pr.state === "open" ? "열림" : "닫힘"}
+                      </a>
+                      {task.pr.preview && (
+                        <a className="text-marigold" href={task.pr.preview} target="_blank" rel="noreferrer">
+                          미리보기
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {STATUS.filter((s) => s.id !== task.status).map((s) => (
+                      <Button key={s.id} tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { status: s.id }))}>
+                        {s.label}
+                      </Button>
+                    ))}
+                    {task.assignee !== view.me && (
+                      <Button tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { assignee: view.me }))}>
+                        내가 맡기
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Log({ view, busy, run }: RunProps) {
+  const id = view.card.id;
+  const [text, setText] = useState("");
+  const names = new Map(view.members.map((m) => [m.id, m.name]));
+  return (
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
+      <section className="space-y-2">
+        <textarea className={`${inputClass} min-h-20 py-3`} value={text} onChange={(e) => setText(e.target.value)} placeholder="로그인은 학교 이메일만 · 시간표가 먼저" />
+        <Button
+          className="h-11 w-full"
+          disabled={busy || !text.trim()}
+          onClick={() =>
+            run(async () => {
+              await roomApi.decide(id, text);
+              setText("");
+            })
+          }
+        >
+          결정 남기기
+        </Button>
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="text-[13px] text-muted">기여</h3>
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {view.members.map((m) => (
+            <li key={m.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+              <span className="min-w-0 flex-1 truncate">{m.name}</span>
+              <span className="text-muted">
+                합쳐짐 {m.merge} · 끝냄 {m.task} · 결정 {m.decision}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Timeline entries={view.room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? null) : null }))} />
+    </div>
+  );
+}
+
+function Timeline({ entries }: { entries: (TimelineEntry & { name: string | null })[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h3 className="text-[13px] text-muted">타임라인</h3>
+      <ol className="space-y-3 border-l border-line pl-4">
+        {entries.map((e) => (
+          <li key={e.id} className="space-y-0.5">
+            <p className="text-[12px] text-muted">
+              {day(e.at)} · <span className={e.kind === "merge" || e.kind === "start" ? "text-marigold" : ""}>{KIND_LABEL[e.kind]}</span>
+              {e.name && ` · ${e.name}`}
+            </p>
+            <p className="text-[15px]">{e.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Setup({ view, busy, run }: RunProps) {
+  const id = view.card.id;
+  const [label, setLabel] = useState("");
+  const [url, setUrl] = useState("");
+  const [login, setLogin] = useState(view.room.github[view.me] ?? "");
+  const [repo, setRepo] = useState(view.room.repo);
+  const [paths, setPaths] = useState<Record<string, string>>(Object.fromEntries(view.card.roles.map((r) => [r.id, (view.room.paths[r.id] ?? []).join("\n")])));
+
+  return (
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-10">
+      <section className="space-y-2">
+        <h3 className="text-[13px] text-muted">링크</h3>
+        <ul className="space-y-2">
+          {view.room.links.map((l) => (
+            <li key={l.id} className="flex items-center gap-3">
+              <a className="min-w-0 flex-1 truncate text-[15px] text-marigold" href={l.url} target="_blank" rel="noreferrer">
+                {l.label}
+              </a>
+              <button aria-label="지우기" className="text-muted" disabled={busy} onClick={() => run(() => roomApi.removeLink(id, l.id))}>
+                <Icon.close className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <input className={`${inputClass} w-28`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Figma" />
+          <input className={`${inputClass} flex-1`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+        </div>
+        <Button
+          tone="quiet"
+          className="h-10 w-full"
+          disabled={busy || !url.trim()}
+          onClick={() =>
+            run(async () => {
+              await roomApi.addLink(id, label, url);
+              setLabel("");
+              setUrl("");
+            })
+          }
+        >
+          링크 더하기
+        </Button>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-[13px] text-muted">GitHub</h3>
+        <Field label="내 GitHub 아이디">
+          <div className="flex gap-2">
+            <input className={`${inputClass} flex-1`} value={login} onChange={(e) => setLogin(e.target.value)} placeholder="octocat" />
+            <Button tone="quiet" className="h-12" disabled={busy} onClick={() => run(() => roomApi.github(id, login))}>
+              저장
+            </Button>
+          </div>
+        </Field>
+        <Field label="저장소">
+          <div className="flex gap-2">
+            <input className={`${inputClass} flex-1`} value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" />
+            <Button tone="quiet" className="h-12" disabled={busy} onClick={() => run(() => roomApi.repo(id, repo))}>
+              저장
+            </Button>
+          </div>
+        </Field>
+        <div className="space-y-2 rounded-2xl border border-line bg-surface p-4 text-[13px]">
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-muted">웹훅</span>
+            <code className="min-w-0 flex-1 truncate">{view.room.webhookUrl}</code>
+            <Copy text={view.room.webhookUrl} />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-muted">비밀 값</span>
+            <code className="min-w-0 flex-1 truncate">{view.room.secret}</code>
+            <Copy text={view.room.secret} />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-muted">이벤트</span>
+            <span className="flex-1">Pull requests · Deployment statuses</span>
+          </div>
+          <button className="text-muted" disabled={busy} onClick={() => run(() => roomApi.rotate(id))}>
+            비밀 값 새로 만들기
+          </button>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-[13px] text-muted">영역</h3>
+        {view.card.roles.map((role) => (
+          <Field key={role.id} label={`${role.name} · ${role.names.join(", ") || "비어 있음"}`}>
+            <textarea
+              className={`${inputClass} min-h-16 py-2 font-mono text-[13px]`}
+              value={paths[role.id] ?? ""}
+              onChange={(e) => setPaths((p) => ({ ...p, [role.id]: e.target.value }))}
+              placeholder={"src/brand.css\nbrand.config.ts"}
+            />
+            <Button tone="quiet" className="mt-2 h-9 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.paths(id, role.id, paths[role.id] ?? ""))}>
+              저장
+            </Button>
+          </Field>
+        ))}
+        <div className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] text-muted">.github/CODEOWNERS</span>
+            <Copy text={view.codeowners} />
+          </div>
+          <pre className="overflow-x-auto whitespace-pre text-[12px] leading-relaxed">{view.codeowners}</pre>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function PublicScreen({ id, onClose }: { id: string; onClose: () => void }) {
+  const [view, setView] = useState<PublicView | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    roomApi.public(id).then(
+      (next) => alive && setView(next),
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  async function wait() {
+    setBusy(true);
+    try {
+      setView(await roomApi.wait(id));
+      setError(null);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const card = view?.card;
+  return (
+    <Overlay title={card?.title ?? ""} onClose={onClose}>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10">
+        <ErrorLine error={error} />
+        {card && view && (
+          <>
+            {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
+            <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 w-full" disabled={busy} onClick={wait}>
+              써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
+            </Button>
+            <ul className="divide-y divide-line rounded-2xl border border-line">
+              {card.roles.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                  <span className="w-24 shrink-0 truncate">{r.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
+                  <span className="text-muted">
+                    {r.members.length}/{r.need}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {view.contributions.length > 0 && (
+              <ul className="divide-y divide-line rounded-2xl border border-line">
+                {view.contributions.map((c) => (
+                  <li key={c.account} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                    <span className="text-muted">
+                      합쳐짐 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Timeline entries={view.timeline} />
+          </>
+        )}
+      </div>
+    </Overlay>
+  );
+}

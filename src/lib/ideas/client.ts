@@ -1,5 +1,6 @@
 import { postAction } from "@community/core/api.ts";
 import type { CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
+import type { PullRequestRow, RoomDecision, RoomLink, RoomTask, TaskStatus, TimelineEntry } from "./room";
 
 /** 앱 → /api/ideas. 서버 동작 설명은 app/api/ideas/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas", { action, ...body });
@@ -57,4 +58,57 @@ export const ideasApi = {
   startCard: (input: { postId?: string; title: string; problem: string; roles: { name: string; need: number }[]; joinAs?: number }) => call<{ card: CardView }>("card.start", input),
   joinCard: (id: string, roleId: string) => call<{ card: CardView }>("card.join", { id, roleId }),
   leaveCard: (id: string) => call<{ card: CardView }>("card.leave", { id }),
+};
+
+// ── 프로젝트 방 ──
+
+
+export type RoomTaskView = RoomTask & { branch: string; assigneeName: string | null };
+export type RoomMember = { id: string; name: string; github: string; merge: number; task: number; decision: number };
+export type RoomMessageView = { id: string; author: string; text: string; at: number; name: string; own: boolean };
+export type RoomView = {
+  card: CardView;
+  room: {
+    cardId: string;
+    paths: Record<string, string[]>;
+    github: Record<string, string>;
+    repo: string;
+    secret: string;
+    webhookUrl: string;
+    tasks: RoomTaskView[];
+    decisions: RoomDecision[];
+    links: RoomLink[];
+    prs: PullRequestRow[];
+    timeline: TimelineEntry[];
+    waitlist: string[];
+  };
+  members: RoomMember[];
+  messages: RoomMessageView[];
+  codeowners: string;
+  me: string;
+};
+export type PublicView = {
+  card: CardView;
+  timeline: (TimelineEntry & { name: string | null })[];
+  waitlist: number;
+  waiting: boolean;
+  contributions: { account: string; name: string; merge: number; task: number; decision: number }[];
+};
+
+export const roomApi = {
+  get: (id: string) => call<RoomView>("room.get", { id }),
+  messages: (id: string, since: number) => call<{ messages: RoomMessageView[] }>("room.messages", { id, since }),
+  say: (id: string, text: string) => call<{ message: unknown }>("room.say", { id, text }),
+  addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
+  updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),
+  removeTask: (id: string, taskId: string) => call<{ ok: true }>("room.task.remove", { id, taskId }),
+  decide: (id: string, text: string) => call<{ ok: true }>("room.decide", { id, text }),
+  addLink: (id: string, label: string, url: string) => call<{ ok: true }>("room.link.add", { id, label, url }),
+  removeLink: (id: string, linkId: string) => call<{ ok: true }>("room.link.remove", { id, linkId }),
+  paths: (id: string, roleId: string, paths: string) => call<{ ok: true }>("room.paths", { id, roleId, paths }),
+  github: (id: string, login: string) => call<{ ok: true }>("room.github", { id, login }),
+  repo: (id: string, repo: string) => call<{ ok: true }>("room.repo", { id, repo }),
+  rotate: (id: string) => call<{ ok: true }>("room.rotate", { id }),
+  public: (id: string) => call<PublicView>("public", { id }),
+  wait: (id: string) => call<PublicView>("wait", { id }),
 };

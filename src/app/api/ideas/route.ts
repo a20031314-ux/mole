@@ -31,6 +31,24 @@ import {
   setBlock,
   setHidden,
 } from "@/lib/server/ideasStore";
+import {
+  addDecision,
+  addLink,
+  addMessage,
+  addTask,
+  addTimeline,
+  listMessages,
+  readRoom,
+  removeLink,
+  removeTask,
+  rotateSecret,
+  setAreaPaths,
+  setGithubLogin,
+  setRepo,
+  toggleWaitlist,
+  updateTask,
+} from "@/lib/server/roomStore";
+import { branchFor, codeownersText, contributionsOf, type Room } from "@/lib/ideas/room";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +66,20 @@ export const dynamic = "force-dynamic";
  *   cards                           → { cards(보기용) }
  *   card.start { postId?, title, problem, roles[{name,need}], joinAs? } → { card }   프로젝트 만들어볼게요. 글쓴이·가능해요 응답자에게 알림
  *   card.join { id, roleId } / card.leave { id }      → { card }   역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림
+ *
+ * 프로젝트 방(카드 멤버만, id = 카드)
+ *   room.get { id }                 → { card, room(비밀 값·웹훅 주소 포함), members(이름·GitHub), messages, codeowners, contributions }
+ *   room.messages { id, since }     → { messages }   since(ms) 뒤 대화만(앱이 몇 초마다 부름)
+ *   room.say { id, text }           → { message }
+ *   room.task.add { id, title, area, assignee } / room.task.update { id, taskId, status?, assignee?, area? } / room.task.remove { id, taskId }
+ *   room.decide { id, text }        결정 기록(공개 타임라인에도)
+ *   room.link.add { id, label, url } / room.link.remove { id, linkId }
+ *   room.paths { id, roleId, paths } 영역(역할) 저장소 경로 → CODEOWNERS
+ *   room.github { id, login }       내 GitHub 아이디 / room.repo { id, repo } / room.rotate { id }  웹훅 비밀 값 새로
+ * 공개(가게 회원 누구나)
+ *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions }
+ *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
+ * GitHub 웹훅은 /api/ideas/github?t=<가게>&card=<카드>(라우트 머리 주석).
  *
  * 가게 관리자·매니저(src/lib/roles.ts "ideas"): hide { id, hidden }
  */
@@ -218,7 +250,10 @@ async function handlePOST(request: NextRequest) {
     if (!result.ok) return bad(request, result.error, statusOf(result.error));
     const { card, started } = result.value;
     const members = cardMembers(card);
-    if (started) notifyLater(members, { body: `자리가 다 찼어요 · ${card.title}`, tag: `ideas-card-${card.id}` });
+    if (started) {
+      await addTimeline(card.id, { kind: "start", text: card.title, account: null, at: now });
+      notifyLater(members, { body: `자리가 다 찼어요 · ${card.title}`, tag: `ideas-card-${card.id}` });
+    }
     else notifyLater([card.creator], { body: `합류 · ${card.title}`, tag: `ideas-card-${card.id}` }, me);
     return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...members]), now) });
   }
@@ -234,6 +269,87 @@ async function handlePOST(request: NextRequest) {
     const card = await readCard(str(body.id));
     if (!card) return bad(request, "NOT_FOUND", 404);
     return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...cardMembers(card)]), now) });
+  }
+
+  // ── 프로젝트 방 ──
+  if (action === "public" || action === "wait") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    let room = await readRoom(card.id);
+    if (action === "wait") {
+      const result = await toggleWaitlist(card.id, me);
+      if (result.ok) room = result.value;
+    }
+    const names = await namesOf([card.creator, ...cardMembers(card), ...room.timeline.flatMap((e) => (e.account ? [e.account] : []))]);
+    const contributions = contributionsOf(room.timeline);
+    return jsonWithCors(request, {
+      card: cardView(card, me, names, now),
+      timeline: room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? "알 수 없음") : null })).reverse(),
+      waitlist: room.waitlist.length,
+      waiting: room.waitlist.includes(me),
+      contributions: Object.entries(contributions).map(([account, c]) => ({ account, name: names.get(account) ?? "알 수 없음", ...c })),
+    });
+  }
+
+  if (action.startsWith("room.")) {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    const members = cardMembers(card);
+    if (!members.includes(me)) return bad(request, "NOT_MEMBER", 403);
+    const done = (result: { ok: true; value: unknown } | { ok: false; error: string }, out: (value: never) => unknown = () => ({ ok: true })) =>
+      result.ok ? jsonWithCors(request, out(result.value as never)) : bad(request, result.error, statusOf(result.error));
+
+    if (action === "room.get") {
+      const [room, messages] = await Promise.all([readRoom(card.id), listMessages(card.id)]);
+      const names = await namesOf([card.creator, ...members, ...messages.map((m) => m.author)]);
+      const contributions = contributionsOf(room.timeline);
+      const origin = request.nextUrl.origin;
+      return jsonWithCors(request, {
+        card: cardView(card, me, names, now),
+        room: {
+          ...room,
+          tasks: room.tasks.map((t) => ({ ...t, branch: branchFor(t), assigneeName: t.assignee ? (names.get(t.assignee) ?? "알 수 없음") : null })),
+          timeline: room.timeline.slice(-50).reverse(),
+          webhookUrl: `${origin}/api/ideas/github?t=${encodeURIComponent(tenantId)}&card=${card.id}`,
+        },
+        members: members.map((id) => ({ id, name: names.get(id) ?? "알 수 없음", github: room.github[id] ?? "", ...(contributions[id] ?? { merge: 0, task: 0, decision: 0 }) })),
+        messages: messages.slice(-100).map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })),
+        codeowners: codeownersText(card.roles, room as Room, card.creator),
+        me,
+      });
+    }
+    if (action === "room.messages") {
+      const since = Number(body.since) || 0;
+      const messages = (await listMessages(card.id)).filter((m) => m.at > since);
+      const names = await namesOf(messages.map((m) => m.author));
+      return jsonWithCors(request, { messages: messages.map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })) });
+    }
+    if (action === "room.say") {
+      const result = await addMessage(card.id, me, body.text, now);
+      if (result.ok) notifyLater(members, { body: `${card.title} · ${result.value.text.slice(0, 60)}`, tag: `ideas-room-${card.id}` }, me);
+      return done(result, (message) => ({ message }));
+    }
+    if (action === "room.task.add") {
+      const assignee = str(body.assignee);
+      if (assignee && !members.includes(assignee)) return bad(request, "NOT_MEMBER", 403);
+      return done(await addTask(card.id, { title: body.title, area: str(body.area), assignee }, now));
+    }
+    if (action === "room.task.update") {
+      if (typeof body.assignee === "string" && body.assignee && !members.includes(body.assignee)) return bad(request, "NOT_MEMBER", 403);
+      return done(await updateTask(card.id, str(body.taskId), { status: body.status, assignee: body.assignee, area: body.area }, me, now));
+    }
+    if (action === "room.task.remove") return done(await removeTask(card.id, str(body.taskId)));
+    if (action === "room.decide") return done(await addDecision(card.id, me, body.text, now));
+    if (action === "room.link.add") return done(await addLink(card.id, body));
+    if (action === "room.link.remove") return done(await removeLink(card.id, str(body.linkId)));
+    if (action === "room.paths") {
+      if (!card.roles.some((r) => r.id === str(body.roleId))) return bad(request, "NOT_FOUND", 404);
+      return done(await setAreaPaths(card.id, str(body.roleId), body.paths));
+    }
+    if (action === "room.github") return done(await setGithubLogin(card.id, me, body.login));
+    if (action === "room.repo") return done(await setRepo(card.id, body.repo));
+    if (action === "room.rotate") return done(await rotateSecret(card.id));
+    return bad(request, "UNKNOWN_ACTION");
   }
 
   // ── 가게 관리자·매니저 ──

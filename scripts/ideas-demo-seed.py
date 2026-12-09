@@ -104,4 +104,47 @@ card = ideas("card.start", tok["id_m01"], postId=mech["id"], title="동아리용
 ideas("card.join", tok["id_m02"], id=card["id"], roleId=card["roles"][1]["id"])
 ideas("card.join", tok["id_m03"], id=card["id"], roleId=card["roles"][2]["id"])
 
-print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "password": PASSWORD}, ensure_ascii=False))
+ideas("card.join", tok["id_m08"], id=card["id"], roleId=card["roles"][3]["id"])
+
+# 프로젝트 방: 대화·할 일·결정·링크·GitHub·웹훅(서명해서 PR 열림·미리보기·합쳐짐)
+cid = card["id"]
+for who, text in [("id_m01", "자리 다 찼어요! 이번 주 목요일 7시 공학관 3층에서 첫 회의 어때요?"), ("id_m02", "좋아요. 바퀴 지름 후보 세 개 들고 갈게요"), ("id_m03", "모터 드라이버 두 종류 가격 비교해 둘게요"), ("id_m08", "외관 스케치 초안 Figma에 올렸어요")]:
+    ideas("room.say", tok[who], id=cid, text=text)
+roles = {r["name"]: r["id"] for r in card["roles"]}
+ids = {}
+for who, title, area in [("id_m02", "Wheel mount 설계(CAD)", "기계설계"), ("id_m03", "Speed control 회로", "모터제어"), ("id_m08", "외관 커버 스케치 3안", "외관 디자인"), ("id_m01", "동아리 연합 선주문 설문", "기획")]:
+    ideas("room.task.add", tok[who], id=cid, title=title, area=roles[area], assignee=must(call("/api/account/me", None, token=tok[who]), "me")["account"]["id"])
+room = ideas("room.get", tok["id_m01"], id=cid)
+tasks = room["room"]["tasks"]
+ideas("room.task.update", tok["id_m01"], id=cid, taskId=tasks[3]["id"], status="done")
+ideas("room.task.update", tok["id_m08"], id=cid, taskId=tasks[2]["id"], status="doing")
+ideas("room.decide", tok["id_m01"], id=cid, text="바퀴 두 개 방식으로 간다 · 부품비 상한 25만 원")
+ideas("room.decide", tok["id_m02"], id=cid, text="시제품은 학교 메이커스페이스 3D 프린터로")
+ideas("room.link.add", tok["id_m08"], id=cid, label="Figma", url="https://www.figma.com/file/pitching-machine")
+ideas("room.link.add", tok["id_m02"], id=cid, label="부품 목록", url="https://docs.google.com/spreadsheets/d/parts")
+ideas("room.repo", tok["id_m03"], id=cid, repo="gachi-lab/pitching-machine")
+for who, login in [("id_m01", "seojun-p"), ("id_m02", "doyun-mech"), ("id_m03", "harin-ee"), ("id_m08", "serin-id")]:
+    ideas("room.github", tok[who], id=cid, login=login)
+ideas("room.paths", tok["id_m03"], id=cid, roleId=roles["모터제어"], paths="firmware/\nhardware/pcb/")
+ideas("room.paths", tok["id_m02"], id=cid, roleId=roles["기계설계"], paths="hardware/cad/")
+ideas("room.paths", tok["id_m08"], id=cid, roleId=roles["외관 디자인"], paths="hardware/cover/\ndocs/brand/")
+
+room = ideas("room.get", tok["id_m01"], id=cid)
+secret, hook = room["room"]["secret"], room["room"]["webhookUrl"]
+speed = room["room"]["tasks"][1]
+def webhook(event, body):
+    raw = json.dumps(body).encode()
+    sig = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    req = urllib.request.Request(hook, data=raw, method="POST", headers={"Content-Type": "application/json", "X-GitHub-Event": event, "X-Hub-Signature-256": sig})
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return json.loads(res.read())
+pr = lambda action, merged=False: {"action": action, "repository": {"full_name": "gachi-lab/pitching-machine"}, "pull_request": {"number": 3, "title": "PWM 속도 제어 펌웨어", "html_url": "https://github.com/gachi-lab/pitching-machine/pull/3", "merged": merged, "user": {"login": "harin-ee"}, "head": {"ref": speed["branch"]}}}
+assert webhook("pull_request", pr("opened"))["applied"]
+assert webhook("deployment_status", {"repository": {"full_name": "gachi-lab/pitching-machine"}, "deployment_status": {"state": "success", "environment_url": "https://pitching-machine-pr3.vercel.app"}, "deployment": {"ref": speed["branch"]}})["applied"]
+wheel = room["room"]["tasks"][0]
+pr2 = {"action": "closed", "repository": {"full_name": "gachi-lab/pitching-machine"}, "pull_request": {"number": 2, "title": "바퀴 마운트 CAD v1", "html_url": "https://github.com/gachi-lab/pitching-machine/pull/2", "merged": True, "user": {"login": "doyun-mech"}, "head": {"ref": wheel["branch"]}}}
+assert webhook("pull_request", pr2)["applied"]
+for who in ["id_m04", "id_m05", "id_m06", "id_m07"]:
+    ideas("wait", tok[who], id=cid)
+
+print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "password": PASSWORD}, ensure_ascii=False))

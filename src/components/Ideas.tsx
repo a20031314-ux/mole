@@ -1,21 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  ideasApi,
-  type CardView,
-  type CommentView,
-  type IdeasHome,
-  type PostView,
-} from "@/lib/ideas/client";
-import {
-  IDEAS_LIMITS,
-  cleanTags,
-  durationLabel,
-  type PostKind,
-  type ReactKind,
-} from "@/lib/ideas/rules";
+import { ideasApi, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
+import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
+import { PublicScreen, RoomScreen } from "./ideas/Room";
 
 /**
  * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
@@ -58,20 +47,14 @@ export function Ideas() {
   const [version, setVersion] = useState(0);
   const [composeOpen, setComposeOpen] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(
-    undefined,
-  );
+  const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(undefined);
+  const [opened, setOpened] = useState<{ id: string; room: boolean } | null>(null);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let alive = true;
     const kind = view === "idea" || view === "call" ? view : undefined;
-    const work =
-      view === "cards"
-        ? ideasApi.cards().then((r) => alive && setCards(r.cards))
-        : ideasApi
-            .home({ kind, tag: tag || undefined })
-            .then((r) => alive && setHome(r));
+    const work = view === "cards" ? ideasApi.cards().then((r) => alive && setCards(r.cards)) : ideasApi.home({ kind, tag: tag || undefined }).then((r) => alive && setHome(r));
     work.then(
       () => alive && setError(null),
       (caught) => alive && setError(caught),
@@ -108,25 +91,14 @@ export function Ideas() {
         <ErrorLine error={error} />
 
         {tag && view !== "cards" && view !== "skill" && (
-          <button
-            className="flex items-center gap-1 text-[14px] text-marigold"
-            onClick={() => setTag("")}
-          >
+          <button className="flex items-center gap-1 text-[14px] text-marigold" onClick={() => setTag("")}>
             #{tag} <Icon.close className="h-4 w-4" />
           </button>
         )}
 
-        {view === "skill" && home && (
-          <SkillEditor
-            home={home}
-            busy={busy}
-            onSave={(input) => run(() => ideasApi.saveSkill(input))}
-          />
-        )}
+        {view === "skill" && home && <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />}
 
-        {view === "cards" && cards && (
-          <CardList cards={cards} busy={busy} run={run} />
-        )}
+        {view === "cards" && cards && <CardList cards={cards} busy={busy} run={run} onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
 
         {view !== "cards" && view !== "skill" && home && (
           <ul className="space-y-3">
@@ -190,6 +162,8 @@ export function Ideas() {
           }}
         />
       )}
+      {opened?.room && <RoomScreen id={opened.id} onClose={() => setOpened(null)} />}
+      {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} />}
       {cardFrom !== undefined && (
         <CardForm
           key={cardFrom?.id ?? "new"}
@@ -222,30 +196,20 @@ function PostItem({
   onReact: (k: ReactKind) => void;
 }) {
   return (
-    <li
-      className={`space-y-3 rounded-2xl border bg-surface p-4 ${post.kind === "call" ? "border-marigold/50" : "border-line"} ${post.hidden ? "opacity-50" : ""}`}
-    >
+    <li className={`space-y-3 rounded-2xl border bg-surface p-4 ${post.kind === "call" ? "border-marigold/50" : "border-line"} ${post.hidden ? "opacity-50" : ""}`}>
       <button className="block w-full space-y-2 text-left" onClick={onOpen}>
         <div className="flex items-center gap-2 text-[13px] text-muted">
-          {post.kind === "call" && (
-            <span className="font-semibold text-marigold">사람 찾기</span>
-          )}
+          {post.kind === "call" && <span className="font-semibold text-marigold">사람 찾기</span>}
           <span className="truncate">{post.authorName}</span>
           <span>· {ago(post.at, now)}</span>
           {post.hidden && <span>· 숨김</span>}
         </div>
-        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
-          {post.text}
-        </p>
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{post.text}</p>
       </button>
       {post.tags.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {post.tags.map((t) => (
-            <button
-              key={t}
-              className="text-[13px] text-marigold"
-              onClick={() => onTag(t)}
-            >
+            <button key={t} className="text-[13px] text-marigold" onClick={() => onTag(t)}>
               #{t}
             </button>
           ))}
@@ -253,9 +217,7 @@ function PostItem({
       )}
       {post.kind === "call" && (
         <p className="text-[13px] text-muted">
-          알림 {post.notified}명 · 응답 {post.answers}명
-          {post.firstAnswerMs !== null &&
-            ` · 첫 응답 ${durationLabel(post.firstAnswerMs)}`}
+          알림 {post.notified}명 · 응답 {post.answers}명{post.firstAnswerMs !== null && ` · 첫 응답 ${durationLabel(post.firstAnswerMs)}`}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -269,10 +231,7 @@ function PostItem({
             {REACT_LABEL[k]} {post.counts[k] > 0 ? post.counts[k] : ""}
           </button>
         ))}
-        <button
-          className="ml-auto flex items-center gap-1 text-[13px] text-muted"
-          onClick={onOpen}
-        >
+        <button className="ml-auto flex items-center gap-1 text-[13px] text-muted" onClick={onOpen}>
           <Icon.chat className="h-4 w-4" /> {post.comments}
         </button>
       </div>
@@ -280,15 +239,7 @@ function PostItem({
   );
 }
 
-function Compose({
-  initialKind,
-  onClose,
-  onDone,
-}: {
-  initialKind: PostKind;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+function Compose({ initialKind, onClose, onDone }: { initialKind: PostKind; onClose: () => void; onDone: () => void }) {
   const [kind, setKind] = useState<PostKind>(initialKind);
   const [text, setText] = useState("");
   const [tags, setTags] = useState("");
@@ -325,24 +276,11 @@ function Compose({
           maxLength={IDEAS_LIMITS.text}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={
-            kind === "call"
-              ? "야구 연습 기계 구동부 설계 가능한 분?"
-              : "이런 거 만들 수 있지 않나?"
-          }
+          placeholder={kind === "call" ? "야구 연습 기계 구동부 설계 가능한 분?" : "이런 거 만들 수 있지 않나?"}
         />
-        <input
-          className={inputClass}
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="#기계설계 #모터제어"
-        />
+        <input className={inputClass} value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#기계설계 #모터제어" />
         <ErrorLine error={error} />
-        <Button
-          className="h-12 w-full"
-          disabled={busy || !text.trim()}
-          onClick={submit}
-        >
+        <Button className="h-12 w-full" disabled={busy || !text.trim()} onClick={submit}>
           올리기
         </Button>
       </div>
@@ -350,19 +288,7 @@ function Compose({
   );
 }
 
-function Thread({
-  id,
-  canModerate,
-  now,
-  onClose,
-  onStartCard,
-}: {
-  id: string;
-  canModerate: boolean;
-  now: number;
-  onClose: () => void;
-  onStartCard: (post: PostView) => void;
-}) {
+function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; canModerate: boolean; now: number; onClose: () => void; onStartCard: (post: PostView) => void }) {
   const [data, setData] = useState<{
     post: PostView;
     comments: CommentView[];
@@ -410,41 +336,23 @@ function Thread({
         <div className="space-y-4">
           <div className="space-y-2">
             <p className="text-[13px] text-muted">
-              {post.kind === "call" && (
-                <span className="mr-2 font-semibold text-marigold">
-                  사람 찾기
-                </span>
-              )}
+              {post.kind === "call" && <span className="mr-2 font-semibold text-marigold">사람 찾기</span>}
               {post.authorName} · {ago(post.at, now)}
             </p>
-            <p className="whitespace-pre-wrap text-[16px] leading-relaxed">
-              {post.text}
-            </p>
-            {post.tags.length > 0 && (
-              <p className="text-[13px] text-marigold">
-                {post.tags.map((t) => `#${t}`).join(" ")}
-              </p>
-            )}
+            <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{post.text}</p>
+            {post.tags.length > 0 && <p className="text-[13px] text-marigold">{post.tags.map((t) => `#${t}`).join(" ")}</p>}
           </div>
 
           <Button className="h-11 w-full" onClick={() => onStartCard(post)}>
             프로젝트 만들어볼게요
           </Button>
-          {post.cards.length > 0 && (
-            <p className="text-[13px] text-muted">
-              이 글에서 시작한 프로젝트 {post.cards.length}
-            </p>
-          )}
+          {post.cards.length > 0 && <p className="text-[13px] text-muted">이 글에서 시작한 프로젝트 {post.cards.length}</p>}
 
           <ul className="space-y-3 border-t border-line pt-4">
             {data.comments.map((c) => (
               <li key={c.id} className="space-y-1">
                 <p className="text-[13px] text-muted">
-                  {c.kind === "can" && (
-                    <span className="mr-2 font-semibold text-marigold">
-                      가능해요
-                    </span>
-                  )}
+                  {c.kind === "can" && <span className="mr-2 font-semibold text-marigold">가능해요</span>}
                   {c.authorName} · {ago(c.at, now)}
                 </p>
                 <p className="whitespace-pre-wrap text-[15px]">{c.text}</p>
@@ -488,35 +396,22 @@ function Thread({
 
           <div className="flex flex-wrap gap-4 border-t border-line pt-4 text-[13px] text-muted">
             {!post.own && (
-              <button
-                disabled={busy || post.reported}
-                onClick={() => run(() => ideasApi.report(post.id))}
-              >
+              <button disabled={busy || post.reported} onClick={() => run(() => ideasApi.report(post.id))}>
                 {post.reported ? "신고함" : "신고"}
               </button>
             )}
             {!post.own && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => ideasApi.block(post.author), true)}
-              >
+              <button disabled={busy} onClick={() => run(() => ideasApi.block(post.author), true)}>
                 차단
               </button>
             )}
             {canModerate && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => ideasApi.hide(post.id, !post.hidden))}
-              >
+              <button disabled={busy} onClick={() => run(() => ideasApi.hide(post.id, !post.hidden))}>
                 {post.hidden ? "다시 보이기" : "숨기기"}
               </button>
             )}
             {(post.own || canModerate) && (
-              <button
-                className="text-rose"
-                disabled={busy}
-                onClick={() => run(() => ideasApi.remove(post.id), true)}
-              >
+              <button className="text-rose" disabled={busy} onClick={() => run(() => ideasApi.remove(post.id), true)}>
                 지우기
               </button>
             )}
@@ -531,25 +426,12 @@ function Thread({
 
 type RoleDraft = { name: string; need: number };
 
-function CardForm({
-  from,
-  onClose,
-  onDone,
-}: {
-  from: PostView | null;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [title, setTitle] = useState(
-    from ? from.text.split("\n")[0].slice(0, IDEAS_LIMITS.title) : "",
-  );
+function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: () => void; onDone: () => void }) {
+  const [title, setTitle] = useState(from ? from.text.split("\n")[0].slice(0, IDEAS_LIMITS.title) : "");
   const [problem, setProblem] = useState(from?.text ?? "");
   const [roles, setRoles] = useState<RoleDraft[]>(
     from && from.tags.length > 0
-      ? [
-          { name: "기획", need: 1 },
-          ...from.tags.slice(0, 4).map((t) => ({ name: t, need: 1 })),
-        ]
+      ? [{ name: "기획", need: 1 }, ...from.tags.slice(0, 4).map((t) => ({ name: t, need: 1 }))]
       : [
           { name: "기획", need: 1 },
           { name: "개발", need: 1 },
@@ -560,8 +442,7 @@ function CardForm({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
-  const setRole = (i: number, patch: Partial<RoleDraft>) =>
-    setRoles((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const setRole = (i: number, patch: Partial<RoleDraft>) => setRoles((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   async function submit() {
     setBusy(true);
@@ -585,37 +466,17 @@ function CardForm({
     <Sheet open onClose={onClose}>
       <div className="space-y-4">
         <Field label="이름">
-          <input
-            className={inputClass}
-            maxLength={IDEAS_LIMITS.title}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+          <input className={inputClass} maxLength={IDEAS_LIMITS.title} value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <Field label="문제·첫 버전">
-          <textarea
-            className={`${inputClass} min-h-24 py-3`}
-            maxLength={IDEAS_LIMITS.problem}
-            value={problem}
-            onChange={(e) => setProblem(e.target.value)}
-          />
+          <textarea className={`${inputClass} min-h-24 py-3`} maxLength={IDEAS_LIMITS.problem} value={problem} onChange={(e) => setProblem(e.target.value)} />
         </Field>
         <Field label="역할 자리">
           <ul className="space-y-2">
             {roles.map((r, i) => (
               <li key={i} className="flex items-center gap-2">
-                <input
-                  className={`${inputClass} flex-1`}
-                  maxLength={IDEAS_LIMITS.roleName}
-                  value={r.name}
-                  onChange={(e) => setRole(i, { name: e.target.value })}
-                />
-                <select
-                  className={`${inputClass} w-20`}
-                  value={r.need}
-                  onChange={(e) => setRole(i, { need: Number(e.target.value) })}
-                  aria-label="정원"
-                >
+                <input className={`${inputClass} flex-1`} maxLength={IDEAS_LIMITS.roleName} value={r.name} onChange={(e) => setRole(i, { name: e.target.value })} />
+                <select className={`${inputClass} w-20`} value={r.need} onChange={(e) => setRole(i, { need: Number(e.target.value) })} aria-label="정원">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
                       {n}명
@@ -629,35 +490,20 @@ function CardForm({
                 >
                   나
                 </button>
-                <button
-                  aria-label="빼기"
-                  className="text-muted"
-                  onClick={() =>
-                    setRoles((rows) => rows.filter((_, j) => j !== i))
-                  }
-                >
+                <button aria-label="빼기" className="text-muted" onClick={() => setRoles((rows) => rows.filter((_, j) => j !== i))}>
                   <Icon.close className="h-4 w-4" />
                 </button>
               </li>
             ))}
           </ul>
           {roles.length < IDEAS_LIMITS.roles && (
-            <button
-              className="mt-2 text-[14px] text-marigold"
-              onClick={() =>
-                setRoles((rows) => [...rows, { name: "", need: 1 }])
-              }
-            >
+            <button className="mt-2 text-[14px] text-marigold" onClick={() => setRoles((rows) => [...rows, { name: "", need: 1 }])}>
               역할 더하기
             </button>
           )}
         </Field>
         <ErrorLine error={error} />
-        <Button
-          className="h-12 w-full"
-          disabled={busy || !title.trim()}
-          onClick={submit}
-        >
+        <Button className="h-12 w-full" disabled={busy || !title.trim()} onClick={submit}>
           만들기
         </Button>
       </div>
@@ -665,61 +511,31 @@ function CardForm({
   );
 }
 
-function CardList({
-  cards,
-  busy,
-  run,
-}: {
-  cards: CardView[];
-  busy: boolean;
-  run: (work: () => Promise<unknown>) => void;
-}) {
+function CardList({ cards, busy, run, onOpen }: { cards: CardView[]; busy: boolean; run: (work: () => Promise<unknown>) => void; onOpen: (card: CardView) => void }) {
   return (
     <ul className="space-y-3">
       {cards.map((card) => (
-        <li
-          key={card.id}
-          className="space-y-3 rounded-2xl border border-line bg-surface p-4"
-        >
+        <li key={card.id} className="space-y-3 rounded-2xl border border-line bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+            <button className="min-w-0 text-left" onClick={() => onOpen(card)}>
               <p className="truncate text-[16px] font-semibold">{card.title}</p>
               <p className="text-[13px] text-muted">{card.creatorName}</p>
-            </div>
-            <span
-              className={`shrink-0 text-[13px] ${card.status === "started" ? "text-marigold" : "text-muted"}`}
-            >
-              {STATUS_LABEL[card.status]}
-            </span>
+            </button>
+            <span className={`shrink-0 text-[13px] ${card.status === "started" ? "text-marigold" : "text-muted"}`}>{STATUS_LABEL[card.status]}</span>
           </div>
-          {card.problem && (
-            <p className="line-clamp-3 whitespace-pre-wrap text-[14px] text-muted">
-              {card.problem}
-            </p>
-          )}
+          {card.problem && <p className="line-clamp-3 whitespace-pre-wrap text-[14px] text-muted">{card.problem}</p>}
           <ul className="divide-y divide-line rounded-xl border border-line">
             {card.roles.map((role) => {
               const full = role.members.length >= role.need;
               return (
                 <li key={role.id} className="flex items-center gap-3 px-3 py-2">
-                  <span className="w-24 shrink-0 truncate text-[14px]">
-                    {role.name}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
-                    {role.names.join(", ")}
-                  </span>
+                  <span className="w-24 shrink-0 truncate text-[14px]">{role.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{role.names.join(", ")}</span>
                   <span className="text-[13px] text-muted">
                     {role.members.length}/{role.need}
                   </span>
                   {card.status === "forming" && !full && !role.mine && (
-                    <Button
-                      tone="quiet"
-                      className="h-8 text-[13px]"
-                      disabled={busy}
-                      onClick={() =>
-                        run(() => ideasApi.joinCard(card.id, role.id))
-                      }
-                    >
+                    <Button tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => ideasApi.joinCard(card.id, role.id))}>
                       합류
                     </Button>
                   )}
@@ -727,44 +543,30 @@ function CardList({
               );
             })}
           </ul>
-          {card.status === "forming" && card.joined && (
-            <button
-              className="text-[13px] text-muted"
-              disabled={busy}
-              onClick={() => run(() => ideasApi.leaveCard(card.id))}
-            >
-              빠지기
-            </button>
-          )}
+          <div className="flex items-center gap-4">
+            <Button tone={card.joined ? "primary" : "quiet"} className="h-9 text-[13px]" onClick={() => onOpen(card)}>
+              {card.joined ? "방 열기" : "보기"}
+            </Button>
+            {card.status === "forming" && card.joined && (
+              <button className="text-[13px] text-muted" disabled={busy} onClick={() => run(() => ideasApi.leaveCard(card.id))}>
+                빠지기
+              </button>
+            )}
+          </div>
         </li>
       ))}
     </ul>
   );
 }
 
-function SkillEditor({
-  home,
-  busy,
-  onSave,
-}: {
-  home: IdeasHome;
-  busy: boolean;
-  onSave: (input: { tags: string[]; open: boolean; notify: boolean }) => void;
-}) {
-  const [tags, setTags] = useState(
-    home.skill ? home.skill.tags.map((t) => `#${t}`).join(" ") : "",
-  );
+function SkillEditor({ home, busy, onSave }: { home: IdeasHome; busy: boolean; onSave: (input: { tags: string[]; open: boolean; notify: boolean }) => void }) {
+  const [tags, setTags] = useState(home.skill ? home.skill.tags.map((t) => `#${t}`).join(" ") : "");
   const [open, setOpen] = useState(home.skill?.open ?? false);
   const [notify, setNotify] = useState(home.skill?.notify ?? true);
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-surface p-5">
       <Field label="기술 태그">
-        <input
-          className={inputClass}
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="#기계설계 #react #영상편집"
-        />
+        <input className={inputClass} value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#기계설계 #react #영상편집" />
       </Field>
       <div className="flex flex-wrap gap-2">
         <Chip on={open} onClick={() => setOpen(!open)}>
@@ -774,11 +576,7 @@ function SkillEditor({
           사람 찾기 알림 받기
         </Chip>
       </div>
-      <Button
-        className="h-11 w-full"
-        disabled={busy}
-        onClick={() => onSave({ tags: cleanTags(tags), open, notify })}
-      >
+      <Button className="h-11 w-full" disabled={busy} onClick={() => onSave({ tags: cleanTags(tags), open, notify })}>
         저장
       </Button>
     </section>
