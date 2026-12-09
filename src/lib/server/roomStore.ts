@@ -8,6 +8,9 @@ import {
   cleanLink,
   cleanPaths,
   cleanRepo,
+  cleanDemoUrl,
+  cleanRef,
+  cleanScreens,
   cleanStructure,
   cleanStructureUrl,
   cleanTaskTitle,
@@ -18,6 +21,7 @@ import {
   type Room,
   type RoomMessage,
   type StructureFeatureView,
+  type StructureScreenView,
   type RoomTask,
   type TaskStatus,
   type TimelineEntry,
@@ -28,7 +32,7 @@ import {
  *
  *   ideas:v1:room:<카드>   방(할 일·결정·링크·영역 경로·GitHub 아이디·저장소·웹훅 비밀 값·PR·타임라인·대기 명단)
  *   ideas:v1:msgs:<카드>   대화[](최근 500개)
- *   ideas:v1:struct:<카드> 가져온 구조도 { at, features } (원본 주소는 방의 structureUrl)
+ *   ideas:v1:struct:<카드> 가져온 구조도 { at, features, screens } (원본 주소는 방의 structureUrl)
  *
  * 방은 처음 읽을 때 만든다(웹훅 비밀 값도 그때).
  */
@@ -68,10 +72,11 @@ export async function listMessages(cardId: string): Promise<RoomMessage[]> {
   return (await kvGetJson<RoomMessage[]>(msgsKey(cardId))) ?? [];
 }
 
-export async function addMessage(cardId: string, author: string, text: unknown, now = Date.now()): Promise<Clean<RoomMessage>> {
+export async function addMessage(cardId: string, author: string, text: unknown, now = Date.now(), ref: unknown = null): Promise<Clean<RoomMessage>> {
   const body = typeof text === "string" ? text.trim().slice(0, ROOM_LIMITS.message) : "";
   if (!body) return { ok: false, error: "EMPTY_TEXT" };
-  const message: RoomMessage = { id: newId(), author, text: body, at: now };
+  const target = cleanRef(ref);
+  const message: RoomMessage = { id: newId(), author, text: body, at: now, ...(target ? { ref: target } : {}) };
   await kvSetJson(msgsKey(cardId), [...(await listMessages(cardId)), message].slice(-ROOM_LIMITS.messages));
   return { ok: true, value: message };
 }
@@ -270,7 +275,14 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
 // ── 구조도 ──
 
 const structKey = (cardId: string) => `ideas:v1:struct:${cardId}`;
-export type CachedStructure = { at: number; features: StructureFeatureView[] };
+export type CachedStructure = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
+
+export function setDemoUrl(cardId: string, url: unknown) {
+  return update(cardId, (room) => {
+    const cleaned = cleanDemoUrl(url);
+    return cleaned.ok ? { ok: true, value: { ...room, demoUrl: cleaned.value } } : cleaned;
+  });
+}
 
 export function setStructureUrl(cardId: string, url: unknown) {
   return update(cardId, (room) => {
@@ -319,7 +331,7 @@ export async function refreshStructure(cardId: string, origin: string, now = Dat
   }
   const features = cleanStructure(json);
   if (!features) return { ok: false, error: "STRUCTURE_FETCH" };
-  const cached = { at: now, features };
+  const cached = { at: now, features, screens: cleanScreens(json) };
   await kvSetJson(structKey(cardId), cached);
   return { ok: true, value: cached };
 }

@@ -24,7 +24,11 @@ export type RoomTask = {
   doneAt: number | null;
 };
 
-export type RoomMessage = { id: string; author: string; text: string; at: number };
+/** 대화에 붙인 구조도 대상(화면·구역·기능·동작). "이걸 고치자"를 어디에 대해 말하는지. */
+export type RoomRef = { kind: RefKind; id: string; label: string };
+export type RefKind = "screen" | "part" | "feature" | "action";
+export const REF_KINDS: readonly RefKind[] = ["screen", "part", "feature", "action"];
+export type RoomMessage = { id: string; author: string; text: string; at: number; ref?: RoomRef };
 export type RoomDecision = { id: string; author: string; text: string; at: number };
 export type RoomLink = { id: string; label: string; url: string };
 
@@ -68,8 +72,10 @@ export type Room = {
   waitlist: string[];
   /** 구조도 원본 주소: "self"(이 서비스의 /structure.json) 또는 raw.githubusercontent.com 주소. "" = 없음. */
   structureUrl: string;
-  /** 구조도 블록 id(기능 id 또는 기능.동작) → 맡은 계정. */
+  /** 구조도 블록 id(기능 id · 기능.동작 · screen.화면 id) → 맡은 계정. */
   owners: Record<string, string>;
+  /** 데모 주소: "self"(이 서비스) 또는 https 주소. "" = 없음. */
+  demoUrl: string;
 };
 
 export const ROOM_LIMITS = {
@@ -90,7 +96,7 @@ export const ROOM_LIMITS = {
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function emptyRoom(cardId: string, secret: string): Room {
-  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {} };
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "" };
 }
 
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -208,6 +214,61 @@ export function cleanStructureUrl(value: unknown): Clean<string> {
   }
   if (url.protocol !== "https:" || url.hostname !== "raw.githubusercontent.com" || !url.pathname.endsWith(".json")) return { ok: false, error: "BAD_URL" };
   return { ok: true, value: url.toString() };
+}
+
+/** 대화에 붙일 대상. 모양이 틀리면 null(대상 없이 보냄). */
+export function cleanRef(value: unknown): RoomRef | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return null;
+  const kind = REF_KINDS.find((k) => k === r.kind);
+  const id = typeof r.id === "string" && /^[a-z][\w.-]{0,80}$/.test(r.id) ? r.id : "";
+  const label = squash(r.label, 40);
+  return kind && id && label ? { kind, id, label } : null;
+}
+
+/** 데모 주소: "self" 또는 https(로컬·내부 주소 막지 않음 — 서버가 가져오지 않고 화면 안 창으로만 연다). */
+export function cleanDemoUrl(value: unknown): Clean<string> {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw || raw === "self") return { ok: true, value: raw };
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? { ok: true, value: url.toString() } : { ok: false, error: "BAD_URL" };
+  } catch {
+    return { ok: false, error: "BAD_URL" };
+  }
+}
+
+export type StructureScreenView = {
+  id: string;
+  label: string;
+  /** 이 화면을 켜는 기능(모듈) id. null = 늘 있는 화면. */
+  feature: string | null;
+  /** 구조도 원본 옆 상대 경로(structure/screens/<id>.png). "" = 캡처 없음. */
+  image: string;
+  parts: { id: string; label: string; path: string; actions: string[] }[];
+};
+
+/** 가져온 구조 JSON의 screens(화면 20개·구역 12개·구역당 동작 40개까지). 없으면 빈 배열. */
+export function cleanScreens(value: unknown): StructureScreenView[] {
+  const screens = (value as { screens?: unknown })?.screens;
+  if (!Array.isArray(screens)) return [];
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  const idOk = (v: string) => /^[a-z][\w.-]{0,60}$/.test(v);
+  return screens.slice(0, 20).flatMap((raw) => {
+    const r = raw as Record<string, unknown>;
+    const id = s(r.id, 40);
+    if (!idOk(id)) return [];
+    const feature = typeof r.feature === "string" && idOk(r.feature) ? r.feature : null;
+    const image = s(r.image, 120);
+    const parts = (Array.isArray(r.parts) ? r.parts.slice(0, 12) : []).flatMap((p) => {
+      const q = p as Record<string, unknown>;
+      const pid = s(q.id, 80);
+      if (!idOk(pid)) return [];
+      const actions = (Array.isArray(q.actions) ? q.actions.slice(0, 40) : []).filter((a): a is string => typeof a === "string" && idOk(a));
+      return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
+    });
+    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", parts }];
+  });
 }
 
 export type StructureFeatureView = {

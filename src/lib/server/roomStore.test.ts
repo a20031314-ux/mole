@@ -75,17 +75,38 @@ test("구조도: 주소 저장 → 가져와 거른 뒤 저장, 블록 맡기·�
     let asked = "";
     const fake = (async (url: string) => {
       asked = url;
-      return new Response(JSON.stringify({ version: 1, features: [{ id: "ideas", label: "아이디어", actions: [{ id: "ideas.post", name: "post" }] }] }));
+      return new Response(
+        JSON.stringify({
+          version: 1,
+          features: [{ id: "ideas", label: "아이디어", actions: [{ id: "ideas.post", name: "post" }] }],
+          screens: [{ id: "ideas", label: "아이디어", feature: "ideas", image: "structure/screens/ideas.png", parts: [{ id: "ideas.ideas", label: "아이디어", path: "src/components/Ideas.tsx", actions: ["ideas.post"] }] }],
+        }),
+      );
     }) as unknown as typeof fetch;
     const got = await refreshStructure("c", "https://app.example", NOW, fake);
     assert.ok(got.ok);
     assert.equal(asked, "https://app.example/structure.json");
     assert.equal((await readStructure("c"))?.features[0].id, "ideas");
+    assert.deepEqual((await readStructure("c"))?.screens[0].parts[0].actions, ["ideas.post"]);
     const broken = (async () => new Response("not json")) as unknown as typeof fetch;
     assert.deepEqual(await refreshStructure("c", "https://app.example", NOW, broken), { ok: false, error: "STRUCTURE_FETCH" });
     await setOwner("c", "ideas.post", "me");
     assert.equal((await readRoom("c")).owners["ideas.post"], "me");
     await setOwner("c", "ideas.post", null);
     assert.deepEqual((await readRoom("c")).owners, {});
+  });
+});
+
+test("데모 주소·대화에 붙인 구조도 대상", async () => {
+  const { setDemoUrl, addMessage, listMessages } = await import("./roomStore.ts");
+  await runWithTenant("room-d", async () => {
+    assert.deepEqual(await setDemoUrl("d", "http://x.example"), { ok: false, error: "BAD_URL" });
+    await setDemoUrl("d", "self");
+    assert.equal((await readRoom("d")).demoUrl, "self");
+    await addMessage("d", "me", "버튼 줄이자", NOW, { kind: "screen", id: "screen.club", label: "홈" });
+    await addMessage("d", "me", "그냥 말", NOW, { kind: "nope", id: "x", label: "y" });
+    const [withRef, plain] = await listMessages("d");
+    assert.deepEqual(withRef.ref, { kind: "screen", id: "screen.club", label: "홈" });
+    assert.equal(plain.ref, undefined, "모양이 틀린 대상은 버리고 말만");
   });
 });

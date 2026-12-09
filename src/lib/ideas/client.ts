@@ -1,6 +1,8 @@
 import { postAction } from "@community/core/api.ts";
 import type { CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
-import type { PullRequestRow, RoomDecision, RoomLink, RoomTask, StructureFeatureView, TaskStatus, TimelineEntry } from "./room";
+import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
+
+export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
 /** 앱 → /api/ideas. 서버 동작 설명은 app/api/ideas/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas", { action, ...body });
@@ -65,7 +67,7 @@ export const ideasApi = {
 
 export type RoomTaskView = RoomTask & { branch: string; assigneeName: string | null };
 export type RoomMember = { id: string; name: string; github: string; merge: number; task: number; decision: number };
-export type RoomMessageView = { id: string; author: string; text: string; at: number; name: string; own: boolean };
+export type RoomMessageView = { id: string; author: string; text: string; at: number; name: string; own: boolean; ref?: RoomRef };
 export type RoomView = {
   card: CardView;
   room: {
@@ -83,9 +85,10 @@ export type RoomView = {
     waitlist: string[];
     structureUrl: string;
     owners: Record<string, string>;
+    demoUrl: string;
   };
   members: RoomMember[];
-  structure: { at: number; features: StructureFeatureView[] } | null;
+  structure: StructureData | null;
   messages: RoomMessageView[];
   codeowners: string;
   me: string;
@@ -101,7 +104,8 @@ export type PublicView = {
 export const roomApi = {
   get: (id: string) => call<RoomView>("room.get", { id }),
   messages: (id: string, since: number) => call<{ messages: RoomMessageView[] }>("room.messages", { id, since }),
-  say: (id: string, text: string) => call<{ message: unknown }>("room.say", { id, text }),
+  say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
+  demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
   updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),
   removeTask: (id: string, taskId: string) => call<{ ok: true }>("room.task.remove", { id, taskId }),
@@ -112,8 +116,8 @@ export const roomApi = {
   github: (id: string, login: string) => call<{ ok: true }>("room.github", { id, login }),
   repo: (id: string, repo: string) => call<{ ok: true }>("room.repo", { id, repo }),
   rotate: (id: string) => call<{ ok: true }>("room.rotate", { id }),
-  structureUrl: (id: string, url: string) => call<{ structure?: { at: number; features: StructureFeatureView[] } }>("room.structure.url", { id, url }),
-  refreshStructure: (id: string) => call<{ structure: { at: number; features: StructureFeatureView[] } }>("room.structure.refresh", { id }),
+  structureUrl: (id: string, url: string) => call<{ structure?: StructureData }>("room.structure.url", { id, url }),
+  refreshStructure: (id: string) => call<{ structure: StructureData }>("room.structure.refresh", { id }),
   owner: (id: string, nodeId: string, on: boolean) => call<{ ok: true }>("room.owner", { id, nodeId, on }),
   public: (id: string) => call<PublicView>("public", { id }),
   wait: (id: string) => call<PublicView>("wait", { id }),

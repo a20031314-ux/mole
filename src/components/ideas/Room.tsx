@@ -2,19 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
-import type { TaskStatus, TimelineEntry } from "@/lib/ideas/room";
-import { Button, Chip, ErrorLine, Field, Icon, inputClass } from "../ui";
-import { StructureMap } from "./StructureMap";
+import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
+import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
+import { DemoPane } from "./structure/DemoPane";
+import { FeatureMap } from "./structure/FeatureMap";
+import { ScreenMap } from "./structure/ScreenMap";
+import { WholeMap } from "./structure/WholeMap";
+import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 
 /**
- * 프로젝트 방(카드 멤버): 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·GitHub·영역·CODEOWNERS).
+ * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·GitHub·영역·CODEOWNERS).
+ * 구조도에서 고른 대상은 "고치자"로 대화에 붙여 올린다(ref). 대화의 ref를 누르면 그 대상으로 돌아간다.
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
-type Section = "chat" | "map" | "tasks" | "log" | "setup";
+type Section = "demo" | MapSection | "chat" | "tasks" | "log" | "setup";
 const SECTIONS: { id: Section; label: string }[] = [
+  { id: "demo", label: "데모" },
+  { id: "screens", label: "화면" },
+  { id: "features", label: "기능" },
+  { id: "whole", label: "전체" },
   { id: "chat", label: "대화" },
-  { id: "map", label: "구조" },
   { id: "tasks", label: "할 일" },
   { id: "log", label: "기록" },
   { id: "setup", label: "설정" },
@@ -63,7 +71,9 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 }
 
 export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
-  const [section, setSection] = useState<Section>("chat");
+  const [section, setSection] = useState<Section>("demo");
+  const [focus, setFocus] = useState<string | null>(null);
+  const [asking, setAsking] = useState<RoomRef | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   const [messages, setMessages] = useState<RoomMessageView[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -113,28 +123,96 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
     }
   }
 
+  const go = (next: Section, target: string | null) => {
+    setSection(next);
+    setFocus(target);
+  };
+  const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking } : null;
+  const openRef = (ref: RoomRef) => {
+    if (ref.kind === "screen") go("screens", ref.id);
+    else go("features", ref.id);
+  };
+  const isMap = section === "screens" || section === "features" || section === "whole";
+  const hasMap = Boolean(view?.structure && (view.structure.features.length > 0 || view.structure.screens.length > 0));
+
   return (
     <Overlay title={view?.card.title ?? ""} onClose={onClose}>
-      <nav className="flex gap-2 overflow-x-auto px-4 pb-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+      <nav className="flex items-center gap-2 overflow-x-auto px-4 pb-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
         {SECTIONS.map((s) => (
-          <Chip key={s.id} on={section === s.id} onClick={() => setSection(s.id)}>
-            {s.label}
-          </Chip>
+          <span key={s.id} className="contents">
+            {s.id === "chat" && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />}
+            <Chip on={section === s.id} onClick={() => go(s.id, null)}>
+              {s.label}
+            </Chip>
+          </span>
         ))}
       </nav>
       <div className="px-4">
         <ErrorLine error={error} />
       </div>
-      {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} />}
-      {view && section === "map" && <StructureMap view={view} busy={busy} run={run} />}
+      {view && section === "demo" && <DemoPane view={view} busy={busy} run={run} />}
+      {ctx && isMap && !hasMap && <NoStructure ctx={ctx} />}
+      {ctx && hasMap && section === "screens" && <ScreenMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
+      {ctx && hasMap && section === "features" && <FeatureMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
+      {ctx && hasMap && section === "whole" && <WholeMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
+      {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} />}
+      {asking && (
+        <AskSheet
+          key={asking.id}
+          id={id}
+          target={asking}
+          onClose={() => setAsking(null)}
+          onSent={(sent) => {
+            setAsking(null);
+            setMessages((old) => [...old, ...sent.filter((m) => !old.some((o) => o.id === m.id))]);
+            go("chat", null);
+          }}
+        />
+      )}
     </Overlay>
   );
 }
 
-function Chat({ id, messages, onSent }: { id: string; messages: RoomMessageView[]; onSent: (m: RoomMessageView) => void }) {
+const REF_KIND: Record<RoomRef["kind"], string> = { screen: "화면", part: "구역", feature: "기능", action: "요소" };
+
+/** 구조도 대상을 붙여 고치자고 말하기 — 보내면 대화로. */
+function AskSheet({ id, target, onClose, onSent }: { id: string; target: RoomRef; onClose: () => void; onSent: (messages: RoomMessageView[]) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  async function send() {
+    setBusy(true);
+    try {
+      const since = Date.now() - 60_000;
+      await roomApi.say(id, text.trim(), target);
+      onSent((await roomApi.messages(id, since)).messages);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet open onClose={onClose}>
+      <div className="space-y-3">
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-marigold px-3 py-1 text-[13px] text-marigold">
+          <span className="shrink-0">{REF_KIND[target.kind]}</span>
+          <span className="truncate font-semibold">{target.label}</span>
+        </span>
+        <textarea className={`${inputClass} min-h-28 resize-none`} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <Button className="h-12 w-full" disabled={busy || !text.trim()} onClick={send}>
+          보내기
+        </Button>
+        <ErrorLine error={error} />
+      </div>
+    </Sheet>
+  );
+}
+
+function Chat({ id, messages, onSent, onRef }: { id: string; messages: RoomMessageView[]; onSent: (m: RoomMessageView) => void; onRef: (ref: RoomRef) => void }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<unknown>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -162,6 +240,12 @@ function Chat({ id, messages, onSent }: { id: string; messages: RoomMessageView[
         {messages.map((m, i) => (
           <li key={m.id} className={`flex flex-col ${m.own ? "items-end" : "items-start"}`}>
             {!m.own && messages[i - 1]?.author !== m.author && <span className="mb-1 text-[12px] text-muted">{m.name}</span>}
+            {m.ref && (
+              <button className="mb-1 inline-flex max-w-[80%] items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-[12px] text-muted" onClick={() => onRef(m.ref!)}>
+                <span className="shrink-0">{REF_KIND[m.ref.kind]}</span>
+                <span className="truncate text-ink">{m.ref.label}</span>
+              </button>
+            )}
             <span className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-[15px] ${m.own ? "bg-marigold text-night" : "bg-surface"}`}>{m.text}</span>
             <span className="mt-0.5 text-[11px] text-muted">{time(m.at)}</span>
           </li>

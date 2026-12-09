@@ -11,7 +11,11 @@
  * - 연결 기능: requires(필요한 모듈) + 공용 기능(알림 notifyLater·결제 createInvoice·차단 등)을 쓰는지
  * - 파일: 화면·API·규칙·저장·테스트 경로(있는 것만)
  *
- * 화면 캡처는 따로(scripts/*-demo-shots.py) — 블록 id(모듈 id, 모듈 id + "." + 동작)로 이어 붙인다.
+ * 화면(앱 지도 → 화면 → 요소 → 동작):
+ * - 화면: App.tsx의 탭과 `tab === "id" && <컴포넌트` 대응
+ * - 화면 안 구역: 그 컴포넌트가 가져오는 src/components 아래 화면 파일(깊이 3까지), 이름은 함수 머리 주석 첫 마디
+ * - 요소 → 동작: 구역 파일이 부르는 xxxApi.메서드 → src/lib/<모듈>/client.ts에서 그 메서드가 보내는 action
+ * - 캡처: public/structure/screens/<화면 id>.png가 있으면 image로(scripts/structure-shots.py)
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,7 +36,9 @@ export type StructureFeature = {
   links: StructureLink[];
   files: { kind: "screen" | "api" | "rules" | "store" | "test"; path: string }[];
 };
-export type Structure = { version: 1; features: StructureFeature[] };
+export type StructurePart = { id: string; label: string; path: string; actions: string[] };
+export type StructureScreen = { id: string; label: string; feature: string | null; image: string; parts: StructurePart[] };
+export type Structure = { version: 1; features: StructureFeature[]; screens: StructureScreen[] };
 
 /** MODULES 배열의 { id, label, summary, requires } 묶음을 읽는다. */
 export function parseModules(source: string): { id: string; label: string; summary: string; requires: string[] }[] {
@@ -57,7 +63,7 @@ export function parseModuleNotes(source: string): Record<string, string> {
 /** App.tsx TABS의 { id, label, feature } 줄. */
 export function parseTabs(source: string): { id: string; label: string; feature: string | null }[] {
   const out: { id: string; label: string; feature: string | null }[] = [];
-  for (const m of source.matchAll(/\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)"[^}\n]*?(?:feature:\s*"([^"]+)")?\s*\}/g)) out.push({ id: m[1], label: m[2], feature: m[3] ?? null });
+  for (const m of source.matchAll(/^\s*\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)",\s*icon:.*$/gm)) out.push({ id: m[1], label: m[2], feature: /feature:\s*"([^"]+)"/.exec(m[0])?.[1] ?? null });
   return out;
 }
 
@@ -222,6 +228,103 @@ function filesFor(id: string): StructureFeature["files"] {
   return candidates.filter((f) => exists(f.path));
 }
 
+/**
+ * client.ts의 `export const xxxApi = { 메서드: (...) => call("action") | postAction("/api/모듈", { action: "…" }) }`.
+ * → { "xxxApi.메서드": ["모듈.action", …] }. `action: "a" | "b"`처럼 인자로 고르는 메서드는 그 값들 전부.
+ */
+export function parseClient(source: string, fallbackModule: string): Record<string, string[]> {
+  const helper = /const call = [^\n]*?"\/api\/(\w+)"/.exec(source)?.[1] ?? fallbackModule;
+  const out: Record<string, string[]> = {};
+  for (const obj of source.matchAll(/export const (\w+Api) = \{/g)) {
+    const block = balanced(source, (obj.index ?? 0) + obj[0].length - 1);
+    if (!block) continue;
+    const entries = [...block.body.matchAll(/\n\s{2}(\w+):\s*(?:async\s*)?\(/g)];
+    entries.forEach((e, i) => {
+      const body = block.body.slice(e.index, entries[i + 1]?.index ?? block.body.length);
+      const actions: string[] = [];
+      const viaCall = /\bcall<[^(]*?>\("([^"]+)"|\bcall\("([^"]+)"/.exec(body);
+      const direct = /postAction<[\s\S]*?>\("\/api\/(\w+)",\s*\{\s*action:\s*"([^"]+)"/.exec(body);
+      if (viaCall) actions.push(`${helper}.${viaCall[1] ?? viaCall[2]}`);
+      else if (direct) actions.push(`${direct[1]}.${direct[2]}`);
+      else {
+        const union = /action:\s*((?:"[^"]+"\s*\|?\s*)+)/.exec(body);
+        const mod = /"\/api\/(\w+)"/.exec(body)?.[1] ?? helper;
+        if (union) for (const v of union[1].match(/"([^"]+)"/g) ?? []) actions.push(`${mod}.${v.slice(1, -1)}`);
+      }
+      if (actions.length) out[`${obj[1]}.${e[1]}`] = actions;
+    });
+  }
+  return out;
+}
+
+/** App.tsx의 `tab === "id" && <컴포넌트` → { id: 컴포넌트 }. 같은 탭이 둘이면 첫 것. */
+export function parseRenders(source: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of source.matchAll(/tab === "(\w+)"[^<]*?<(\w+)/g)) out[m[1]] ??= m[2];
+  return out;
+}
+
+/** 한 화면 파일에서 가져오는 다른 화면 파일(src/components 아래, ui 제외)의 경로. */
+export function localImports(source: string, fromPath: string): { names: string[]; path: string }[] {
+  const out: { names: string[]; path: string }[] = [];
+  const dir = fromPath.slice(0, fromPath.lastIndexOf("/"));
+  for (const m of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"([^"]+)"/g)) {
+    const spec = m[2];
+    let path = "";
+    if (spec.startsWith("@/components/")) path = `src/components/${spec.slice("@/components/".length)}`;
+    else if (spec.startsWith(".")) {
+      const parts = `${dir}/${spec}`.split("/");
+      const stack: string[] = [];
+      for (const p of parts) {
+        if (p === "..") stack.pop();
+        else if (p !== ".") stack.push(p);
+      }
+      path = stack.join("/");
+    }
+    if (!path.startsWith("src/components/") || /\/ui$/.test(path)) continue;
+    out.push({ names: m[1].split(",").map((n) => n.replace(/^\s*type\s+/, "").trim()).filter(Boolean), path: `${path}.tsx` });
+  }
+  return out;
+}
+
+/** 파일 첫 머리 주석의 첫 마디("프로젝트 방(카드 멤버): …" → "프로젝트 방"). */
+export function partLabel(source: string, fallback: string): string {
+  const doc = /\/\*\*\s*\*?\s*([^\n]*?)\s*(?:\*\/|\n)/.exec(source)?.[1] ?? "";
+  const first = doc.split(/[:(—]/)[0].replace(/\s*탭$/, "").replace(/`[^`]*`/g, "").trim();
+  return first && /[가-힣]/.test(first) && first.length <= 20 ? first : fallback;
+}
+
+export function buildScreens(): StructureScreen[] {
+  const appSource = read("src/components/App.tsx");
+  const tabs = parseTabs(appSource);
+  const renders = parseRenders(appSource);
+  const imports = localImports(appSource, "src/components/App.tsx");
+  const api: Record<string, string[]> = {};
+  for (const mod of readdirSync(join(ROOT, "src/lib"))) {
+    const path = `src/lib/${mod}/client.ts`;
+    if (exists(path)) Object.assign(api, parseClient(read(path), mod));
+  }
+  return tabs.flatMap((tab): StructureScreen[] => {
+    const comp = renders[tab.id];
+    const root = imports.find((i) => i.names.includes(comp));
+    if (!comp || !root || !exists(root.path)) return [];
+    const parts: StructurePart[] = [];
+    const seen = new Set<string>();
+    const walk = (path: string, depth: number) => {
+      if (seen.has(path) || depth > 3 || !exists(path)) return;
+      seen.add(path);
+      const source = read(path);
+      const actions = [...new Set([...source.matchAll(/\b(\w+Api)\.(\w+)\(/g)].flatMap((m) => api[`${m[1]}.${m[2]}`] ?? []))];
+      const name = path.slice(path.lastIndexOf("/") + 1, -4);
+      parts.push({ id: `${tab.id}.${name.toLowerCase()}`, label: depth === 0 ? tab.label : partLabel(source, name), path, actions });
+      for (const next of localImports(source, path)) walk(next.path, depth + 1);
+    };
+    walk(root.path, 0);
+    const image = `structure/screens/${tab.id}.png`;
+    return [{ id: tab.id, label: tab.label, feature: tab.feature, image: exists(`public/${image}`) ? image : "", parts }];
+  });
+}
+
 export function buildStructure(): Structure {
   const modulesSource = read("src/lib/modules.ts");
   const notes = parseModuleNotes(modulesSource);
@@ -242,7 +345,7 @@ export function buildStructure(): Structure {
       files: filesFor(mod.id),
     };
   });
-  return { version: 1, features };
+  return { version: 1, features, screens: buildScreens() };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

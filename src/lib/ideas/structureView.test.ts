@@ -36,9 +36,23 @@ test("동작 묶기: 앞마디로, 하나뿐인 묶음은 기본으로", async (
   assert.deepEqual(groups.map((g) => [g.label, g.list.length]), [["기본", 2], ["프로젝트 카드", 2]]);
 });
 
-test("보이는 이름: 탭이 하나면 탭 이름, 아래에 모듈 이름", async () => {
+test("기능 이름은 모듈 이름(화면 이름은 화면 구조도 몫)", async () => {
   const { featureName } = await import("./structureView.ts");
-  assert.deepEqual(featureName({ label: "동호회(가입·공지·게시판)", tabs: [{ label: "홈" }] }), { name: "홈", sub: "동호회 · 가입·공지·게시판" });
-  assert.deepEqual(featureName({ label: "아이디어·사람 찾기", tabs: [{ label: "아이디어" }] }), { name: "아이디어", sub: "아이디어·사람 찾기" });
-  assert.deepEqual(featureName({ label: "회원 결제(청구)", tabs: [] }), { name: "회원 결제", sub: "청구" });
+  assert.deepEqual(featureName({ label: "동호회(가입·공지·게시판)" }), { name: "동호회", sub: "가입·공지·게시판" });
+  assert.deepEqual(featureName({ label: "회원 결제(청구)" }), { name: "회원 결제", sub: "청구" });
+});
+
+const screen = (id: string, actions: string[]) => ({ id, label: id, feature: null, image: "", parts: [{ id: `${id}.main`, label: id, path: "", actions }] });
+
+test("전체 구조도: 화면 → 기능 → 함께 쓰는 기능, 고르면 이웃만", async () => {
+  const { layoutWhole, neighbors, screenFeatures, screensUsing } = await import("./structureView.ts");
+  const features = [f("club", "동호회(게시판)", ["홈"], ["notify"]), f("venture", "공동창업 프로젝트", ["프로젝트"], ["pay"]), f("pay", "회원 결제", [])];
+  const screens = [screen("club", ["club.home", "club.post", "social.block"]), screen("venture", ["venture.home", "pay.confirm"])];
+  assert.deepEqual(screenFeatures(screens[1], features), ["venture", "pay"], "구조도에 없는 social은 뺌");
+  assert.deepEqual(screensUsing("pay.confirm", screens).map((x) => x.screen.id), ["venture"]);
+  const layout = layoutWhole(screens, features);
+  const kinds = Object.fromEntries(layout.nodes.map((n) => [n.id, n.kind]));
+  assert.deepEqual(kinds, { "screen:club": "screen", "screen:venture": "screen", "feature:club": "feature", "feature:venture": "feature", "shared:pay": "shared", "shared:notify": "shared" });
+  assert.equal(layout.edges.length, 5, "화면→기능 3 + 기능→공용 2");
+  assert.deepEqual([...neighbors(layout.edges, "shared:pay")].sort(), ["feature:venture", "screen:venture", "shared:pay"]);
 });

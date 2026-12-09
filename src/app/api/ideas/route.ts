@@ -49,6 +49,7 @@ import {
   setGithubLogin,
   setOwner,
   setRepo,
+  setDemoUrl,
   setStructureUrl,
   toggleWaitlist,
   updateTask,
@@ -75,7 +76,7 @@ export const dynamic = "force-dynamic";
  * 프로젝트 방(카드 멤버만, id = 카드)
  *   room.get { id }                 → { card, room(비밀 값·웹훅 주소 포함), members(이름·GitHub), messages, codeowners, contributions }
  *   room.messages { id, since }     → { messages }   since(ms) 뒤 대화만(앱이 몇 초마다 부름)
- *   room.say { id, text }           → { message }
+ *   room.say { id, text, ref? }     → { message }  ref = 구조도 대상 { kind: screen|part|feature|action, id, label }
  *   room.task.add { id, title, area, assignee } / room.task.update { id, taskId, status?, assignee?, area? } / room.task.remove { id, taskId }
  *   room.decide { id, text }        결정 기록(공개 타임라인에도)
  *   room.link.add { id, label, url } / room.link.remove { id, linkId }
@@ -83,6 +84,7 @@ export const dynamic = "force-dynamic";
  *   room.github { id, login }       내 GitHub 아이디 / room.repo { id, repo } / room.rotate { id }  웹훅 비밀 값 새로
  *   room.structure.url { id, url }  구조도 원본("self" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
+ *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
  * 공개(가게 회원 누구나)
  *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions }
@@ -311,7 +313,12 @@ async function handlePOST(request: NextRequest) {
       const [room, messages, cached, config] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig()]);
       // 이 서비스 자신의 구조도면 이 가게에서 켜진 모듈만.
       const enabled = config.modules as Record<string, boolean>;
-      const structure = cached && room.structureUrl === "self" ? { ...cached, features: cached.features.filter((f) => enabled[f.id]) } : cached;
+      const on = (id: string | null) => !id || Boolean(enabled[id]);
+      const structure = cached
+        ? room.structureUrl === "self"
+          ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }
+          : { ...cached, screens: cached.screens ?? [] }
+        : null;
       const names = await namesOf([card.creator, ...members, ...messages.map((m) => m.author)]);
       const contributions = contributionsOf(room.timeline);
       const origin = request.nextUrl.origin;
@@ -337,7 +344,7 @@ async function handlePOST(request: NextRequest) {
       return jsonWithCors(request, { messages: messages.map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })) });
     }
     if (action === "room.say") {
-      const result = await addMessage(card.id, me, body.text, now);
+      const result = await addMessage(card.id, me, body.text, now, body.ref);
       if (result.ok) notifyLater(members, { body: `${card.title} · ${result.value.text.slice(0, 60)}`, tag: `ideas-room-${card.id}` }, me);
       return done(result, (message) => ({ message }));
     }
@@ -366,6 +373,7 @@ async function handlePOST(request: NextRequest) {
       if (!saved.ok || !saved.value.structureUrl) return done(saved);
       return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     }
+    if (action === "room.demo") return done(await setDemoUrl(card.id, body.url));
     if (action === "room.structure.refresh") return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     if (action === "room.owner") {
       const nodeId = str(body.nodeId);

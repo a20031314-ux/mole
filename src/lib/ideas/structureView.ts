@@ -1,23 +1,19 @@
 /**
- * 구조도 화면 계산 — 순수 함수만. StructureMap.tsx가 쓴다.
+ * 구조도 화면 계산 — 순수 함수만. components/ideas/structure/*가 쓴다.
  *
- * 층 0: 앱 · 층 1: 화면이 있는 기능(탭이 있는 모듈) · 층 2: 함께 쓰는 기능(탭 없는 모듈 + 공용 기능: 알림·결제·계정·신고·차단)
- * 층 1 기능은 가운데 줄기에서 좌우로 갈라지고, 층 2와는 links로 잇는다.
+ * 화면 구조도: 앱 지도(화면) → 화면 → 구역 → 요소(동작). 화면 이름은 탭 이름.
+ * 기능 구조도: 층 0 앱 · 층 1 화면이 있는 기능(모듈) · 층 2 함께 쓰는 기능(화면 없는 모듈 + 공용: 알림·결제·계정·신고·차단). 기능 이름은 모듈 이름.
+ * 전체: 화면 → 기능 → 함께 쓰는 기능을 세 줄로 잇는 그래프.
  */
-import type { StructureFeatureView } from "./room";
+import type { StructureFeatureView, StructureScreenView } from "./room";
 
 export type MapNode = { id: string; name: string; sub: string; x: number; y: number; w: number; h: number; layer: 0 | 1 | 2; featureId: string | null };
 export type MapEdge = { from: string; to: string; kind: "tree" | "link"; d: string };
 export type MapLayout = { width: number; height: number; nodes: MapNode[]; edges: MapEdge[]; sharedTop: number };
 
-/**
- * 사용자가 보는 이름: 탭이 하나면 그 탭 이름(예: 동호회 모듈 → "홈"), 아래에 모듈 이름.
- * 탭이 없거나 여럿이면 모듈 이름.
- */
-export function featureName(f: { label: string; tabs: { label: string }[] }): { name: string; sub: string } {
-  const { name, sub } = splitLabel(f.label);
-  if (f.tabs.length === 1 && f.tabs[0].label !== name) return { name: f.tabs[0].label, sub: sub ? `${name} · ${sub}` : name };
-  return { name, sub: sub || f.tabs.map((t) => t.label).join(" · ") };
+/** 기능 구조도에서 보는 이름: 모듈 이름, 아래에 괄호 안 설명. 화면 이름(탭)은 화면 구조도 몫. */
+export function featureName(f: { label: string }): { name: string; sub: string } {
+  return splitLabel(f.label);
 }
 
 /** "동호회(가입·공지·게시판)" → { name: "동호회", sub: "가입·공지·게시판" } */
@@ -26,7 +22,7 @@ export function splitLabel(label: string): { name: string; sub: string } {
   return m ? { name: m[1].trim(), sub: m[2].trim() } : { name: label.trim(), sub: "" };
 }
 
-const SHARED_LABEL: Record<string, string> = { notify: "알림", pay: "결제", account: "계정·프로필", safety: "신고·차단" };
+export const SHARED_LABEL: Record<string, string> = { notify: "알림", pay: "결제", account: "계정·프로필", safety: "신고·차단" };
 
 /** 동작의 읽는 이름: 설명의 첫 마디(12자 이하)면 그것, 아니면 코드 이름. */
 export function actionName(a: { name: string; note: string; label?: string }): string {
@@ -135,4 +131,102 @@ export function groupActions<T extends { name: string }>(actions: T[]): { key: s
   }
   const out = [...groups].filter(([key]) => key).map(([key, list]) => ({ key, label: GROUP_LABEL[key] ?? key, list }));
   return base.length > 0 ? [{ key: "", label: "기본", list: base }, ...out] : out;
+}
+
+export type ActionRef = { feature: StructureFeatureView; action: StructureFeatureView["actions"][number] };
+
+/** 동작 id → 그 동작과 기능. */
+export function actionIndex(features: StructureFeatureView[]): Map<string, ActionRef> {
+  const out = new Map<string, ActionRef>();
+  for (const feature of features) for (const action of feature.actions) out.set(action.id, { feature, action });
+  return out;
+}
+
+/** 이 화면이 부르는 기능 id(구역들의 동작 앞마디 중 구조도에 있는 것), 처음 나온 순서. */
+export function screenFeatures(screen: StructureScreenView, features: StructureFeatureView[]): string[] {
+  const ids = new Set(features.map((f) => f.id));
+  const out: string[] = [];
+  for (const part of screen.parts) for (const a of part.actions) {
+    const id = a.split(".")[0];
+    if (ids.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** 이 동작을 부르는 화면(구역 이름까지). */
+export function screensUsing(actionId: string, screens: StructureScreenView[]): { screen: StructureScreenView; part: StructureScreenView["parts"][number] }[] {
+  return screens.flatMap((screen) => screen.parts.filter((p) => p.actions.includes(actionId)).map((part) => ({ screen, part })));
+}
+
+export type WholeNode = { id: string; kind: "screen" | "feature" | "shared"; ref: string; name: string; x: number; y: number; w: number; h: number };
+export type WholeEdge = { from: string; to: string; d: string };
+export type WholeLayout = { width: number; height: number; nodes: WholeNode[]; edges: WholeEdge[]; columns: { x: number; w: number; label: string }[] };
+
+/**
+ * 전체 구조도: 왼쪽 화면 · 가운데 기능(화면이 부르는 모듈 중 탭이 있는 것) · 오른쪽 함께 쓰는 기능(나머지 모듈 + 공용).
+ * 화면 → 기능(동작을 부름), 기능 → 함께 쓰는 기능(links).
+ */
+export function layoutWhole(screens: StructureScreenView[], features: StructureFeatureView[], width = 360): WholeLayout {
+  const colW = (width - 24) / 3;
+  const columns = [0, 1, 2].map((i) => ({ x: 4 + i * (colW + 8), w: colW, label: ["화면", "기능", "함께 쓰는 기능"][i] }));
+  const h = 40;
+  const gap = 12;
+  const top = 28;
+  const byId = new Map(features.map((f) => [f.id, f]));
+  const used = new Map(screens.map((s) => [s.id, screenFeatures(s, features)]));
+  const middle: string[] = [];
+  const right: string[] = [];
+  for (const s of screens) for (const id of used.get(s.id) ?? []) {
+    const f = byId.get(id);
+    const list = f && f.tabs.length > 0 ? middle : right;
+    if (!middle.includes(id) && !right.includes(id)) list.push(id);
+  }
+  for (const id of middle) for (const l of byId.get(id)?.links ?? []) if (!middle.includes(l.to) && !right.includes(l.to)) right.push(l.to);
+
+  const nodes: WholeNode[] = [];
+  const place = (list: { id: string; kind: WholeNode["kind"]; ref: string; name: string }[], col: number) =>
+    list.forEach((n, i) => nodes.push({ ...n, x: columns[col].x, y: top + i * (h + gap), w: colW, h }));
+  place(screens.map((s) => ({ id: `screen:${s.id}`, kind: "screen", ref: s.id, name: s.label })), 0);
+  place(middle.map((id) => ({ id: `feature:${id}`, kind: "feature", ref: id, name: splitLabel(byId.get(id)?.label ?? id).name })), 1);
+  place(
+    right.map((id) => ({ id: `shared:${id}`, kind: "shared", ref: id, name: byId.get(id) ? splitLabel(byId.get(id)!.label).name : (SHARED_LABEL[id] ?? id) })),
+    2,
+  );
+
+  const node = (id: string) => nodes.find((n) => n.id === id);
+  const curve = (a: WholeNode, b: WholeNode) => {
+    const x1 = a.x + a.w;
+    const y1 = a.y + a.h / 2;
+    const x2 = b.x;
+    const y2 = b.y + b.h / 2;
+    const mx = (x1 + x2) / 2;
+    return `M ${x1} ${y1} C ${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+  };
+  const edges: WholeEdge[] = [];
+  for (const s of screens) {
+    const from = node(`screen:${s.id}`)!;
+    for (const id of used.get(s.id) ?? []) {
+      const to = node(`feature:${id}`) ?? node(`shared:${id}`);
+      if (to) edges.push({ from: from.id, to: to.id, d: curve(from, to) });
+    }
+  }
+  for (const id of middle) {
+    const from = node(`feature:${id}`)!;
+    for (const l of byId.get(id)?.links ?? []) {
+      const to = node(`shared:${l.to}`);
+      if (to) edges.push({ from: from.id, to: to.id, d: curve(from, to) });
+    }
+  }
+  const height = Math.max(top + h, ...nodes.map((n) => n.y + n.h)) + 8;
+  return { width, height, nodes, edges, columns };
+}
+
+/** 고른 노드와 바로 이어진 노드 id(자기 포함). */
+export function neighbors(edges: { from: string; to: string }[], id: string): Set<string> {
+  const out = new Set([id]);
+  for (const e of edges) {
+    if (e.from === id) out.add(e.to);
+    if (e.to === id) out.add(e.from);
+  }
+  return out;
 }

@@ -12,6 +12,10 @@
           "label": "추천"
         },
         {
+          "id": "likes",
+          "label": "받은 좋아요"
+        },
+        {
           "id": "chats",
           "label": "대화"
         }
@@ -1877,9 +1881,9 @@
           "id": "ideas.room.say",
           "name": "room.say",
           "label": "보내기",
-          "args": "{ id, text }",
+          "args": "{ id, text, ref? }",
           "result": "{ message }",
-          "note": "",
+          "note": "ref = 구조도 대상 { kind: screen|part|feature|action, id, label }",
           "admin": false
         },
         {
@@ -1973,6 +1977,15 @@
           "admin": false
         },
         {
+          "id": "ideas.room.demo",
+          "name": "room.demo",
+          "label": "데모 주소",
+          "args": "{ id, url }",
+          "result": "",
+          "note": "데모 주소(\"self\" 또는 https, \"\"면 지움) — 방 안 창으로 연다",
+          "admin": false
+        },
+        {
           "id": "ideas.room.owner",
           "name": "room.owner",
           "label": "블록 맡기",
@@ -2045,10 +2058,6 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Room.tsx"
-        },
-        {
-          "kind": "screen",
-          "path": "src/components/ideas/StructureMap.tsx"
         }
       ]
     },
@@ -2236,6 +2245,294 @@
         {
           "kind": "screen",
           "path": "src/components/venture/VentureChart.tsx"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "ideas",
+      "label": "아이디어",
+      "feature": "ideas",
+      "image": "structure/screens/ideas.png",
+      "parts": [
+        {
+          "id": "ideas.ideas",
+          "label": "아이디어",
+          "path": "src/components/Ideas.tsx",
+          "actions": [
+            "ideas.cards",
+            "ideas.home",
+            "ideas.skill.save",
+            "ideas.react",
+            "ideas.post",
+            "ideas.thread",
+            "ideas.comment",
+            "ideas.report",
+            "ideas.block",
+            "ideas.hide",
+            "ideas.remove",
+            "ideas.card.start",
+            "ideas.card.join",
+            "ideas.card.leave"
+          ]
+        },
+        {
+          "id": "ideas.room",
+          "label": "프로젝트 방",
+          "path": "src/components/ideas/Room.tsx",
+          "actions": [
+            "ideas.room.get",
+            "ideas.room.messages",
+            "ideas.room.say",
+            "ideas.room.task.add",
+            "ideas.room.task.remove",
+            "ideas.room.task.update",
+            "ideas.room.decide",
+            "ideas.room.link.remove",
+            "ideas.room.link.add",
+            "ideas.room.github",
+            "ideas.room.repo",
+            "ideas.room.rotate",
+            "ideas.room.paths",
+            "ideas.public",
+            "ideas.wait"
+          ]
+        },
+        {
+          "id": "ideas.demopane",
+          "label": "데모",
+          "path": "src/components/ideas/structure/DemoPane.tsx",
+          "actions": [
+            "ideas.room.demo"
+          ]
+        },
+        {
+          "id": "ideas.featuremap",
+          "label": "기능 구조도",
+          "path": "src/components/ideas/structure/FeatureMap.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.common",
+          "label": "구조도 세 장",
+          "path": "src/components/ideas/structure/common.tsx",
+          "actions": [
+            "ideas.room.owner",
+            "ideas.room.structure.refresh",
+            "ideas.room.structure.url"
+          ]
+        },
+        {
+          "id": "ideas.screenmap",
+          "label": "화면 구조도",
+          "path": "src/components/ideas/structure/ScreenMap.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.wholemap",
+          "label": "전체 구조도",
+          "path": "src/components/ideas/structure/WholeMap.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "venture",
+      "label": "프로젝트",
+      "feature": "venture",
+      "image": "structure/screens/venture.png",
+      "parts": [
+        {
+          "id": "venture.venture",
+          "label": "프로젝트",
+          "path": "src/components/Venture.tsx",
+          "actions": [
+            "venture.home",
+            "pay.confirm",
+            "venture.order",
+            "venture.cancel"
+          ]
+        },
+        {
+          "id": "venture.venturechart",
+          "label": "달마다 꺾은선 둘",
+          "path": "src/components/venture/VentureChart.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "club",
+      "label": "홈",
+      "feature": "club",
+      "image": "structure/screens/club.png",
+      "parts": [
+        {
+          "id": "club.club",
+          "label": "홈",
+          "path": "src/components/Club.tsx",
+          "actions": [
+            "club.home",
+            "club.approve",
+            "club.reject",
+            "club.kick",
+            "club.remove",
+            "club.post",
+            "club.members",
+            "club.mode"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "label": "예약",
+      "feature": "book",
+      "image": "",
+      "parts": [
+        {
+          "id": "book.book",
+          "label": "예약",
+          "path": "src/components/Book.tsx",
+          "actions": [
+            "book.home",
+            "book.book",
+            "book.cancel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "discover",
+      "label": "추천",
+      "feature": "dating",
+      "image": "",
+      "parts": [
+        {
+          "id": "discover.discover",
+          "label": "추천",
+          "path": "src/components/Discover.tsx",
+          "actions": [
+            "dating.discover",
+            "dating.likedMe",
+            "dating.pass",
+            "dating.like"
+          ]
+        },
+        {
+          "id": "discover.personcard",
+          "label": "한 사람",
+          "path": "src/components/PersonCard.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "likes",
+      "label": "받은 좋아요",
+      "feature": "dating",
+      "image": "",
+      "parts": [
+        {
+          "id": "likes.discover",
+          "label": "받은 좋아요",
+          "path": "src/components/Discover.tsx",
+          "actions": [
+            "dating.discover",
+            "dating.likedMe",
+            "dating.pass",
+            "dating.like"
+          ]
+        },
+        {
+          "id": "likes.personcard",
+          "label": "한 사람",
+          "path": "src/components/PersonCard.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "label": "모임",
+      "feature": "meet",
+      "image": "",
+      "parts": [
+        {
+          "id": "meet.meetups",
+          "label": "모임",
+          "path": "src/components/Meetups.tsx",
+          "actions": [
+            "meet.list",
+            "meet.mine",
+            "meet.create",
+            "meet.get",
+            "meet.approve",
+            "meet.reject",
+            "meet.kick",
+            "meet.apply",
+            "meet.cancel",
+            "meet.leave",
+            "meet.close",
+            "meet.chat",
+            "meet.send"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chats",
+      "label": "대화",
+      "feature": "dating",
+      "image": "",
+      "parts": [
+        {
+          "id": "chats.chats",
+          "label": "대화",
+          "path": "src/components/Chats.tsx",
+          "actions": [
+            "dating.matches",
+            "dm.inbox",
+            "dm.send",
+            "dating.unmatch",
+            "social.block",
+            "social.report"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "me",
+      "label": "내 정보",
+      "feature": null,
+      "image": "structure/screens/me.png",
+      "parts": [
+        {
+          "id": "me.mypage",
+          "label": "내 정보",
+          "path": "src/components/MyPage.tsx",
+          "actions": [
+            "social.blocked",
+            "social.unblock"
+          ]
+        },
+        {
+          "id": "me.nameeditor",
+          "label": "이름만 받는 프로필",
+          "path": "src/components/NameEditor.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.profileeditor",
+          "label": "ProfileEditor",
+          "path": "src/components/ProfileEditor.tsx",
+          "actions": [
+            "dating.save",
+            "dating.photoAdd",
+            "dating.photoOrder",
+            "dating.photoRemove"
+          ]
         }
       ]
     }
