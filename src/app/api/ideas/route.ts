@@ -8,6 +8,7 @@ import { readTenant } from "@community/core/server/tenantStore.ts";
 import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { currentTenantConfig } from "@/lib/server/tenantConfig";
 import { notifyLater } from "@/lib/server/notify";
 import { REACT_KINDS, cardMembers, cardStatusAt, type IdeaCard, type IdeaPost, type ReactKind } from "@/lib/ideas/rules";
 import {
@@ -39,12 +40,16 @@ import {
   addTimeline,
   listMessages,
   readRoom,
+  readStructure,
+  refreshStructure,
   removeLink,
   removeTask,
   rotateSecret,
   setAreaPaths,
   setGithubLogin,
+  setOwner,
   setRepo,
+  setStructureUrl,
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
@@ -76,6 +81,9 @@ export const dynamic = "force-dynamic";
  *   room.link.add { id, label, url } / room.link.remove { id, linkId }
  *   room.paths { id, roleId, paths } 영역(역할) 저장소 경로 → CODEOWNERS
  *   room.github { id, login }       내 GitHub 아이디 / room.repo { id, repo } / room.rotate { id }  웹훅 비밀 값 새로
+ *   room.structure.url { id, url }  구조도 원본("self" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴
+ *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
+ *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
  * 공개(가게 회원 누구나)
  *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
@@ -300,7 +308,10 @@ async function handlePOST(request: NextRequest) {
       result.ok ? jsonWithCors(request, out(result.value as never)) : bad(request, result.error, statusOf(result.error));
 
     if (action === "room.get") {
-      const [room, messages] = await Promise.all([readRoom(card.id), listMessages(card.id)]);
+      const [room, messages, cached, config] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig()]);
+      // 이 서비스 자신의 구조도면 이 가게에서 켜진 모듈만.
+      const enabled = config.modules as Record<string, boolean>;
+      const structure = cached && room.structureUrl === "self" ? { ...cached, features: cached.features.filter((f) => enabled[f.id]) } : cached;
       const names = await namesOf([card.creator, ...members, ...messages.map((m) => m.author)]);
       const contributions = contributionsOf(room.timeline);
       const origin = request.nextUrl.origin;
@@ -315,6 +326,7 @@ async function handlePOST(request: NextRequest) {
         members: members.map((id) => ({ id, name: names.get(id) ?? "알 수 없음", github: room.github[id] ?? "", ...(contributions[id] ?? { merge: 0, task: 0, decision: 0 }) })),
         messages: messages.slice(-100).map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })),
         codeowners: codeownersText(card.roles, room as Room, card.creator),
+        structure,
         me,
       });
     }
@@ -349,6 +361,19 @@ async function handlePOST(request: NextRequest) {
     if (action === "room.github") return done(await setGithubLogin(card.id, me, body.login));
     if (action === "room.repo") return done(await setRepo(card.id, body.repo));
     if (action === "room.rotate") return done(await rotateSecret(card.id));
+    if (action === "room.structure.url") {
+      const saved = await setStructureUrl(card.id, body.url);
+      if (!saved.ok || !saved.value.structureUrl) return done(saved);
+      return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
+    }
+    if (action === "room.structure.refresh") return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
+    if (action === "room.owner") {
+      const nodeId = str(body.nodeId);
+      if (body.on !== false) return done(await setOwner(card.id, nodeId, me));
+      const current = (await readRoom(card.id)).owners[nodeId];
+      if (current && current !== me && card.creator !== me) return bad(request, "NOT_OWNER", 403);
+      return done(await setOwner(card.id, nodeId, null));
+    }
     return bad(request, "UNKNOWN_ACTION");
   }
 

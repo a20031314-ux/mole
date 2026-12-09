@@ -66,3 +66,26 @@ test("써보고 싶어요 대기 명단은 넣고 빼기", async () => {
     assert.deepEqual((await readRoom("c")).waitlist, []);
   });
 });
+
+test("구조도: 주소 저장 → 가져와 거른 뒤 저장, 블록 맡기·놓기", async () => {
+  const { setStructureUrl, refreshStructure, readStructure, setOwner } = await import("./roomStore.ts");
+  await runWithTenant("room-c", async () => {
+    assert.deepEqual(await refreshStructure("c", "https://x", NOW), { ok: false, error: "NO_STRUCTURE" });
+    await setStructureUrl("c", "self");
+    let asked = "";
+    const fake = (async (url: string) => {
+      asked = url;
+      return new Response(JSON.stringify({ version: 1, features: [{ id: "ideas", label: "아이디어", actions: [{ id: "ideas.post", name: "post" }] }] }));
+    }) as unknown as typeof fetch;
+    const got = await refreshStructure("c", "https://app.example", NOW, fake);
+    assert.ok(got.ok);
+    assert.equal(asked, "https://app.example/structure.json");
+    assert.equal((await readStructure("c"))?.features[0].id, "ideas");
+    const broken = (async () => new Response("not json")) as unknown as typeof fetch;
+    assert.deepEqual(await refreshStructure("c", "https://app.example", NOW, broken), { ok: false, error: "STRUCTURE_FETCH" });
+    await setOwner("c", "ideas.post", "me");
+    assert.equal((await readRoom("c")).owners["ideas.post"], "me");
+    await setOwner("c", "ideas.post", null);
+    assert.deepEqual((await readRoom("c")).owners, {});
+  });
+});

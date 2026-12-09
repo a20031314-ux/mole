@@ -49,3 +49,15 @@ test("기여 세기, GitHub 아이디로 멤버 찾기(대소문자 무시)", ()
   assert.deepEqual(c, { a: { merge: 1, task: 1, decision: 0 } });
   assert.equal(accountForLogin({ github: { a: "Octo" } }, "octo"), "a");
 });
+
+test("구조도 주소: self 또는 raw.githubusercontent.com의 .json만", async () => {
+  const { cleanStructureUrl, cleanStructure } = await import("./room.ts");
+  assert.deepEqual(cleanStructureUrl("self"), { ok: true, value: "self" });
+  assert.equal(cleanStructureUrl("https://raw.githubusercontent.com/a/b/main/public/structure.json").ok, true);
+  assert.deepEqual(cleanStructureUrl("http://169.254.169.254/latest.json"), { ok: false, error: "BAD_URL" });
+  assert.deepEqual(cleanStructureUrl("https://evil.example/structure.json"), { ok: false, error: "BAD_URL" });
+  assert.equal(cleanStructure({ nope: 1 }), null);
+  const cleaned = cleanStructure({ features: [{ id: "Bad Id" }, { id: "ideas", label: "아이디어", actions: [{ id: "ideas.post", name: "post", admin: true }], extra: 1 }] });
+  assert.equal(cleaned?.length, 1);
+  assert.equal(cleaned?.[0].actions[0].admin, true);
+});

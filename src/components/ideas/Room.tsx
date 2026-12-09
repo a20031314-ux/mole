@@ -4,15 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
 import type { TaskStatus, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, inputClass } from "../ui";
+import { StructureMap } from "./StructureMap";
 
 /**
  * 프로젝트 방(카드 멤버): 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·GitHub·영역·CODEOWNERS).
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
-type Section = "chat" | "tasks" | "log" | "setup";
+type Section = "chat" | "map" | "tasks" | "log" | "setup";
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "chat", label: "대화" },
+  { id: "map", label: "구조" },
   { id: "tasks", label: "할 일" },
   { id: "log", label: "기록" },
   { id: "setup", label: "설정" },
@@ -113,7 +115,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
 
   return (
     <Overlay title={view?.card.title ?? ""} onClose={onClose}>
-      <nav className="flex gap-2 px-4 pb-3">
+      <nav className="flex gap-2 overflow-x-auto px-4 pb-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
         {SECTIONS.map((s) => (
           <Chip key={s.id} on={section === s.id} onClick={() => setSection(s.id)}>
             {s.label}
@@ -124,6 +126,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
         <ErrorLine error={error} />
       </div>
       {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} />}
+      {view && section === "map" && <StructureMap view={view} busy={busy} run={run} />}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} />}

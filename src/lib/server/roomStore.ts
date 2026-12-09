@@ -8,6 +8,8 @@ import {
   cleanLink,
   cleanPaths,
   cleanRepo,
+  cleanStructure,
+  cleanStructureUrl,
   cleanTaskTitle,
   emptyRoom,
   taskForBranch,
@@ -15,6 +17,7 @@ import {
   type PullRequestRow,
   type Room,
   type RoomMessage,
+  type StructureFeatureView,
   type RoomTask,
   type TaskStatus,
   type TimelineEntry,
@@ -25,6 +28,7 @@ import {
  *
  *   ideas:v1:room:<카드>   방(할 일·결정·링크·영역 경로·GitHub 아이디·저장소·웹훅 비밀 값·PR·타임라인·대기 명단)
  *   ideas:v1:msgs:<카드>   대화[](최근 500개)
+ *   ideas:v1:struct:<카드> 가져온 구조도 { at, features } (원본 주소는 방의 structureUrl)
  *
  * 방은 처음 읽을 때 만든다(웹훅 비밀 값도 그때).
  */
@@ -261,4 +265,61 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
   }
 
   return { applied: false };
+}
+
+// ── 구조도 ──
+
+const structKey = (cardId: string) => `ideas:v1:struct:${cardId}`;
+export type CachedStructure = { at: number; features: StructureFeatureView[] };
+
+export function setStructureUrl(cardId: string, url: unknown) {
+  return update(cardId, (room) => {
+    const cleaned = cleanStructureUrl(url);
+    return cleaned.ok ? { ok: true, value: { ...room, structureUrl: cleaned.value } } : cleaned;
+  });
+}
+
+/** 블록 맡기·놓기. account가 null이면 놓기. */
+export function setOwner(cardId: string, nodeId: string, account: string | null) {
+  return update(cardId, (room) => {
+    if (!/^[a-z][\w.-]{0,80}$/.test(nodeId)) return { ok: false, error: "NOT_FOUND" };
+    const owners = { ...room.owners };
+    if (account) owners[nodeId] = account;
+    else delete owners[nodeId];
+    return { ok: true, value: { ...room, owners } };
+  });
+}
+
+export async function readStructure(cardId: string): Promise<CachedStructure | null> {
+  return kvGetJson<CachedStructure>(structKey(cardId));
+}
+
+/**
+ * 구조도를 다시 가져온다. self = 이 서비스 주소(origin)의 /structure.json.
+ * 1 MB·5초까지만, 모양은 cleanStructure로 거른다.
+ */
+export async function refreshStructure(cardId: string, origin: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Clean<CachedStructure>> {
+  const room = await readRoom(cardId);
+  if (!room.structureUrl) return { ok: false, error: "NO_STRUCTURE" };
+  const url = room.structureUrl === "self" ? `${origin}/structure.json` : room.structureUrl;
+  let text: string;
+  try {
+    const res = await fetcher(url, { signal: AbortSignal.timeout(5000), redirect: "error" });
+    if (!res.ok) return { ok: false, error: "STRUCTURE_FETCH" };
+    text = await res.text();
+  } catch {
+    return { ok: false, error: "STRUCTURE_FETCH" };
+  }
+  if (text.length > 1_000_000) return { ok: false, error: "STRUCTURE_FETCH" };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "STRUCTURE_FETCH" };
+  }
+  const features = cleanStructure(json);
+  if (!features) return { ok: false, error: "STRUCTURE_FETCH" };
+  const cached = { at: now, features };
+  await kvSetJson(structKey(cardId), cached);
+  return { ok: true, value: cached };
 }

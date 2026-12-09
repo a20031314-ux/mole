@@ -1,6 +1,6 @@
 import { postAction } from "@community/core/api.ts";
 import type { CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
-import type { PullRequestRow, RoomDecision, RoomLink, RoomTask, TaskStatus, TimelineEntry } from "./room";
+import type { PullRequestRow, RoomDecision, RoomLink, RoomTask, StructureFeatureView, TaskStatus, TimelineEntry } from "./room";
 
 /** 앱 → /api/ideas. 서버 동작 설명은 app/api/ideas/route.ts 머리 주석. */
 const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas", { action, ...body });
@@ -81,8 +81,11 @@ export type RoomView = {
     prs: PullRequestRow[];
     timeline: TimelineEntry[];
     waitlist: string[];
+    structureUrl: string;
+    owners: Record<string, string>;
   };
   members: RoomMember[];
+  structure: { at: number; features: StructureFeatureView[] } | null;
   messages: RoomMessageView[];
   codeowners: string;
   me: string;
@@ -109,6 +112,9 @@ export const roomApi = {
   github: (id: string, login: string) => call<{ ok: true }>("room.github", { id, login }),
   repo: (id: string, repo: string) => call<{ ok: true }>("room.repo", { id, repo }),
   rotate: (id: string) => call<{ ok: true }>("room.rotate", { id }),
+  structureUrl: (id: string, url: string) => call<{ structure?: { at: number; features: StructureFeatureView[] } }>("room.structure.url", { id, url }),
+  refreshStructure: (id: string) => call<{ structure: { at: number; features: StructureFeatureView[] } }>("room.structure.refresh", { id }),
+  owner: (id: string, nodeId: string, on: boolean) => call<{ ok: true }>("room.owner", { id, nodeId, on }),
   public: (id: string) => call<PublicView>("public", { id }),
   wait: (id: string) => call<PublicView>("wait", { id }),
 };

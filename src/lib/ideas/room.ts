@@ -66,6 +66,10 @@ export type Room = {
   timeline: TimelineEntry[];
   /** 써보고 싶어요 대기 명단(계정). */
   waitlist: string[];
+  /** 구조도 원본 주소: "self"(이 서비스의 /structure.json) 또는 raw.githubusercontent.com 주소. "" = 없음. */
+  structureUrl: string;
+  /** 구조도 블록 id(기능 id 또는 기능.동작) → 맡은 계정. */
+  owners: Record<string, string>;
 };
 
 export const ROOM_LIMITS = {
@@ -86,7 +90,7 @@ export const ROOM_LIMITS = {
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function emptyRoom(cardId: string, secret: string): Room {
-  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [] };
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {} };
 }
 
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -188,4 +192,65 @@ export function contributionsOf(timeline: TimelineEntry[]): Record<string, { mer
 export function accountForLogin(room: Pick<Room, "github">, login: string): string | null {
   const lower = login.toLowerCase();
   return Object.entries(room.github).find(([, value]) => value.toLowerCase() === lower)?.[0] ?? null;
+}
+
+// ── 구조도 ──
+
+/** 구조도 원본 주소: "self" 또는 GitHub raw 주소(https://raw.githubusercontent.com/…/structure.json)만 — 서버가 아무 주소나 가져오지 않게. */
+export function cleanStructureUrl(value: unknown): Clean<string> {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (raw === "" || raw === "self") return { ok: true, value: raw };
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, error: "BAD_URL" };
+  }
+  if (url.protocol !== "https:" || url.hostname !== "raw.githubusercontent.com" || !url.pathname.endsWith(".json")) return { ok: false, error: "BAD_URL" };
+  return { ok: true, value: url.toString() };
+}
+
+export type StructureFeatureView = {
+  id: string;
+  label: string;
+  summary: string;
+  description: string;
+  tabs: { id: string; label: string }[];
+  actions: { id: string; name: string; args: string; result: string; note: string; admin: boolean }[];
+  links: { to: string; kind: string; label: string }[];
+  files: { kind: string; path: string }[];
+};
+
+/** 가져온 구조 JSON을 모양대로 걸러 낸다(모르는 칸·잘못된 값은 버림, 기능 60개·동작 80개·파일 30개까지). */
+export function cleanStructure(value: unknown): StructureFeatureView[] | null {
+  const features = (value as { features?: unknown })?.features;
+  if (!Array.isArray(features)) return null;
+  const s = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
+  const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max) : []);
+  return features.slice(0, 60).flatMap((raw) => {
+    const f = raw as Record<string, unknown>;
+    const id = s(f.id, 40);
+    if (!/^[a-z][\w-]*$/.test(id)) return [];
+    return [
+      {
+        id,
+        label: s(f.label, 60) || id,
+        summary: s(f.summary),
+        description: s(f.description, 500),
+        tabs: arr(f.tabs, 10).map((t) => ({ id: s((t as Record<string, unknown>).id, 40), label: s((t as Record<string, unknown>).label, 40) })),
+        actions: arr(f.actions, 80).map((a) => {
+          const r = a as Record<string, unknown>;
+          return { id: s(r.id, 80), name: s(r.name, 40), args: s(r.args, 120), result: s(r.result, 120), note: s(r.note, 200), admin: r.admin === true };
+        }),
+        links: arr(f.links, 20).map((l) => {
+          const r = l as Record<string, unknown>;
+          return { to: s(r.to, 40), kind: s(r.kind, 20), label: s(r.label, 40) };
+        }),
+        files: arr(f.files, 30).map((x) => {
+          const r = x as Record<string, unknown>;
+          return { kind: s(r.kind, 20), path: s(r.path, 200) };
+        }),
+      },
+    ];
+  });
 }

@@ -147,4 +147,10 @@ assert webhook("pull_request", pr2)["applied"]
 for who in ["id_m04", "id_m05", "id_m06", "id_m07"]:
     ideas("wait", tok[who], id=cid)
 
+# 구조도: 이 서비스의 public/structure.json(npm run structure)을 가져오고 블록 몇 개를 맡김
+ideas("room.structure.url", tok["id_m01"], id=cid, url="self")
+ideas("room.owner", tok["id_m01"], id=cid, nodeId="ideas", on=True)
+ideas("room.owner", tok["id_m03"], id=cid, nodeId="ideas.card.start", on=True)
+ideas("room.owner", tok["id_m02"], id=cid, nodeId="ideas.room.get", on=True)
+
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "password": PASSWORD}, ensure_ascii=False))

@@ -234,6 +234,9 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_CARDS: "모집 중인 프로젝트에는 3개까지 들어갈 수 있어요.",
   CARD_CLOSED: "모집이 끝난 프로젝트예요.",
   SEAT_FULL: "이 자리는 다 찼어요.",
+  NO_STRUCTURE: "구조도 주소를 먼저 넣어 주세요.",
+  STRUCTURE_FETCH: "구조도를 가져오지 못했어요. 주소와 파일 모양을 확인해 주세요.",
+  BAD_URL: "주소가 올바르지 않아요.",
   VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
   SOLD_OUT: "다 팔렸어요.",
   BAD_GOAL: "목표 금액을 확인해 주세요.",
@@ -352,6 +355,12 @@ export const Icon = {
   home: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+    </svg>
+  ),
+  refresh: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
     </svg>
   ),
   bulb: ({ className }: IconProps) => (
