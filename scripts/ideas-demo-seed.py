@@ -10,6 +10,7 @@
 - 학생 8명, 기술 프로필(기계설계·모터제어·react·디자인·영상편집 등)
 - 아이디어 글 2개, 사람 찾기 글 2개(태그 맞는 사람에게 알림, 가능해요 응답), 반응
 - 사람 찾기 글에서 시작한 프로젝트 카드 1개(일부 자리 참)
+- 같이창업 자신을 고치는 프로젝트 카드(구조도 = 이 서비스, 블록 몇 개 맡음)
 - 보는 회원(`id_m01`)은 사람 찾기 글을 쓴 사람
 
 다시 돌리면 글이 또 생긴다(처음부터는 서버를 새로 띄움 — 메모리 저장).
@@ -147,10 +148,15 @@ assert webhook("pull_request", pr2)["applied"]
 for who in ["id_m04", "id_m05", "id_m06", "id_m07"]:
     ideas("wait", tok[who], id=cid)
 
-# 구조도: 이 서비스의 public/structure.json(npm run structure)을 가져오고 블록 몇 개를 맡김
-ideas("room.structure.url", tok["id_m01"], id=cid, url="self")
-ideas("room.owner", tok["id_m01"], id=cid, nodeId="ideas", on=True)
-ideas("room.owner", tok["id_m03"], id=cid, nodeId="ideas.card.start", on=True)
-ideas("room.owner", tok["id_m02"], id=cid, nodeId="ideas.room.get", on=True)
+# 같이창업 자신을 고치는 프로젝트 — 구조도는 이 서비스의 public/structure.json(npm run structure)
+own = ideas("card.start", tok["id_m04"], title="같이창업 만들기", problem="이 앱 자체를 테스터와 같이 고친다. 의견은 여기로.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=1)["card"]
+ideas("card.join", tok["id_m03"], id=own["id"], roleId=own["roles"][1]["id"])
+ideas("card.join", tok["id_m05"], id=own["id"], roleId=own["roles"][2]["id"])
+ideas("card.join", tok["id_m07"], id=own["id"], roleId=own["roles"][0]["id"])
+oid = own["id"]
+ideas("room.structure.url", tok["id_m04"], id=oid, url="self")
+ideas("room.owner", tok["id_m04"], id=oid, nodeId="ideas", on=True)
+ideas("room.owner", tok["id_m03"], id=oid, nodeId="ideas.card.start", on=True)
+ideas("room.owner", tok["id_m05"], id=oid, nodeId="club", on=True)
 
-print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "password": PASSWORD}, ensure_ascii=False))
+print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

@@ -10,6 +10,16 @@ export type MapNode = { id: string; name: string; sub: string; x: number; y: num
 export type MapEdge = { from: string; to: string; kind: "tree" | "link"; d: string };
 export type MapLayout = { width: number; height: number; nodes: MapNode[]; edges: MapEdge[]; sharedTop: number };
 
+/**
+ * 사용자가 보는 이름: 탭이 하나면 그 탭 이름(예: 동호회 모듈 → "홈"), 아래에 모듈 이름.
+ * 탭이 없거나 여럿이면 모듈 이름.
+ */
+export function featureName(f: { label: string; tabs: { label: string }[] }): { name: string; sub: string } {
+  const { name, sub } = splitLabel(f.label);
+  if (f.tabs.length === 1 && f.tabs[0].label !== name) return { name: f.tabs[0].label, sub: sub ? `${name} · ${sub}` : name };
+  return { name, sub: sub || f.tabs.map((t) => t.label).join(" · ") };
+}
+
 /** "동호회(가입·공지·게시판)" → { name: "동호회", sub: "가입·공지·게시판" } */
 export function splitLabel(label: string): { name: string; sub: string } {
   const m = /^([^(]+)\((.+)\)$/.exec(label.trim());
@@ -42,8 +52,8 @@ export function layoutMap(features: StructureFeatureView[], appName: string, wid
   top.forEach((f, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const { name, sub } = splitLabel(f.label);
-    nodes.push({ id: f.id, name, sub: sub || f.tabs.map((t) => t.label).join(" · "), x: col === 0 ? 8 : trunk + 12, y: startY + row * (nodeH + gapY), w: colW, h: nodeH, layer: 1, featureId: f.id });
+    const { name, sub } = featureName(f);
+    nodes.push({ id: f.id, name, sub, x: col === 0 ? 8 : trunk + 12, y: startY + row * (nodeH + gapY), w: colW, h: nodeH, layer: 1, featureId: f.id });
   });
   const layer1 = nodes.filter((n) => n.layer === 1);
   const lastY = layer1.length > 0 ? Math.max(...layer1.map((n) => n.y + n.h / 2)) : startY;

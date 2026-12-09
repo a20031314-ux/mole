@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { roomApi, type RoomView } from "@/lib/ideas/client";
 import type { StructureFeatureView } from "@/lib/ideas/room";
-import { actionName, groupActions, layoutMap, splitLabel } from "@/lib/ideas/structureView";
+import { actionName, featureName, groupActions, layoutMap } from "@/lib/ideas/structureView";
 import { Button, Chip, ErrorLine, Icon, inputClass } from "../ui";
 
 /**
@@ -33,7 +33,7 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
     const sharedId = selected.startsWith("shared:") ? selected.slice(7) : selected;
     const feature = features.find((f) => f.id === sharedId) ?? null;
     const node = layout.nodes.find((n) => n.id === selected || n.id === `shared:${selected}` || n.featureId === selected);
-    const uses = features.filter((f) => f.links.some((l) => l.to === sharedId)).map((f) => splitLabel(f.label).name);
+    const uses = features.filter((f) => f.links.some((l) => l.to === sharedId)).map((f) => featureName(f).name);
     return { name: node?.name ?? selected, feature, uses };
   })();
 
@@ -97,7 +97,7 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
         {open && (
           <>
             <span className="text-muted">›</span>
-            <span className="truncate font-semibold">{splitLabel(open.label).name}</span>
+            <span className="truncate font-semibold">{featureName(open).name}</span>
           </>
         )}
         <div className="ml-auto flex items-center gap-2">
@@ -188,7 +188,7 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
         <div className="space-y-5">
           <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
             <div className="flex items-center gap-2">
-              <h3 className="flex-1 text-[17px] font-semibold">{splitLabel(open.label).name}</h3>
+              <h3 className="flex-1 text-[17px] font-semibold">{featureName(open).name}</h3>
               {ownerTag(open.id)}
             </div>
             {open.description && <p className="text-[13px] leading-relaxed text-muted">{open.description}</p>}
@@ -250,7 +250,7 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
                   const target = features.find((f) => f.id === l.to);
                   return target ? (
                     <button key={l.to} className="rounded-xl border border-dashed border-marigold px-3 py-1.5 text-[13px] text-marigold" onClick={() => setOpenId(target.id)}>
-                      {splitLabel(target.label).name} · {l.label}
+                      {featureName(target).name} · {l.label}
                     </button>
                   ) : (
                     <span key={l.to} className="rounded-xl border border-dashed border-line px-3 py-1.5 text-[13px] text-muted">

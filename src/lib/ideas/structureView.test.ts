@@ -35,3 +35,10 @@ test("동작 묶기: 앞마디로, 하나뿐인 묶음은 기본으로", async (
   const groups = groupActions([{ name: "home" }, { name: "card.start" }, { name: "card.join" }, { name: "skill.save" }]);
   assert.deepEqual(groups.map((g) => [g.label, g.list.length]), [["기본", 2], ["프로젝트 카드", 2]]);
 });
+
+test("보이는 이름: 탭이 하나면 탭 이름, 아래에 모듈 이름", async () => {
+  const { featureName } = await import("./structureView.ts");
+  assert.deepEqual(featureName({ label: "동호회(가입·공지·게시판)", tabs: [{ label: "홈" }] }), { name: "홈", sub: "동호회 · 가입·공지·게시판" });
+  assert.deepEqual(featureName({ label: "아이디어·사람 찾기", tabs: [{ label: "아이디어" }] }), { name: "아이디어", sub: "아이디어·사람 찾기" });
+  assert.deepEqual(featureName({ label: "회원 결제(청구)", tabs: [] }), { name: "회원 결제", sub: "청구" });
+});
