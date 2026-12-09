@@ -85,7 +85,7 @@ export const INDUSTRIES: Record<IndustryId, IndustryUi> = {
     id: "venture",
     label: "공동창업 프로젝트",
     words: { members: "참여자", join: "참여 신청", joinOpen: "참여하기", peopleTab: "참여자" },
-    appTabs: ["venture", "club", "me"],
+    appTabs: ["ideas", "venture", "club", "me"],
     adminTabs: ["venture", "pay", "people", "push", "staff", "brand"],
   },
 };

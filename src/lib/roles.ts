@@ -25,10 +25,11 @@ export type Area =
   | "book.desk" // 예약: 오늘 명단·출석 표시·출석 기록·QR 보기·회원 이용권 보기
   | "book.manage" // 예약: 이용권 발급·고치기, 시간표, 이용권 종류, 설정, 관리자 취소, QR 바꾸기
   | "pay" // 회원 결제: 청구 만들기·목록·다시 알림·취소·환불
+  | "ideas" // 아이디어·사람 찾기: 글 숨기기·지우기
   | "venture"; // 공동창업 프로젝트: 기본 정보·선구매 상품·모집 열기·마감(성사/취소·환불)·출자·실적·배당 기록
 
 const STAFF_AREAS: Area[] = ["members", "learn", "record", "comp", "book.desk"];
-const MANAGER_AREAS: Area[] = [...STAFF_AREAS, "suspend", "reports", "usage", "push", "book.manage", "pay", "venture"];
+const MANAGER_AREAS: Area[] = [...STAFF_AREAS, "suspend", "reports", "usage", "push", "book.manage", "pay", "venture", "ideas"];
 
 export function can(role: TenantRole | null, area: Area): boolean {
   if (role === "owner") return true;

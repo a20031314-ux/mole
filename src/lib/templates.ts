@@ -62,7 +62,7 @@ export const TEMPLATES: TenantTemplate[] = [
   {
     id: "venture",
     label: "공동창업 프로젝트",
-    modules: { club: true, pay: true, venture: true, meet: false, dating: false },
+    modules: { club: true, pay: true, venture: true, ideas: true, meet: false, dating: false },
     brand: { name: "우리 프로젝트", description: "쓸 사람이 같이 만드는 사업", headline: ["우리가 필요한 건,", "우리가 만든다"], colors: BLUE, themeColor: BLUE.night },
     settings: { club: { joinMode: "open" } },
   },

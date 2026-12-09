@@ -13,6 +13,7 @@ import { Meetups } from "./Meetups";
 import { Club } from "./Club";
 import { Book } from "./Book";
 import { Venture } from "./Venture";
+import { Ideas } from "./Ideas";
 import { PENDING_CHECKIN } from "./CheckinScreen";
 import { MyPage } from "./MyPage";
 import { NameEditor } from "./NameEditor";
@@ -22,9 +23,10 @@ import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant }
 import { needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
 
-type Tab = "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
+type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
 const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
+  { id: "ideas", label: "아이디어", icon: () => <Icon.bulb />, feature: "ideas" },
   { id: "venture", label: "프로젝트", icon: () => <Icon.growth />, feature: "venture" },
   { id: "club", label: "홈", icon: () => <Icon.home />, feature: "club" },
   { id: "book", label: "예약", icon: () => <Icon.calendar />, feature: "book" },
@@ -164,6 +166,7 @@ export function App() {
         <>
           {tab === "club" && <Club description={tenant.config.description} kind={tenant.config.kind} learn={Boolean(tenant.config.modules.learn)} />}
           {tab === "book" && <Book />}
+          {tab === "ideas" && <Ideas />}
           {tab === "venture" && <Venture />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}

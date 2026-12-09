@@ -222,6 +222,18 @@ const MESSAGES: Record<string, string> = {
   BAD_PRODUCT: "이름·횟수·기간을 확인해 주세요.",
   PAY_NOT_READY: "결제 준비 중이에요.",
   NOT_OPEN: "이미 결제됐거나 취소된 청구예요.",
+  BAD_KIND: "글 종류를 골라 주세요.",
+  EMPTY_TEXT: "내용을 적어 주세요.",
+  NEED_TAG: "사람 찾기 글에는 기술 태그를 하나 이상 적어 주세요.",
+  TOO_MANY_POSTS: "오늘은 글을 더 쓸 수 없어요. 내일 다시 써 주세요.",
+  OWN_POST: "내 글에는 할 수 없어요.",
+  NOT_CALL: "사람 찾기 글에만 할 수 있어요.",
+  ALREADY_ANSWERED: "이미 가능해요를 보냈어요.",
+  BAD_NEED: "역할 정원은 1~5명이에요.",
+  BAD_ROLES: "역할 자리를 1~8개 적어 주세요.",
+  TOO_MANY_CARDS: "모집 중인 프로젝트에는 3개까지 들어갈 수 있어요.",
+  CARD_CLOSED: "모집이 끝난 프로젝트예요.",
+  SEAT_FULL: "이 자리는 다 찼어요.",
   VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
   SOLD_OUT: "다 팔렸어요.",
   BAD_GOAL: "목표 금액을 확인해 주세요.",
@@ -340,6 +352,12 @@ export const Icon = {
   home: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+    </svg>
+  ),
+  bulb: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z" />
     </svg>
   ),
   growth: ({ className }: IconProps) => (

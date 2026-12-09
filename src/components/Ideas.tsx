@@ -1,0 +1,786 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  ideasApi,
+  type CardView,
+  type CommentView,
+  type IdeasHome,
+  type PostView,
+} from "@/lib/ideas/client";
+import {
+  IDEAS_LIMITS,
+  cleanTags,
+  durationLabel,
+  type PostKind,
+  type ReactKind,
+} from "@/lib/ideas/rules";
+import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
+
+/**
+ * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
+ */
+
+type View = "all" | PostKind | "cards" | "skill";
+const VIEWS: { id: View; label: string }[] = [
+  { id: "all", label: "전체" },
+  { id: "idea", label: "아이디어" },
+  { id: "call", label: "사람 찾기" },
+  { id: "cards", label: "프로젝트" },
+  { id: "skill", label: "내 기술" },
+];
+const REACT_LABEL: Record<ReactKind, string> = {
+  want: "써보고 싶어요",
+  can: "만들 수 있을 듯",
+  have: "이미 있어요",
+};
+const STATUS_LABEL = {
+  forming: "모집 중",
+  started: "시작",
+  archived: "보관",
+} as const;
+
+function ago(at: number, now: number): string {
+  const min = Math.floor((now - at) / 60_000);
+  if (min < 1) return "방금";
+  if (min < 60) return `${min}분 전`;
+  if (min < 1440) return `${Math.floor(min / 60)}시간 전`;
+  return `${Math.floor(min / 1440)}일 전`;
+}
+
+export function Ideas() {
+  const [view, setView] = useState<View>("all");
+  const [tag, setTag] = useState("");
+  const [home, setHome] = useState<IdeasHome | null>(null);
+  const [cards, setCards] = useState<CardView[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(
+    undefined,
+  );
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    let alive = true;
+    const kind = view === "idea" || view === "call" ? view : undefined;
+    const work =
+      view === "cards"
+        ? ideasApi.cards().then((r) => alive && setCards(r.cards))
+        : ideasApi
+            .home({ kind, tag: tag || undefined })
+            .then((r) => alive && setHome(r));
+    work.then(
+      () => alive && setError(null),
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [view, tag, version]);
+
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true);
+    try {
+      await work();
+      setError(null);
+      reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav className="flex gap-2 overflow-x-auto px-4 pb-3 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+        {VIEWS.map((v) => (
+          <Chip key={v.id} on={view === v.id} onClick={() => setView(v.id)}>
+            {v.label}
+          </Chip>
+        ))}
+      </nav>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-24">
+        <ErrorLine error={error} />
+
+        {tag && view !== "cards" && view !== "skill" && (
+          <button
+            className="flex items-center gap-1 text-[14px] text-marigold"
+            onClick={() => setTag("")}
+          >
+            #{tag} <Icon.close className="h-4 w-4" />
+          </button>
+        )}
+
+        {view === "skill" && home && (
+          <SkillEditor
+            home={home}
+            busy={busy}
+            onSave={(input) => run(() => ideasApi.saveSkill(input))}
+          />
+        )}
+
+        {view === "cards" && cards && (
+          <CardList cards={cards} busy={busy} run={run} />
+        )}
+
+        {view !== "cards" && view !== "skill" && home && (
+          <ul className="space-y-3">
+            {home.posts.map((post) => (
+              <PostItem
+                key={post.id}
+                post={post}
+                now={home.now}
+                busy={busy}
+                onOpen={() => setThreadId(post.id)}
+                onTag={setTag}
+                onReact={(k) => run(() => ideasApi.react(post.id, k))}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {view !== "cards" && view !== "skill" && (
+        <button
+          aria-label="글쓰기"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))] flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg"
+          onClick={() => setComposeOpen(true)}
+        >
+          <Icon.plus className="h-6 w-6" />
+        </button>
+      )}
+      {view === "cards" && (
+        <button
+          aria-label="프로젝트 만들기"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))] flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg"
+          onClick={() => setCardFrom(null)}
+        >
+          <Icon.plus className="h-6 w-6" />
+        </button>
+      )}
+
+      {composeOpen && (
+        <Compose
+          initialKind={view === "call" ? "call" : "idea"}
+          onClose={() => setComposeOpen(false)}
+          onDone={() => {
+            setComposeOpen(false);
+            reload();
+          }}
+        />
+      )}
+      {threadId && (
+        <Thread
+          key={threadId}
+          id={threadId}
+          canModerate={home?.canModerate ?? false}
+          now={home?.now ?? 0}
+          onClose={() => {
+            setThreadId(null);
+            reload();
+          }}
+          onStartCard={(post) => {
+            setThreadId(null);
+            setCardFrom(post);
+          }}
+        />
+      )}
+      {cardFrom !== undefined && (
+        <CardForm
+          key={cardFrom?.id ?? "new"}
+          from={cardFrom}
+          onClose={() => setCardFrom(undefined)}
+          onDone={() => {
+            setCardFrom(undefined);
+            setView("cards");
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PostItem({
+  post,
+  now,
+  busy,
+  onOpen,
+  onTag,
+  onReact,
+}: {
+  post: PostView;
+  now: number;
+  busy: boolean;
+  onOpen: () => void;
+  onTag: (tag: string) => void;
+  onReact: (k: ReactKind) => void;
+}) {
+  return (
+    <li
+      className={`space-y-3 rounded-2xl border bg-surface p-4 ${post.kind === "call" ? "border-marigold/50" : "border-line"} ${post.hidden ? "opacity-50" : ""}`}
+    >
+      <button className="block w-full space-y-2 text-left" onClick={onOpen}>
+        <div className="flex items-center gap-2 text-[13px] text-muted">
+          {post.kind === "call" && (
+            <span className="font-semibold text-marigold">사람 찾기</span>
+          )}
+          <span className="truncate">{post.authorName}</span>
+          <span>· {ago(post.at, now)}</span>
+          {post.hidden && <span>· 숨김</span>}
+        </div>
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+          {post.text}
+        </p>
+      </button>
+      {post.tags.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {post.tags.map((t) => (
+            <button
+              key={t}
+              className="text-[13px] text-marigold"
+              onClick={() => onTag(t)}
+            >
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
+      {post.kind === "call" && (
+        <p className="text-[13px] text-muted">
+          알림 {post.notified}명 · 응답 {post.answers}명
+          {post.firstAnswerMs !== null &&
+            ` · 첫 응답 ${durationLabel(post.firstAnswerMs)}`}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {(["want", "can", "have"] as ReactKind[]).map((k) => (
+          <button
+            key={k}
+            disabled={busy}
+            onClick={() => onReact(k)}
+            className={`h-8 rounded-full border px-3 text-[13px] ${post.mine[k] ? "border-marigold bg-marigold/15 text-marigold" : "border-line text-muted"}`}
+          >
+            {REACT_LABEL[k]} {post.counts[k] > 0 ? post.counts[k] : ""}
+          </button>
+        ))}
+        <button
+          className="ml-auto flex items-center gap-1 text-[13px] text-muted"
+          onClick={onOpen}
+        >
+          <Icon.chat className="h-4 w-4" /> {post.comments}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function Compose({
+  initialKind,
+  onClose,
+  onDone,
+}: {
+  initialKind: PostKind;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [kind, setKind] = useState<PostKind>(initialKind);
+  const [text, setText] = useState("");
+  const [tags, setTags] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setBusy(true);
+    try {
+      await ideasApi.post({ kind, text, tags: cleanTags(tags) });
+      setText("");
+      setTags("");
+      onDone();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open onClose={onClose}>
+      <div className="space-y-4">
+        <div className="flex gap-2">
+          <Chip on={kind === "idea"} onClick={() => setKind("idea")}>
+            아이디어
+          </Chip>
+          <Chip on={kind === "call"} onClick={() => setKind("call")}>
+            사람 찾기
+          </Chip>
+        </div>
+        <textarea
+          className={`${inputClass} min-h-28 py-3`}
+          maxLength={IDEAS_LIMITS.text}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={
+            kind === "call"
+              ? "야구 연습 기계 구동부 설계 가능한 분?"
+              : "이런 거 만들 수 있지 않나?"
+          }
+        />
+        <input
+          className={inputClass}
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder="#기계설계 #모터제어"
+        />
+        <ErrorLine error={error} />
+        <Button
+          className="h-12 w-full"
+          disabled={busy || !text.trim()}
+          onClick={submit}
+        >
+          올리기
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function Thread({
+  id,
+  canModerate,
+  now,
+  onClose,
+  onStartCard,
+}: {
+  id: string;
+  canModerate: boolean;
+  now: number;
+  onClose: () => void;
+  onStartCard: (post: PostView) => void;
+}) {
+  const [data, setData] = useState<{
+    post: PostView;
+    comments: CommentView[];
+  } | null>(null);
+  const [text, setText] = useState("");
+  const [can, setCan] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    ideasApi.thread(id).then(
+      (next) => {
+        if (!alive) return;
+        setData(next);
+        setCan(next.post.kind === "call" && !next.post.own);
+        setError(null);
+      },
+      (caught) => alive && setError(caught),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, version]);
+
+  async function run(work: () => Promise<unknown>, close = false) {
+    setBusy(true);
+    try {
+      await work();
+      setError(null);
+      if (close) onClose();
+      else setVersion((v) => v + 1);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const post = data?.post;
+  return (
+    <Sheet open onClose={onClose}>
+      {post ? (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-[13px] text-muted">
+              {post.kind === "call" && (
+                <span className="mr-2 font-semibold text-marigold">
+                  사람 찾기
+                </span>
+              )}
+              {post.authorName} · {ago(post.at, now)}
+            </p>
+            <p className="whitespace-pre-wrap text-[16px] leading-relaxed">
+              {post.text}
+            </p>
+            {post.tags.length > 0 && (
+              <p className="text-[13px] text-marigold">
+                {post.tags.map((t) => `#${t}`).join(" ")}
+              </p>
+            )}
+          </div>
+
+          <Button className="h-11 w-full" onClick={() => onStartCard(post)}>
+            프로젝트 만들어볼게요
+          </Button>
+          {post.cards.length > 0 && (
+            <p className="text-[13px] text-muted">
+              이 글에서 시작한 프로젝트 {post.cards.length}
+            </p>
+          )}
+
+          <ul className="space-y-3 border-t border-line pt-4">
+            {data.comments.map((c) => (
+              <li key={c.id} className="space-y-1">
+                <p className="text-[13px] text-muted">
+                  {c.kind === "can" && (
+                    <span className="mr-2 font-semibold text-marigold">
+                      가능해요
+                    </span>
+                  )}
+                  {c.authorName} · {ago(c.at, now)}
+                </p>
+                <p className="whitespace-pre-wrap text-[15px]">{c.text}</p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-2">
+            {post.kind === "call" && !post.own && (
+              <div className="flex gap-2">
+                <Chip on={can} onClick={() => setCan(true)}>
+                  가능해요
+                </Chip>
+                <Chip on={!can} onClick={() => setCan(false)}>
+                  댓글
+                </Chip>
+              </div>
+            )}
+            <textarea
+              className={`${inputClass} min-h-20 py-3`}
+              maxLength={IDEAS_LIMITS.comment}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={can ? "어떻게 할지, 비슷한 경험" : ""}
+            />
+            <Button
+              className="h-11 w-full"
+              disabled={busy || !text.trim()}
+              onClick={() =>
+                run(async () => {
+                  await ideasApi.comment(post.id, text, can);
+                  setText("");
+                })
+              }
+            >
+              {can ? "가능해요 보내기" : "댓글 달기"}
+            </Button>
+          </div>
+
+          <ErrorLine error={error} />
+
+          <div className="flex flex-wrap gap-4 border-t border-line pt-4 text-[13px] text-muted">
+            {!post.own && (
+              <button
+                disabled={busy || post.reported}
+                onClick={() => run(() => ideasApi.report(post.id))}
+              >
+                {post.reported ? "신고함" : "신고"}
+              </button>
+            )}
+            {!post.own && (
+              <button
+                disabled={busy}
+                onClick={() => run(() => ideasApi.block(post.author), true)}
+              >
+                차단
+              </button>
+            )}
+            {canModerate && (
+              <button
+                disabled={busy}
+                onClick={() => run(() => ideasApi.hide(post.id, !post.hidden))}
+              >
+                {post.hidden ? "다시 보이기" : "숨기기"}
+              </button>
+            )}
+            {(post.own || canModerate) && (
+              <button
+                className="text-rose"
+                disabled={busy}
+                onClick={() => run(() => ideasApi.remove(post.id), true)}
+              >
+                지우기
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <ErrorLine error={error} />
+      )}
+    </Sheet>
+  );
+}
+
+type RoleDraft = { name: string; need: number };
+
+function CardForm({
+  from,
+  onClose,
+  onDone,
+}: {
+  from: PostView | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [title, setTitle] = useState(
+    from ? from.text.split("\n")[0].slice(0, IDEAS_LIMITS.title) : "",
+  );
+  const [problem, setProblem] = useState(from?.text ?? "");
+  const [roles, setRoles] = useState<RoleDraft[]>(
+    from && from.tags.length > 0
+      ? [
+          { name: "기획", need: 1 },
+          ...from.tags.slice(0, 4).map((t) => ({ name: t, need: 1 })),
+        ]
+      : [
+          { name: "기획", need: 1 },
+          { name: "개발", need: 1 },
+          { name: "디자인", need: 1 },
+        ],
+  );
+  const [joinAs, setJoinAs] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  const setRole = (i: number, patch: Partial<RoleDraft>) =>
+    setRoles((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  async function submit() {
+    setBusy(true);
+    try {
+      await ideasApi.startCard({
+        postId: from?.id,
+        title,
+        problem,
+        roles: roles.filter((r) => r.name.trim()),
+        joinAs,
+      });
+      onDone();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="이름">
+          <input
+            className={inputClass}
+            maxLength={IDEAS_LIMITS.title}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </Field>
+        <Field label="문제·첫 버전">
+          <textarea
+            className={`${inputClass} min-h-24 py-3`}
+            maxLength={IDEAS_LIMITS.problem}
+            value={problem}
+            onChange={(e) => setProblem(e.target.value)}
+          />
+        </Field>
+        <Field label="역할 자리">
+          <ul className="space-y-2">
+            {roles.map((r, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <input
+                  className={`${inputClass} flex-1`}
+                  maxLength={IDEAS_LIMITS.roleName}
+                  value={r.name}
+                  onChange={(e) => setRole(i, { name: e.target.value })}
+                />
+                <select
+                  className={`${inputClass} w-20`}
+                  value={r.need}
+                  onChange={(e) => setRole(i, { need: Number(e.target.value) })}
+                  aria-label="정원"
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}명
+                    </option>
+                  ))}
+                </select>
+                <button
+                  aria-label="내 자리"
+                  className={`h-9 rounded-full px-3 text-[13px] ${joinAs === i ? "bg-marigold text-night" : "border border-line text-muted"}`}
+                  onClick={() => setJoinAs(i)}
+                >
+                  나
+                </button>
+                <button
+                  aria-label="빼기"
+                  className="text-muted"
+                  onClick={() =>
+                    setRoles((rows) => rows.filter((_, j) => j !== i))
+                  }
+                >
+                  <Icon.close className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {roles.length < IDEAS_LIMITS.roles && (
+            <button
+              className="mt-2 text-[14px] text-marigold"
+              onClick={() =>
+                setRoles((rows) => [...rows, { name: "", need: 1 }])
+              }
+            >
+              역할 더하기
+            </button>
+          )}
+        </Field>
+        <ErrorLine error={error} />
+        <Button
+          className="h-12 w-full"
+          disabled={busy || !title.trim()}
+          onClick={submit}
+        >
+          만들기
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function CardList({
+  cards,
+  busy,
+  run,
+}: {
+  cards: CardView[];
+  busy: boolean;
+  run: (work: () => Promise<unknown>) => void;
+}) {
+  return (
+    <ul className="space-y-3">
+      {cards.map((card) => (
+        <li
+          key={card.id}
+          className="space-y-3 rounded-2xl border border-line bg-surface p-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-[16px] font-semibold">{card.title}</p>
+              <p className="text-[13px] text-muted">{card.creatorName}</p>
+            </div>
+            <span
+              className={`shrink-0 text-[13px] ${card.status === "started" ? "text-marigold" : "text-muted"}`}
+            >
+              {STATUS_LABEL[card.status]}
+            </span>
+          </div>
+          {card.problem && (
+            <p className="line-clamp-3 whitespace-pre-wrap text-[14px] text-muted">
+              {card.problem}
+            </p>
+          )}
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {card.roles.map((role) => {
+              const full = role.members.length >= role.need;
+              return (
+                <li key={role.id} className="flex items-center gap-3 px-3 py-2">
+                  <span className="w-24 shrink-0 truncate text-[14px]">
+                    {role.name}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
+                    {role.names.join(", ")}
+                  </span>
+                  <span className="text-[13px] text-muted">
+                    {role.members.length}/{role.need}
+                  </span>
+                  {card.status === "forming" && !full && !role.mine && (
+                    <Button
+                      tone="quiet"
+                      className="h-8 text-[13px]"
+                      disabled={busy}
+                      onClick={() =>
+                        run(() => ideasApi.joinCard(card.id, role.id))
+                      }
+                    >
+                      합류
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {card.status === "forming" && card.joined && (
+            <button
+              className="text-[13px] text-muted"
+              disabled={busy}
+              onClick={() => run(() => ideasApi.leaveCard(card.id))}
+            >
+              빠지기
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SkillEditor({
+  home,
+  busy,
+  onSave,
+}: {
+  home: IdeasHome;
+  busy: boolean;
+  onSave: (input: { tags: string[]; open: boolean; notify: boolean }) => void;
+}) {
+  const [tags, setTags] = useState(
+    home.skill ? home.skill.tags.map((t) => `#${t}`).join(" ") : "",
+  );
+  const [open, setOpen] = useState(home.skill?.open ?? false);
+  const [notify, setNotify] = useState(home.skill?.notify ?? true);
+  return (
+    <section className="space-y-4 rounded-2xl border border-line bg-surface p-5">
+      <Field label="기술 태그">
+        <input
+          className={inputClass}
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder="#기계설계 #react #영상편집"
+        />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Chip on={open} onClick={() => setOpen(!open)}>
+          이번 주 여유 있음
+        </Chip>
+        <Chip on={notify} onClick={() => setNotify(!notify)}>
+          사람 찾기 알림 받기
+        </Chip>
+      </div>
+      <Button
+        className="h-11 w-full"
+        disabled={busy}
+        onClick={() => onSave({ tags: cleanTags(tags), open, notify })}
+      >
+        저장
+      </Button>
+    </section>
+  );
+}

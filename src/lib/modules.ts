@@ -12,6 +12,7 @@ import { brand } from "../../brand.config.ts";
  * - learn:  학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
+ * - ideas:  아이디어·사람 찾기 — 아이디어 글·사람 찾기 글(기술 태그가 겹치는 사람에게 바로 알림), 반응·댓글·가능해요 응답, 신고·차단, 글에서 프로젝트 카드(역할 자리·합류) 시작.
  * - venture: 공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요.
  *
  * keys: 그 모듈이 쓰는 환경 변수(키 명세 core/keys.ts·keys/appKeys.ts). 모듈에 안 묶인 키는 모든 앱의 기본.
@@ -82,6 +83,12 @@ export const MODULES: readonly ModuleDef[] = [
     billing: "monthly",
   },
   {
+    id: "ideas",
+    label: "아이디어·사람 찾기",
+    summary: "아이디어 글·사람 찾기(태그 맞는 사람에게 바로 알림), 역할 자리로 팀 모으기",
+    billing: "monthly",
+  },
+  {
     id: "venture",
     label: "공동창업 프로젝트(선구매·지분·실적)",
     summary: "목표·마감, 선구매 결제, 출자·실적·배당 기록, 내 지분 가치·수익률",
@@ -91,7 +98,7 @@ export const MODULES: readonly ModuleDef[] = [
 ] as const;
 
 export type ModuleId =
-  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture";
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -110,5 +117,6 @@ export const MODULE_DEFAULTS: Record<string, boolean> = {
   pay: false,
   comp: false,
   venture: false,
+  ideas: false,
   ...brand.features,
 };

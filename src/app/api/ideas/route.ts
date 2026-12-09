@@ -1,0 +1,250 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { readAccounts } from "@community/core/server/accountStore.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { readTenant } from "@community/core/server/tenantStore.ts";
+import { tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { notifyLater } from "@/lib/server/notify";
+import { REACT_KINDS, cardMembers, cardStatusAt, type IdeaCard, type IdeaPost, type ReactKind } from "@/lib/ideas/rules";
+import {
+  addComment,
+  createCard,
+  createPost,
+  joinCardSeat,
+  leaveCardSeat,
+  listCards,
+  listComments,
+  listPosts,
+  pickCallTargets,
+  reactPost,
+  readBlocks,
+  readCard,
+  readPost,
+  readSkill,
+  removePost,
+  reportPost,
+  saveSkill,
+  setBlock,
+  setHidden,
+} from "@/lib/server/ideasStore";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * 아이디어·사람 찾기(`ideas` 모듈). 로그인 필요.
+ *
+ *   home { kind?, tag? }            → { posts(보기용), skill, canModerate, now }   최근 글(차단한 사람 글 빼고)
+ *   post { kind, text, tags }       → { post }        글쓰기(하루 5개). 사람 찾기 글이면 태그가 겹치는 사람에게 바로 알림
+ *   react { id, react }             → { post }        반응 켜고 끄기(want·can·have)
+ *   thread { id }                   → { post, comments(이름) }
+ *   comment { id, text, can }       → { post }        댓글, 또는 사람 찾기 글에 "가능해요" 응답(글쓴이에게 알림)
+ *   report { id } / block { account, on }             신고(3명이면 숨김) / 차단
+ *   remove { id }                   → { ok }          내 글 지우기(관리자는 아무 글)
+ *   skill.save { tags, open, notify } → { skill }     기술 태그·여유 있음·알림 받기
+ *   cards                           → { cards(보기용) }
+ *   card.start { postId?, title, problem, roles[{name,need}], joinAs? } → { card }   프로젝트 만들어볼게요. 글쓴이·가능해요 응답자에게 알림
+ *   card.join { id, roleId } / card.leave { id }      → { card }   역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림
+ *
+ * 가게 관리자·매니저(src/lib/roles.ts "ideas"): hide { id, hidden }
+ */
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : 409);
+
+async function namesOf(ids: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await readAccounts(unique);
+  return new Map(unique.map((id, i) => [id, rows[i]?.profile.nickname || rows[i]?.username || "알 수 없음"]));
+}
+
+/** 앱에 보낼 글: 반응은 수와 내가 눌렀는지만, 신고자는 빼고. */
+function postView(post: IdeaPost, me: string, names: Map<string, string>) {
+  const counts = Object.fromEntries(REACT_KINDS.map((k) => [k, post.reacts[k].length])) as Record<ReactKind, number>;
+  const mine = Object.fromEntries(REACT_KINDS.map((k) => [k, post.reacts[k].includes(me)])) as Record<ReactKind, boolean>;
+  return {
+    id: post.id,
+    kind: post.kind,
+    author: post.author,
+    authorName: names.get(post.author) ?? "알 수 없음",
+    text: post.text,
+    tags: post.tags,
+    at: post.at,
+    counts,
+    mine,
+    comments: post.comments,
+    answers: post.answers,
+    firstAnswerMs: post.firstAnswerMs,
+    notified: post.notified,
+    hidden: post.hidden,
+    reported: post.reports.includes(me),
+    cards: post.cards,
+    own: post.author === me,
+  };
+}
+
+function cardView(card: IdeaCard, me: string, names: Map<string, string>, now: number) {
+  return {
+    ...card,
+    status: cardStatusAt(card, now),
+    creatorName: names.get(card.creator) ?? "알 수 없음",
+    roles: card.roles.map((r) => ({ ...r, names: r.members.map((id) => names.get(id) ?? "알 수 없음"), mine: r.members.includes(me) })),
+    joined: card.roles.some((r) => r.members.includes(me)),
+  };
+}
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const auth = requestAuth(request);
+  if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "ideas");
+  if (off) return off;
+  const me = auth.accountId;
+  const tenantId = currentTenant();
+  const now = Date.now();
+  const action = str(body.action);
+  const moderator = async () => {
+    const tenant = await readTenant(tenantId);
+    return Boolean(tenant && can(await tenantRole(tenant, me), "ideas"));
+  };
+
+  if (action === "home") {
+    const kind = body.kind === "idea" || body.kind === "call" ? body.kind : undefined;
+    const tag = str(body.tag).replace(/[#\s]/g, "").toLowerCase() || undefined;
+    const [blocked, skill, canModerate] = await Promise.all([readBlocks(me), readSkill(me), moderator()]);
+    const posts = (await listPosts({ kind, tag, blocked, withHidden: canModerate })).slice(0, 60);
+    const names = await namesOf(posts.map((p) => p.author));
+    return jsonWithCors(request, { posts: posts.map((p) => postView(p, me, names)), skill, canModerate, now });
+  }
+
+  if (action === "post") {
+    const result = await createPost(me, body, now);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    const post = result.value;
+    if (post.kind === "call") {
+      const targets = await pickCallTargets(post, now);
+      notifyLater(targets, { body: `${post.text.slice(0, 60)} · #${post.tags.join(" #")}`, tag: `ideas-call-${post.id}` }, me);
+    }
+    const names = await namesOf([me]);
+    return jsonWithCors(request, { post: postView((await readPost(post.id)) ?? post, me, names) });
+  }
+
+  if (action === "react") {
+    const react = str(body.react) as ReactKind;
+    if (!REACT_KINDS.includes(react)) return bad(request, "BAD_KIND");
+    const result = await reactPost(str(body.id), react, me);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    return jsonWithCors(request, { post: postView(result.value, me, await namesOf([result.value.author])) });
+  }
+
+  if (action === "thread") {
+    const post = await readPost(str(body.id));
+    if (!post || (post.hidden && !(await moderator()))) return bad(request, "NOT_FOUND", 404);
+    const [comments, blocked] = await Promise.all([listComments(post.id), readBlocks(me)]);
+    const shown = comments.filter((c) => !blocked.includes(c.author));
+    const names = await namesOf([post.author, ...shown.map((c) => c.author)]);
+    return jsonWithCors(request, {
+      post: postView(post, me, names),
+      comments: shown.map((c) => ({ ...c, authorName: names.get(c.author) ?? "알 수 없음", own: c.author === me })),
+    });
+  }
+
+  if (action === "comment") {
+    const result = await addComment(str(body.id), me, { text: body.text, can: body.can }, now);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    const { post, comment } = result.value;
+    const names = await namesOf([post.author, me]);
+    notifyLater([post.author], { body: `${comment.kind === "can" ? "가능해요" : "댓글"} · ${names.get(me)} · ${comment.text.slice(0, 50)}`, tag: `ideas-c-${post.id}` }, me);
+    return jsonWithCors(request, { post: postView(post, me, names) });
+  }
+
+  if (action === "report") {
+    const result = await reportPost(str(body.id), me);
+    return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
+  }
+
+  if (action === "block") {
+    const target = str(body.account);
+    if (!target) return bad(request, "NOT_FOUND", 404);
+    return jsonWithCors(request, { blocked: await setBlock(me, target, body.on !== false) });
+  }
+
+  if (action === "remove") {
+    const post = await readPost(str(body.id));
+    if (!post) return bad(request, "NOT_FOUND", 404);
+    if (post.author !== me && !(await moderator())) return bad(request, "NOT_OWNER", 403);
+    await removePost(post.id);
+    return jsonWithCors(request, { ok: true });
+  }
+
+  if (action === "skill.save") {
+    return jsonWithCors(request, { skill: await saveSkill(me, body, now) });
+  }
+
+  if (action === "cards") {
+    const cards = await listCards();
+    const names = await namesOf(cards.flatMap((c) => [c.creator, ...cardMembers(c)]));
+    return jsonWithCors(request, { cards: cards.map((c) => cardView(c, me, names, now)), now });
+  }
+
+  if (action === "card.start") {
+    const result = await createCard(me, body, now);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    const card = result.value;
+    if (card.postId) {
+      const [post, comments] = await Promise.all([readPost(card.postId), listComments(card.postId)]);
+      const invite = [post?.author ?? "", ...comments.filter((c) => c.kind === "can").map((c) => c.author)].filter(Boolean);
+      notifyLater(invite, { body: `프로젝트 시작 · ${card.title}`, tag: `ideas-card-${card.id}` }, me);
+    }
+    const names = await namesOf([me]);
+    return jsonWithCors(request, { card: cardView(card, me, names, now) });
+  }
+
+  if (action === "card.join") {
+    const result = await joinCardSeat(str(body.id), str(body.roleId), me, now);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    const { card, started } = result.value;
+    const members = cardMembers(card);
+    if (started) notifyLater(members, { body: `자리가 다 찼어요 · ${card.title}`, tag: `ideas-card-${card.id}` });
+    else notifyLater([card.creator], { body: `합류 · ${card.title}`, tag: `ideas-card-${card.id}` }, me);
+    return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...members]), now) });
+  }
+
+  if (action === "card.leave") {
+    const result = await leaveCardSeat(str(body.id), me, now);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    const card = result.value;
+    return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...cardMembers(card)]), now) });
+  }
+
+  if (action === "card.get") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...cardMembers(card)]), now) });
+  }
+
+  // ── 가게 관리자·매니저 ──
+  if (!(await moderator())) return bad(request, "NOT_OWNER", 403);
+
+  if (action === "hide") {
+    const result = await setHidden(str(body.id), body.hidden !== false);
+    return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
+  }
+
+  return bad(request, "UNKNOWN_ACTION");
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });
