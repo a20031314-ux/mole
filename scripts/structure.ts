@@ -92,6 +92,30 @@ const VERB: Record<string, string> = {
   cancel: "취소",
   confirm: "결제 확인",
   admin: "관리 화면",
+  post: "글쓰기",
+  approve: "승인",
+  reject: "거절",
+  kick: "내보내기",
+  mode: "가입 방식",
+  buy: "구매",
+  book: "예약하기",
+  checkin: "출석",
+  visits: "방문 기록",
+  create: "만들기",
+  apply: "신청",
+  close: "마감",
+  chat: "대화",
+  send: "보내기",
+  like: "좋아요",
+  pass: "넘기기",
+  matches: "매칭 목록",
+  discover: "추천",
+  order: "주문",
+  open: "모집 열기",
+  dividend: "배당",
+  result: "결과 입력",
+  draw: "대진 만들기",
+  reset: "다시 하기",
 };
 
 /**
@@ -100,7 +124,11 @@ const VERB: Record<string, string> = {
  */
 const MID: Record<string, string> = { task: "할 일", link: "링크", structure: "구조도", reward: "리워드", hold: "출자", perf: "실적", slot: "시간표", product: "이용권" };
 
-export function readableName(name: string, note: string, index = 0, count = 1): string {
+export function readableName(name: string, note: string, index = 0, count = 1, parenthetical = false): string {
+  if (parenthetical) {
+    const segs = name.split(".");
+    return VERB[segs[segs.length - 1]] ?? name;
+  }
   const slashParts = note.split(/\s\/\s/);
   const source = count > 1 && slashParts.length >= count ? slashParts[index] : slashParts[0];
   const first = (source.split(/[.(,—]/)[0] ?? "").trim();
@@ -162,8 +190,11 @@ export function parseActions(source: string, moduleId: string): StructureAction[
         rest = rest.slice(word.length);
       }
     }
-    const note = rest.trim().replace(/^\((.*)\)$/, "$1").trim();
-    group.forEach((a, i) => out.push({ ...a, result, note, label: readableName(a.name, note, i, group.length) }));
+    const trimmed = rest.trim();
+    const parenthetical = /^\(.*\)$/.test(trimmed);
+    const note = trimmed.replace(/^\((.*)\)$/, "$1").trim();
+    const adminLine = /^\(?관리자/.test(note);
+    group.forEach((a, i) => out.push({ ...a, admin: a.admin || adminLine, result, note, label: readableName(a.name, note, i, group.length, parenthetical) }));
   }
   return out;
 }

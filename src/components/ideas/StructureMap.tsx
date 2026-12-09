@@ -152,16 +152,18 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
               return (
                 <button
                   key={n.id}
-                  className={`absolute flex flex-col justify-center overflow-hidden rounded-2xl border px-3 text-left transition-opacity ${isSel ? "border-marigold bg-surface" : mine ? "border-marigold/60 bg-surface" : "border-line bg-surface"} ${n.layer === 2 ? "border-dashed" : ""} ${dim ? "opacity-30" : ""}`}
+                  className={`absolute flex flex-col justify-center rounded-2xl border px-4 text-left transition-opacity ${isSel ? "border-marigold bg-surface" : mine ? "border-marigold/60 bg-surface" : "border-line bg-surface"} ${n.layer === 2 ? "rounded-full border-dashed px-3" : ""} ${dim ? "opacity-30" : ""}`}
                   style={style}
                   onClick={() => (isSel && n.featureId ? setOpenId(n.featureId) : setSelected(key))}
                 >
-                  <span className={`truncate ${n.layer === 1 ? "text-[15px] font-semibold" : "text-[13px]"}`}>{n.name}</span>
-                  {n.layer === 1 && <span className="truncate text-[11px] text-muted">{n.sub}</span>}
-                  {n.layer === 1 && f && (
-                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted">
-                      하위 {f.actions.length}
-                      {ownerOf(f.id) && <span className="truncate">· {ownerOf(f.id)}</span>}
+                  <span className={`truncate ${n.layer === 1 ? "pr-6 text-[16px] font-semibold" : "text-center text-[13px] text-muted"}`}>{n.name}</span>
+                  {n.layer === 1 && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[16px] text-muted">›</span>}
+                  {n.layer === 1 && f && owners[f.id] && (
+                    <span
+                      aria-label={`담당 ${ownerOf(f.id)}`}
+                      className={`absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold text-night ${owners[f.id] === view.me ? "bg-marigold" : "bg-ink"}`}
+                    >
+                      {(ownerOf(f.id) ?? "?").slice(0, 1)}
                     </span>
                   )}
                 </button>
@@ -169,15 +171,32 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
             })}
           </div>
           {selectedInfo && (
-            <section className="space-y-2 rounded-2xl border border-marigold/60 bg-surface p-4">
-              <div className="flex items-center gap-2">
-                <h3 className="flex-1 truncate text-[16px] font-semibold">{selectedInfo.name}</h3>
+            <section className="space-y-3 rounded-2xl border border-marigold/60 bg-surface p-4">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-[17px] font-semibold">{selectedInfo.name}</h3>
+                  {selectedInfo.feature && <p className="mt-0.5 truncate text-[12px] text-muted">{featureName(selectedInfo.feature).sub}</p>}
+                </div>
                 {selectedInfo.feature && ownerTag(selectedInfo.feature.id)}
               </div>
+              {selectedInfo.feature && (
+                <dl className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    ["하위", selectedInfo.feature.actions.length],
+                    ["연결", selectedInfo.feature.links.length],
+                    ["파일", selectedInfo.feature.files.length],
+                  ].map(([k, v]) => (
+                    <div key={k} className="rounded-xl border border-line py-2">
+                      <dd className="text-[16px] font-semibold">{v}</dd>
+                      <dt className="text-[11px] text-muted">{k}</dt>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {selectedInfo.uses.length > 0 && <p className="text-[13px] text-muted">쓰는 곳 · {selectedInfo.uses.join(", ")}</p>}
               {selectedInfo.feature && (
-                <Button className="h-10 w-full" onClick={() => setOpenId(selectedInfo.feature!.id)}>
-                  들어가기 · 하위 {selectedInfo.feature.actions.length}
+                <Button className="h-11 w-full" onClick={() => setOpenId(selectedInfo.feature!.id)}>
+                  들어가기
                 </Button>
               )}
             </section>
@@ -191,7 +210,13 @@ export function StructureMap({ view, busy, run }: { view: RoomView; busy: boolea
               <h3 className="flex-1 text-[17px] font-semibold">{featureName(open).name}</h3>
               {ownerTag(open.id)}
             </div>
-            {open.description && <p className="text-[13px] leading-relaxed text-muted">{open.description}</p>}
+            <p className="text-[12px] text-muted">{featureName(open).sub}</p>
+            {open.description && (
+              <details>
+                <summary className="cursor-pointer text-[12px] text-muted">설명</summary>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">{open.description}</p>
+              </details>
+            )}
           </section>
 
           {[

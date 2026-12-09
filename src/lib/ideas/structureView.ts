@@ -45,8 +45,8 @@ export function layoutMap(features: StructureFeatureView[], appName: string, wid
   nodes.push(root);
 
   const colW = (width - 40) / 2;
-  const nodeH = 66;
-  const gapY = 18;
+  const nodeH = 52;
+  const gapY = 16;
   const startY = root.y + root.h + 30;
   const trunk = width / 2;
   top.forEach((f, i) => {

@@ -56,7 +56,7 @@
         {
           "id": "dating.photoOrder",
           "name": "photoOrder",
-          "label": "앞이 대표 사진",
+          "label": "photoOrder",
           "args": "{ order }",
           "result": "{ profile }",
           "note": "앞이 대표 사진",
@@ -65,7 +65,7 @@
         {
           "id": "dating.discover",
           "name": "discover",
-          "label": "서로 조건이 맞는 사람",
+          "label": "추천",
           "args": "",
           "result": "{ cards }",
           "note": "서로 조건이 맞는 사람, 이미 본 사람 제외",
@@ -74,7 +74,7 @@
         {
           "id": "dating.like",
           "name": "like",
-          "label": "like",
+          "label": "좋아요",
           "args": "{ target }",
           "result": "{ matched, threadId? }",
           "note": "",
@@ -83,7 +83,7 @@
         {
           "id": "dating.pass",
           "name": "pass",
-          "label": "pass",
+          "label": "넘기기",
           "args": "{ target }",
           "result": "{ ok }",
           "note": "",
@@ -92,7 +92,7 @@
         {
           "id": "dating.likedMe",
           "name": "likedMe",
-          "label": "나에게 좋아요",
+          "label": "likedMe",
           "args": "",
           "result": "{ cards }",
           "note": "나에게 좋아요, 내가 아직 답 안 함",
@@ -101,7 +101,7 @@
         {
           "id": "dating.matches",
           "name": "matches",
-          "label": "matches",
+          "label": "매칭 목록",
           "args": "",
           "result": "{ matches: MatchRow[] }",
           "note": "",
@@ -183,7 +183,7 @@
         {
           "id": "meet.create",
           "name": "create",
-          "label": "create",
+          "label": "만들기",
           "args": "{ region, area, place, at, seats, cost, note }",
           "result": "{ meet }",
           "note": "",
@@ -192,7 +192,7 @@
         {
           "id": "meet.apply",
           "name": "apply",
-          "label": "apply",
+          "label": "신청",
           "args": "",
           "result": "",
           "note": "",
@@ -219,7 +219,7 @@
         {
           "id": "meet.approve",
           "name": "approve",
-          "label": "방장",
+          "label": "승인",
           "args": "",
           "result": "",
           "note": "방장",
@@ -228,7 +228,7 @@
         {
           "id": "meet.reject",
           "name": "reject",
-          "label": "방장",
+          "label": "거절",
           "args": "",
           "result": "",
           "note": "방장",
@@ -237,7 +237,7 @@
         {
           "id": "meet.kick",
           "name": "kick",
-          "label": "방장",
+          "label": "내보내기",
           "args": "{ id, target }",
           "result": "",
           "note": "방장",
@@ -246,7 +246,7 @@
         {
           "id": "meet.close",
           "name": "close",
-          "label": "방장",
+          "label": "마감",
           "args": "{ id }",
           "result": "",
           "note": "방장",
@@ -255,7 +255,7 @@
         {
           "id": "meet.chat",
           "name": "chat",
-          "label": "들어온 사람만",
+          "label": "대화",
           "args": "{ id, since }",
           "result": "{ messages, gone }",
           "note": "들어온 사람만, 읽음 표시",
@@ -264,7 +264,7 @@
         {
           "id": "meet.send",
           "name": "send",
-          "label": "send",
+          "label": "보내기",
           "args": "{ id, text }",
           "result": "{ message }",
           "note": "",
@@ -321,7 +321,7 @@
         {
           "id": "club.home",
           "name": "home",
-          "label": "공지는 누구나",
+          "label": "첫 화면",
           "args": "",
           "result": "ClubHome",
           "note": "공지는 누구나, 글·가입 신청은 회원·관리자에게만",
@@ -348,7 +348,7 @@
         {
           "id": "club.post",
           "name": "post",
-          "label": "공지는 관리자만",
+          "label": "글쓰기",
           "args": "{ text, notice? }",
           "result": "{ post }",
           "note": "공지는 관리자만, 공지는 회원에게 알림. 업종이 board=false면 글쓰기도 관리자만",
@@ -357,7 +357,7 @@
         {
           "id": "club.remove",
           "name": "remove",
-          "label": "쓴 사람·관리자",
+          "label": "지우기",
           "args": "{ id }",
           "result": "{ ok }",
           "note": "쓴 사람·관리자",
@@ -366,7 +366,7 @@
         {
           "id": "club.members",
           "name": "members",
-          "label": "회원·관리자",
+          "label": "회원 목록",
           "args": "",
           "result": "{ members: ClubPerson[] }",
           "note": "회원·관리자",
@@ -375,38 +375,38 @@
         {
           "id": "club.approve",
           "name": "approve",
-          "label": "관리자",
+          "label": "승인",
           "args": "",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
-          "admin": false
+          "admin": true
         },
         {
           "id": "club.reject",
           "name": "reject",
-          "label": "관리자",
+          "label": "거절",
           "args": "",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
-          "admin": false
+          "admin": true
         },
         {
           "id": "club.kick",
           "name": "kick",
-          "label": "관리자",
+          "label": "내보내기",
           "args": "{ target }",
           "result": "",
           "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
-          "admin": false
+          "admin": true
         },
         {
           "id": "club.mode",
           "name": "mode",
-          "label": "mode",
+          "label": "가입 방식",
           "args": "{ joinMode }",
           "result": "",
           "note": "(관리자) 바로 가입 open / 승인제 approval",
-          "admin": false
+          "admin": true
         }
       ],
       "links": [
@@ -1499,7 +1499,7 @@
         {
           "id": "pay.cancel.any",
           "name": "cancel.any",
-          "label": "결제사에서 다시 확인",
+          "label": "cancel.any",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1508,7 +1508,7 @@
         {
           "id": "pay.refund",
           "name": "refund",
-          "label": "결제사에서 다시 확인",
+          "label": "refund",
           "args": "{ id, reason }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1517,7 +1517,7 @@
         {
           "id": "pay.remind",
           "name": "remind",
-          "label": "결제사에서 다시 확인",
+          "label": "remind",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1526,7 +1526,7 @@
         {
           "id": "pay.check",
           "name": "check",
-          "label": "결제사에서 다시 확인",
+          "label": "check",
           "args": "{ id }",
           "result": "",
           "note": "결제사에서 다시 확인",
@@ -1597,7 +1597,7 @@
         {
           "id": "comp.create",
           "name": "create",
-          "label": "create",
+          "label": "만들기",
           "args": "{ name, day?, format, groupCount?, advance? }",
           "result": "{ comp }",
           "note": "",
@@ -1651,7 +1651,7 @@
         {
           "id": "comp.result",
           "name": "result",
-          "label": "result",
+          "label": "결과 입력",
           "args": "{ id, rev, match, sa, sb, winner? }",
           "result": "{ comp }",
           "note": "점수 둘 다 null이면 지우기. 토너먼트 동점은 winner 필요(NEED_WINNER)",
