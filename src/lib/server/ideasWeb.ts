@@ -6,6 +6,7 @@ import { rankRequests } from "../ideas/requests.ts";
 import { isLive } from "../ideas/meeting.ts";
 import { listRequests, readTried } from "./requestStore.ts";
 import { readMeeting } from "./meetingStore.ts";
+import { readRound } from "./roundStore.ts";
 
 /**
  * 웹 둘러보기(/w)용 공개 카드 — 방에서 "웹에 공개"를 켠 카드만, 보관된 카드는 빼고.
@@ -89,19 +90,22 @@ export async function webCard(id: string, now = Date.now()): Promise<WebCard | n
   return webCardOf(card, room, now);
 }
 
-/** 프로젝트 페이지 아래쪽: 열린 요청 상위 3개(글·공감·같은 의견, 이름 없이)와 지금 회의. */
+/** 프로젝트 페이지: 열린 요청 상위 3개(글·공감·같은 의견, 이름 없이), 지금 회의, 고르는 중인 후보. */
 export type WebCardExtras = {
   requests: { text: string; likes: number; same: number; bug: boolean }[];
   openRequests: number;
   meeting: { title: string } | null;
+  /** 고르는 중인 후보(열린 라운드). */
+  round: { title: string; candidates: number } | null;
 };
 
 export async function webCardExtras(id: string, now = Date.now()): Promise<WebCardExtras> {
-  const [list, tried, meeting] = await Promise.all([listRequests(id), readTried(id), readMeeting(id)]);
+  const [list, tried, meeting, round] = await Promise.all([listRequests(id), readTried(id), readMeeting(id), readRound(id, now)]);
   const open = rankRequests(list, tried, now).filter((r) => r.request.status === "open" || r.request.status === "taken");
   return {
     requests: open.slice(0, 3).map((r) => ({ text: r.request.text, likes: r.request.likes.length, same: r.children.length, bug: r.request.kind === "bug" })),
     openRequests: open.length,
     meeting: isLive(meeting) ? { title: meeting.title } : null,
+    round: round?.status === "open" ? { title: round.title, candidates: round.candidates.length } : null,
   };
 }

@@ -57,10 +57,12 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { branchFor, codeownersText, contributionsOf, type Room } from "@/lib/ideas/room";
+import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room } from "@/lib/ideas/room";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
+import { ROUND_RULES, countVotes, orderFor, untried, type Round } from "@/lib/ideas/round";
+import { closeRoundNow, decide, extendRound, listPastRounds, openRound, readRound, tryCandidate, voteRound } from "@/lib/server/roundStore";
 import {
   closeMeeting,
   dropDraft,
@@ -111,7 +113,7 @@ export const dynamic = "force-dynamic";
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
  * 공개(가게 회원 누구나)
- *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions, demoUrl }
+ *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기) }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
  *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
  * 요청(가게 회원 누구나 남기고 공감, 정리는 아래 권한) → 모두 { requests, canManage, canTake }
@@ -132,6 +134,15 @@ export const dynamic = "force-dynamic";
  *   meet.draft { id }              AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }
  *   meet.close { id, summary? }    끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김
  *   meet.summary { id, meetingId, summary }   끝난 회의 요약 고치기(진행자)
+ * 후보 라운드(써보고 고르기 — 보기·써보기는 가게 회원 누구나, 고르기는 멤버 + 써보고 싶어요 명단)
+ *   round.get { id }               → { round(나에게 맞춘 순서·A·B·C), past, canOpen, canManage, eligible, prs(멤버: 미리보기 있는 열린 PR) }
+ *   round.open { id, title, task, days, candidates[{ label, url, prs?, mine? }], keep }   후보 2~4개(지금 그대로 포함), 한 번에 하나(멤버)
+ *   round.try { id, cand, ms }     써 본 시간(한 번에 20초까지 — 앱이 10초마다)
+ *   round.vote { id, cand, reason }   모든 후보를 60초 이상 써 본 뒤, 내 후보는 못 고름, 이유 필수, 다시 고르면 마지막 것만
+ *   round.close / round.extend { id }  손으로 마감·한 번 3일 연장(연 사람·카드 만든 사람)
+ *   round.decide { id, cand, reason }  표가 모자라거나 같을 때 카드 만든 사람이 정함
+ *   마감 시각이 지나면 읽을 때 닫는다: 5표 이상 + 1등 하나 → 그 후보, 표가 모자라면 한 번 3일 연장, 그다음은 카드 만든 사람이 정함.
+ *   이긴 후보의 PR이 모두 합쳐지면 "반영됨"(웹훅으로 들어온 PR 상태에서 계산).
  * GitHub 웹훅은 /api/ideas/github?t=<가게>&card=<카드>(라우트 머리 주석).
  *
  * 가게 관리자·매니저(src/lib/roles.ts "ideas"): hide { id, hidden }
@@ -143,7 +154,7 @@ async function handleOPTIONS(request: NextRequest) {
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const statusOf = (error: string) =>
-  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" ? 400 : error === "MEET_MUTED" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : 409;
+  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" || error === "BAD_CANDIDATE" || error === "NEED_REASON" ? 400 : error === "MEET_MUTED" || error === "NOT_TESTER" || error === "OWN_CANDIDATE" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : 409;
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -226,9 +237,64 @@ function meetingView(m: Meeting, me: string, isHost: boolean) {
   };
 }
 
+async function roundBrief(cardId: string, now: number): Promise<{ title: string; status: Round["status"] } | null> {
+  const round = await readRound(cardId, now);
+  return round ? { title: round.title, status: round.status } : null;
+}
+
 async function liveMeetingOf(cardId: string): Promise<{ title: string; startedAt: number } | null> {
   const meeting = await readMeeting(cardId);
   return isLive(meeting) ? { title: meeting.title, startedAt: meeting.startedAt } : null;
+}
+
+/**
+ * 라운드를 이 사람에게 보여 줄 모양: 후보 순서는 사람마다 무작위, 글자(A·B·C)는 그 순서대로 다시 붙인다(같은 글자로 몰아 주기 막기).
+ * 열려 있는 동안 만든 사람·후보별 표·이유는 숨기고, 끝나면 모두 공개.
+ */
+function roundView(round: Round, me: string, room: Room, names: Map<string, string>, linked: (prs: number[]) => string[]) {
+  const open = round.status === "open";
+  const counts = countVotes(round);
+  const mine = round.tries[me] ?? {};
+  const order = open ? orderFor(round.candidates, me, round.id) : round.candidates;
+  const winner = round.candidates.find((c) => c.id === round.result?.winner) ?? null;
+  const merged = Boolean(winner && (winner.keep || (winner.prs.length > 0 && winner.prs.every((n) => room.prs.find((p) => p.number === n)?.state === "merged"))));
+  return {
+    id: round.id,
+    title: round.title,
+    task: round.task,
+    openedAt: round.openedAt,
+    closesAt: round.closesAt,
+    extended: round.extended,
+    status: round.status,
+    quorum: ROUND_RULES.quorum,
+    tryMs: ROUND_RULES.tryMs,
+    votes: Object.keys(round.votes).length,
+    myVote: round.votes[me] ? { cand: round.votes[me].cand, reason: round.votes[me].reason } : null,
+    untried: untried(round, me),
+    candidates: order.map((c, i) => ({
+      id: c.id,
+      letter: open ? "ABCD"[i] : c.letter,
+      label: c.label,
+      url: c.url,
+      keep: c.keep,
+      tried: Math.min(mine[c.id] ?? 0, ROUND_RULES.tryMs),
+      mine: c.makers.includes(me),
+      ...(open
+        ? {}
+        : {
+            count: counts[c.id] ?? 0,
+            makers: c.makers.map((a) => names.get(a) ?? "알 수 없음"),
+            prs: c.prs.map((n) => {
+              const pr = room.prs.find((p) => p.number === n);
+              return { number: n, url: pr?.url ?? "", state: pr?.state ?? "open" };
+            }),
+            requests: linked(c.prs),
+            reasons: Object.values(round.votes).filter((v) => v.cand === c.id).map((v) => v.reason),
+          }),
+    })),
+    result: round.result ? { winner: round.result.winner, by: round.result.by, reason: round.result.reason } : null,
+    merged,
+  };
 }
 
 async function handlePOST(request: NextRequest) {
@@ -396,6 +462,7 @@ async function handlePOST(request: NextRequest) {
       waiting: room.waitlist.includes(me),
       demoUrl: room.demoUrl,
       meeting: await liveMeetingOf(card.id),
+      round: await roundBrief(card.id, now),
       contributions: Object.entries(contributions).map(([account, c]) => ({ account, name: names.get(account) ?? "알 수 없음", ...c })),
     });
   }
@@ -563,6 +630,74 @@ async function handlePOST(request: NextRequest) {
       if (result.ok) await addTimeline(card.id, { kind: "note", text: `회의 · ${meeting.title}`, account: null, at: now });
       return done(result);
     }
+    return bad(request, "UNKNOWN_ACTION");
+  }
+
+  if (action.startsWith("round.")) {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    const members = cardMembers(card);
+    const room = await readRoom(card.id);
+    const isMember = members.includes(me);
+    const eligible = isMember || room.waitlist.includes(me);
+    const done = (result: { ok: true } | { ok: false; error: string }) => (result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error)));
+
+    if (action === "round.get") {
+      const [round, past, requests] = await Promise.all([readRound(card.id, now), listPastRounds(card.id), listRequests(card.id)]);
+      const accounts = [...new Set([round, ...past].flatMap((r) => (r ? r.candidates.flatMap((c) => c.makers) : [])))];
+      const names = await namesOf(accounts);
+      const linked = (prs: number[]) => {
+        const out: string[] = [];
+        for (const n of prs) {
+          const pr = room.prs.find((p) => p.number === n);
+          const task = pr ? taskForBranch(room.tasks, pr.branch) : null;
+          for (const r of requests) if (task && r.taskId === task.id && !out.includes(r.text)) out.push(r.text);
+        }
+        return out;
+      };
+      return jsonWithCors(request, {
+        round: round ? roundView(round, me, room, names, linked) : null,
+        past: past.filter((r) => r.id !== round?.id).map((r) => {
+          const w = r.candidates.find((c) => c.id === r.result?.winner);
+          return { id: r.id, title: r.title, at: r.result?.at ?? r.closesAt, winner: w?.label ?? "", by: r.result?.by ?? "vote", votes: Object.keys(r.votes).length };
+        }),
+        canOpen: isMember,
+        canManage: card.creator === me || round?.opener === me,
+        eligible,
+        prs: isMember
+          ? room.prs
+              .filter((p) => p.state === "open" && p.preview)
+              .map((p) => ({ number: p.number, title: p.title, url: p.preview!, mine: accountForLogin(room, p.login) === me, requests: linked([p.number]) }))
+          : [],
+      });
+    }
+    if (action === "round.try") return done(await tryCandidate(card.id, me, str(body.cand), body.ms, now));
+    if (action === "round.vote") return done(await voteRound(card.id, { account: me, cand: str(body.cand), reason: body.reason, eligible }, now));
+    if (action === "round.open") {
+      if (!isMember) return bad(request, "NOT_MEMBER", 403);
+      const raw = Array.isArray(body.candidates) ? body.candidates.slice(0, ROUND_RULES.candidates) : [];
+      const candidates = raw.map((c) => {
+        const r = c as Record<string, unknown>;
+        const prs = (Array.isArray(r.prs) ? r.prs : []).filter((n): n is number => Number.isInteger(n));
+        // 만든 사람: PR을 올린 GitHub 아이디 → 멤버, "내 것"이면 나
+        const makers = prs.flatMap((n) => {
+          const pr = room.prs.find((p) => p.number === n);
+          const who = pr ? accountForLogin(room, pr.login) : null;
+          return who ? [who] : [];
+        });
+        if (r.mine === true) makers.push(me);
+        return { label: r.label, url: r.url, prs, makers };
+      });
+      const result = await openRound(card.id, me, { title: body.title, task: body.task, days: body.days, candidates, keep: body.keep === true }, now);
+      if (result.ok) notifyLater([...new Set([...members, ...room.waitlist])], { body: `후보 고르기 · ${card.title} · ${result.value.title}`, tag: `ideas-round-${card.id}` }, me);
+      return done(result);
+    }
+    const round = await readRound(card.id, now);
+    if (!round) return bad(request, "NOT_FOUND", 404);
+    const manager = card.creator === me || round.opener === me;
+    if (action === "round.close") return manager ? done(await closeRoundNow(card.id, now)) : bad(request, "NOT_OWNER", 403);
+    if (action === "round.extend") return manager ? done(await extendRound(card.id, now)) : bad(request, "NOT_OWNER", 403);
+    if (action === "round.decide") return card.creator === me ? done(await decide(card.id, str(body.cand), body.reason, now)) : bad(request, "NOT_OWNER", 403);
     return bad(request, "UNKNOWN_ACTION");
   }
 

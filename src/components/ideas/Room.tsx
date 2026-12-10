@@ -11,6 +11,7 @@ import { CardLookEditor } from "./CardLookEditor";
 import { ProjectTile } from "./ProjectTile";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
+import { RoundPane } from "./Round";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -18,31 +19,62 @@ import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 
 /**
- * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·구조도·GitHub·영역·CODEOWNERS).
- * 앞의 네 칸은 소프트웨어 프로젝트만 — 설정에서 구조도(코드에서 뽑은 structure.json)나 데모 주소를 연결한 방에만 보인다.
- * 앱(네이티브)은 사람을 잇는 데 집중: 구조도 세 칸 대신 "작업실" 링크(웹에서 같은 방)를 둔다. 데모는 앱에서도.
+ * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 4개(무엇을 하러 왔나) → 아래 세부 칩.
+ *   써보기: 데모 · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
+ *   의견:   요청 · 회의 · 대화
+ *   만들기: 할 일 · 화면 · 기능 · 전체(구조도)   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
+ *   기록:   결정·기여·타임라인
+ * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
- * 요청: 누구나 남기고 공감, 멤버가 맡아 작업 요청서를 자기 에이전트에 붙인다(Requests.tsx).
- * 회의: 공개회의실 열기·들어가기·지난 기록(Meeting.tsx). 멤버가 아니어도 공개 화면의 "회의 중"으로 들어온다.
- * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
+ * 요청(Requests.tsx) · 회의(Meeting.tsx) · 후보(Round.tsx)는 공개 화면에서도 쓴다.
+ * 공개 화면(멤버가 아닌 사람): 위 큰 칸 소개 · 후보 · 요청.
  */
 
-type Section = "demo" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
-const SOFTWARE_ONLY: Section[] = ["demo", "screens", "features", "whole"];
+type Section = "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
+type Group = "try" | "talk" | "make" | "log";
+const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = ["screens", "features", "whole"];
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: "demo", label: "데모" },
-  { id: "screens", label: "화면" },
-  { id: "features", label: "기능" },
-  { id: "whole", label: "전체" },
-  { id: "chat", label: "대화" },
-  { id: "requests", label: "요청" },
-  { id: "meet", label: "회의" },
-  { id: "tasks", label: "할 일" },
-  { id: "log", label: "기록" },
-  { id: "setup", label: "설정" },
+const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
+  { id: "try", label: "써보기", subs: ["demo", "round"] },
+  { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
+  { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole"] },
+  { id: "log", label: "기록", subs: ["log"] },
 ];
+const SUB_LABEL: Record<Section, string> = {
+  demo: "데모",
+  round: "후보",
+  requests: "요청",
+  meet: "회의",
+  chat: "대화",
+  tasks: "할 일",
+  screens: "화면",
+  features: "기능",
+  whole: "전체",
+  log: "기록",
+  setup: "설정",
+};
+const groupOf = (s: Section): Group | null => GROUPS.find((g) => g.subs.includes(s))?.id ?? null;
+
+/** 위 큰 칸: 같은 폭 4칸, 고른 칸은 밑줄. */
+export function GroupTabs<T extends string>({ items, value, onPick }: { items: { id: T; label: string }[]; value: T | null; onPick: (id: T) => void }) {
+  return (
+    <div role="tablist" className="grid shrink-0 border-b border-line px-4" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+      {items.map((g) => (
+        <button
+          key={g.id}
+          role="tab"
+          aria-selected={value === g.id}
+          className={`-mb-px border-b-2 py-3 text-[16px] ${value === g.id ? "border-marigold font-semibold text-ink" : "border-transparent text-muted"}`}
+          onClick={() => onPick(g.id)}
+        >
+          {g.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const STATUS: { id: TaskStatus; label: string }[] = [
   { id: "todo", label: "할 일" },
   { id: "doing", label: "진행 중" },
@@ -53,7 +85,7 @@ const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", tas
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
 
-function Overlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Overlay({ title, onClose, action, children }: { title: string; onClose: () => void; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-40 flex justify-center bg-night">
       <div className="flex h-dvh w-full max-w-md flex-col">
@@ -62,6 +94,7 @@ function Overlay({ title, onClose, children }: { title: string; onClose: () => v
             <Icon.back className="h-6 w-6" />
           </button>
           <h2 className="min-w-0 flex-1 truncate font-serif text-[22px]">{title}</h2>
+          {action}
         </header>
         {children}
       </div>
@@ -95,7 +128,11 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
   const native = Capacitor.isNativePlatform();
   const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s));
-  const section: Section = picked && allowed(picked) ? picked : software ? "demo" : "chat";
+  const section: Section = picked && (picked === "setup" || allowed(picked)) ? picked : software ? "demo" : "requests";
+  const group = groupOf(section);
+  const groups = GROUPS.map((g) => ({ ...g, subs: g.subs.filter(allowed) })).filter((g) => g.subs.length > 0);
+  const subs = groups.find((g) => g.id === group)?.subs ?? [];
+  const [lastSub, setLastSub] = useState<Partial<Record<Group, Section>>>({});
   const [messages, setMessages] = useState<RoomMessageView[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -149,6 +186,8 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const go = (next: Section, target: string | null) => {
     setSection(next);
     setFocus(target);
+    const g = groupOf(next);
+    if (g) setLastSub((x) => ({ ...x, [g]: next }));
   };
   const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking } : null;
   const openRef = (ref: RoomRef) => {
@@ -159,26 +198,53 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const hasMap = Boolean(view?.structure && (view.structure.features.length > 0 || view.structure.screens.length > 0));
 
   return (
-    <Overlay title={view?.card.title ?? ""} onClose={onClose}>
-      <nav className="flex items-center gap-2 overflow-x-auto px-4 pb-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
-        {SECTIONS.filter((s) => allowed(s.id)).map((s) => (
-          <span key={s.id} className="contents">
-            {s.id === "chat" && software && native && (
-              <a className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-[14px]" href={workshopLink(id)} target="_blank" rel="noreferrer">
-                작업실 ↗
-              </a>
-            )}
-            {s.id === "chat" && software && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />}
-            <Chip on={section === s.id} onClick={() => go(s.id, null)}>
-              {s.label}
-            </Chip>
-          </span>
-        ))}
-      </nav>
+    <Overlay
+      title={view?.card.title ?? ""}
+      onClose={onClose}
+      action={
+        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? (software ? "demo" : "requests") : "setup", null)}>
+          <Icon.more className="h-6 w-6" />
+        </button>
+      }
+    >
+      {section !== "setup" && (
+        <>
+          <GroupTabs
+            items={groups}
+            value={group}
+            onPick={(g) => {
+              const target = groups.find((x) => x.id === g)!;
+              const remembered = lastSub[g];
+              go(remembered && target.subs.includes(remembered) ? remembered : target.subs[0], null);
+            }}
+          />
+          {(subs.length > 1 || (group === "make" && software && native)) && (
+            <nav className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 py-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+              {subs.map((s) => (
+                <Chip key={s} on={section === s} onClick={() => go(s, null)}>
+                  {SUB_LABEL[s]}
+                </Chip>
+              ))}
+              {group === "make" && software && native && (
+                <a className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-[14px]" href={workshopLink(id)} target="_blank" rel="noreferrer">
+                  작업실 ↗
+                </a>
+              )}
+            </nav>
+          )}
+          {subs.length <= 1 && !(group === "make" && software && native) && <div className="h-3 shrink-0" />}
+        </>
+      )}
+      {section === "setup" && <h3 className="shrink-0 px-4 pb-3 text-[13px] text-muted">설정</h3>}
       <div className="px-4">
         <ErrorLine error={error} />
       </div>
       {view && section === "demo" && <DemoPane view={view} busy={busy} run={run} />}
+      {view && section === "round" && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+          <RoundPane cardId={id} />
+        </div>
+      )}
       {ctx && isMap && !hasMap && <NoStructure ctx={ctx} />}
       {ctx && hasMap && section === "screens" && <ScreenMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {ctx && hasMap && section === "features" && <FeatureMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
@@ -625,12 +691,13 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
   );
 }
 
-/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 데모 써보기 · 써보고 싶어요 · 빈 자리에 합류 → 방으로 · 요청 남기기·공감. */
+/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 위에 회의 중 · 써보고 싶어요/방 열기 · 데모 써보기, 아래 큰 칸 소개(문제·자리·기여·타임라인) · 후보 · 요청. */
 export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: () => void; onJoined: () => void }) {
   const [view, setView] = useState<PublicView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [meeting, setMeeting] = useState(false);
+  const [tab, setTab] = useState<"about" | "round" | "requests" | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -668,80 +735,98 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
 
   const card = view?.card;
   const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
+  const tabs: { id: "about" | "round" | "requests"; label: string }[] = [
+    { id: "about", label: "소개" },
+    ...(view?.round ? [{ id: "round" as const, label: view.round.status === "open" ? "후보 고르기" : "후보" }] : []),
+    { id: "requests", label: "요청" },
+  ];
+  // 처음엔 고르는 중인 후보가 있으면 그쪽, 아니면 소개.
+  const current = tab ?? (view?.round?.status === "open" ? "round" : "about");
   return (
     <Overlay title={card?.title ?? ""} onClose={onClose}>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10">
-        <ErrorLine error={error} />
+      <div className="min-h-0 flex-1 overflow-y-auto pb-10">
+        <div className="px-4">
+          <ErrorLine error={error} />
+        </div>
         {card && view && (
           <>
-            <div className="flex items-center gap-4">
-              <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={72} className="shrink-0 rounded-[20px]" />
-              <div className="min-w-0">
-                <p className="text-[19px] font-semibold leading-snug">{card.title}</p>
-                {card.look?.line && <p className="mt-0.5 text-[14px] text-muted">{card.look.line}</p>}
+            <div className="space-y-4 px-4 pb-4">
+              <div className="flex items-center gap-4">
+                <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={72} className="shrink-0 rounded-[20px]" />
+                <div className="min-w-0">
+                  <p className="text-[19px] font-semibold leading-snug">{card.title}</p>
+                  {card.look?.line && <p className="mt-0.5 text-[14px] text-muted">{card.look.line}</p>}
+                </div>
+              </div>
+              {view.meeting && (
+                <button className="flex w-full items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={() => setMeeting(true)}>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
+                  <span className="min-w-0 flex-1 truncate text-[15px]">{view.meeting.title}</span>
+                  <span className="shrink-0 text-[14px] text-marigold">회의 중</span>
+                </button>
+              )}
+              <div className="flex gap-2">
+                {card.joined ? (
+                  <Button className="h-12 flex-1" onClick={onJoined}>
+                    방 열기
+                  </Button>
+                ) : (
+                  <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 flex-1" disabled={busy} onClick={wait}>
+                    써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
+                  </Button>
+                )}
+                {demo && (
+                  <a
+                    className="flex h-12 flex-1 items-center justify-center rounded-full border border-line text-[15px]"
+                    href={demo}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => void requestApi.tried(id).catch(() => {})}
+                  >
+                    데모 써보기
+                  </a>
+                )}
               </div>
             </div>
-            {view.meeting && (
-              <button className="flex w-full items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={() => setMeeting(true)}>
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
-                <span className="min-w-0 flex-1 truncate text-[15px]">{view.meeting.title}</span>
-                <span className="shrink-0 text-[14px] text-marigold">회의 중</span>
-              </button>
-            )}
-            {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
-            {card.joined ? (
-              <Button className="h-12 w-full" onClick={onJoined}>
-                방 열기
-              </Button>
-            ) : (
-              <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 w-full" disabled={busy} onClick={wait}>
-                써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
-              </Button>
-            )}
-            {demo && (
-              <a
-                className="flex h-12 w-full items-center justify-center rounded-full border border-line text-[15px]"
-                href={demo}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => void requestApi.tried(id).catch(() => {})}
-              >
-                데모 써보기
-              </a>
-            )}
-            <ul className="divide-y divide-line rounded-2xl border border-line">
-              {card.roles.map((r) => (
-                <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
-                  <span className="w-24 shrink-0 truncate">{r.name}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
-                  <span className="text-muted">
-                    {r.members.length}/{r.need}
-                  </span>
-                  {card.status === "forming" && !card.joined && r.members.length < r.need && (
-                    <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
-                      합류
-                    </button>
+            <GroupTabs items={tabs} value={current} onPick={setTab} />
+            <div className="space-y-5 px-4 pt-4">
+              {current === "about" && (
+                <>
+                  {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
+                  <ul className="divide-y divide-line rounded-2xl border border-line">
+                    {card.roles.map((r) => (
+                      <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                        <span className="w-24 shrink-0 truncate">{r.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
+                        <span className="text-muted">
+                          {r.members.length}/{r.need}
+                        </span>
+                        {card.status === "forming" && !card.joined && r.members.length < r.need && (
+                          <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
+                            합류
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {view.contributions.length > 0 && (
+                    <ul className="divide-y divide-line rounded-2xl border border-line">
+                      {view.contributions.map((c) => (
+                        <li key={c.account} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                          <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                          <span className="text-muted">
+                            반영 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </li>
-              ))}
-            </ul>
-            {view.contributions.length > 0 && (
-              <ul className="divide-y divide-line rounded-2xl border border-line">
-                {view.contributions.map((c) => (
-                  <li key={c.account} className="flex items-center gap-3 px-4 py-3 text-[14px]">
-                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                    <span className="text-muted">
-                      반영 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <section className="space-y-2">
-              <h3 className="text-[13px] text-muted">요청</h3>
-              <RequestList cardId={id} />
-            </section>
-            <Timeline entries={view.timeline} />
+                  <Timeline entries={view.timeline} />
+                </>
+              )}
+              {current === "round" && <RoundPane cardId={id} />}
+              {current === "requests" && <RequestList cardId={id} />}
+            </div>
           </>
         )}
       </div>

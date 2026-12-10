@@ -2017,7 +2017,7 @@
           "name": "public",
           "label": "공개 페이지",
           "args": "{ id }",
-          "result": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl }",
+          "result": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기) }",
           "note": "",
           "admin": false
         },
@@ -2200,6 +2200,69 @@
           "result": "",
           "note": "끝난 회의 요약 고치기(진행자)",
           "admin": false
+        },
+        {
+          "id": "ideas.round.get",
+          "name": "round.get",
+          "label": "보기",
+          "args": "{ id }",
+          "result": "{ round(나에게 맞춘 순서·A·B·C), past, canOpen, canManage, eligible, prs(멤버: 미리보기 있는 열린 PR) }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.open",
+          "name": "round.open",
+          "label": "후보 2~4개",
+          "args": "{ id, title, task, days, candidates[{ label, url, prs?, mine? }], keep }",
+          "result": "",
+          "note": "후보 2~4개(지금 그대로 포함), 한 번에 하나(멤버)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.try",
+          "name": "round.try",
+          "label": "써 본 시간",
+          "args": "{ id, cand, ms }",
+          "result": "",
+          "note": "써 본 시간(한 번에 20초까지 — 앱이 10초마다)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.vote",
+          "name": "round.vote",
+          "label": "round.vote",
+          "args": "{ id, cand, reason }",
+          "result": "",
+          "note": "모든 후보를 60초 이상 써 본 뒤, 내 후보는 못 고름, 이유 필수, 다시 고르면 마지막 것만",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.close",
+          "name": "round.close",
+          "label": "손으로 마감",
+          "args": "",
+          "result": "",
+          "note": "손으로 마감·한 번 3일 연장(연 사람·카드 만든 사람)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.extend",
+          "name": "round.extend",
+          "label": "한 번 3일 연장",
+          "args": "{ id }",
+          "result": "",
+          "note": "손으로 마감·한 번 3일 연장(연 사람·카드 만든 사람)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.decide",
+          "name": "round.decide",
+          "label": "round.decide",
+          "args": "{ id, cand, reason }",
+          "result": "",
+          "note": "표가 모자라거나 같을 때 카드 만든 사람이 정함",
+          "admin": false
         }
       ],
       "links": [
@@ -2263,6 +2326,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Room.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Round.tsx"
         }
       ]
     },
@@ -2554,6 +2621,21 @@
             "ideas.meet.draft.accept",
             "ideas.meet.summary",
             "ideas.meet.open"
+          ]
+        },
+        {
+          "id": "ideas.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
           ]
         },
         {

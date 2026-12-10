@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { requestApi, type MergeSuggestion, type RequestView, type RequestsView } from "@/lib/ideas/client";
 import type { RequestKind } from "@/lib/ideas/requests";
 import type { RoomRef } from "@/lib/ideas/room";
-import { Button, Chip, ErrorLine, Sheet, inputClass } from "../ui";
+import { Button, ErrorLine, Sheet, inputClass } from "../ui";
 
 /**
  * 프로젝트 요청: 누구나 남기고 공감한다. 순서는 서버가 정한다(고정 → 오류 → 점수).
@@ -36,6 +36,7 @@ export function RefChip({ target, onClick }: { target: RoomRef; onClick?: () => 
 export function RequestForm({ cardId, target, onSaved }: { cardId: string; target?: RoomRef | null; onSaved: (next: RequestsView) => void }) {
   const [text, setText] = useState("");
   const [kind, setKind] = useState<RequestKind>("change");
+  const [open, setOpen] = useState(Boolean(target));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   async function send() {
@@ -43,6 +44,8 @@ export function RequestForm({ cardId, target, onSaved }: { cardId: string; targe
     try {
       onSaved(await requestApi.add(cardId, { text: text.trim(), kind, ref: target ?? null }));
       setText("");
+      setKind("change");
+      setOpen(Boolean(target));
       setError(null);
     } catch (caught) {
       setError(caught);
@@ -58,18 +61,28 @@ export function RequestForm({ cardId, target, onSaved }: { cardId: string; targe
           <span className="truncate font-semibold">{target.label}</span>
         </span>
       )}
-      <textarea className={`${inputClass} min-h-24 resize-none py-3`} value={text} onChange={(e) => setText(e.target.value)} placeholder="글쓰기 칸을 화면 위로" />
-      <div className="flex items-center gap-2">
-        <Chip on={kind === "change"} onClick={() => setKind("change")}>
-          요청
-        </Chip>
-        <Chip on={kind === "bug"} onClick={() => setKind("bug")}>
-          오류
-        </Chip>
-        <Button className="ml-auto h-10" disabled={busy || !text.trim()} onClick={send}>
-          남기기
-        </Button>
-      </div>
+      <textarea
+        className={`${inputClass} resize-none py-3 transition-[min-height] ${open ? "min-h-24" : "min-h-12"}`}
+        rows={1}
+        value={text}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="요청 남기기"
+      />
+      {open && (
+        <div className="flex items-center gap-2">
+          <button
+            aria-pressed={kind === "bug"}
+            className={`h-8 rounded-full border px-3 text-[13px] ${kind === "bug" ? "border-marigold text-marigold" : "border-line text-muted"}`}
+            onClick={() => setKind(kind === "bug" ? "change" : "bug")}
+          >
+            오류
+          </button>
+          <Button className="ml-auto h-10" disabled={busy || !text.trim()} onClick={send}>
+            남기기
+          </Button>
+        </div>
+      )}
       <ErrorLine error={error} />
     </div>
   );

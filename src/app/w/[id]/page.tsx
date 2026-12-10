@@ -6,7 +6,7 @@ import { webCard, webCardExtras } from "@/lib/server/ideasWeb";
 import { inWebTenant, tenantHref } from "@/lib/server/webPage";
 
 /**
- * 웹 프로젝트 페이지: 그림·이름·한 줄 → (회의 중) → 데모 써보기 / 써보고 싶어요 → 소개 → 자리(역할마다 찬 수, 합류) → 요청 상위 3개.
+ * 웹 프로젝트 페이지: 그림·이름·한 줄 → (회의 중 · 후보 고르는 중) → 데모 써보기 / 써보고 싶어요 → 소개 → 자리(역할마다 찬 수, 합류) → 요청 상위 3개.
  * 합류·써보고 싶어요·회의 들어가기·요청 남기기는 앱(/?card=)으로 — 로그인 뒤에도 그 카드가 열린다(lib/ideas/pending.ts).
  * 공유 미리보기(카카오톡·검색)를 위해 서버에서 제목·설명을 채운다. 공개를 끄거나 보관되면 404.
  */
@@ -61,6 +61,14 @@ export default async function Page({ params, searchParams }: Props) {
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
               <span className="min-w-0 flex-1 truncate text-[16px]">{extras.meeting.title}</span>
               <span className="shrink-0 text-[15px] text-marigold">회의 중</span>
+            </a>
+          )}
+
+          {extras.round && (
+            <a href={join} className="flex h-14 items-center gap-3 rounded-2xl border border-line px-4">
+              <span className="shrink-0 text-[15px] font-semibold text-marigold">후보 {extras.round.candidates}</span>
+              <span className="min-w-0 flex-1 truncate text-[16px]">{extras.round.title}</span>
+              <span className="shrink-0 text-[15px] text-marigold">써 보고 고르기</span>
             </a>
           )}
 

@@ -239,4 +239,17 @@ for who, kind, text in talk:
 msgs = ideas("meet.get", tok["id_m04"], id=oid, since=0)["messages"]
 ideas("meet.request", tok["id_m04"], id=oid, msgId=next(m for m in msgs if m["text"].startswith("회의 끝나면"))["id"])
 
+# 후보 고르기 — 빌드 하나에 두 안을 넣고 주소(?v=a·?v=b)로 고르는 방식 + 지금 그대로.
+ideas("round.open", tok["id_m03"], id=oid, title="데모 버튼 자리", task="카드에서 데모 열어 보기", days=7, keep=True,
+      candidates=[{"label": "카드 위에 데모 버튼", "url": "self?v=a", "mine": True}, {"label": "목록에 데모 표시", "url": "self?v=b"}])
+rnd = ideas("round.get", tok["id_m04"], id=oid)["round"]
+for who, pick, why in [("id_m04", 0, "카드 열자마자 보여서 좋아요"), ("id_m05", 1, "목록에서 바로 골라져요"), ("id_m02", 0, "버튼이 눈에 잘 띄어요")]:
+    if who == "id_m02":
+        ideas("wait", tok[who], id=oid)  # 써보고 싶어요 = 테스터
+    for c in rnd["candidates"]:
+        for _ in range(3):
+            ideas("round.try", tok[who], id=oid, cand=c["id"], ms=20000)
+    canon = sorted(rnd["candidates"], key=lambda c: c["label"] != "카드 위에 데모 버튼")
+    ideas("round.vote", tok[who], id=oid, cand=canon[pick]["id"], reason=why)
+
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

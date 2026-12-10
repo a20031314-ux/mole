@@ -110,6 +110,7 @@ export type PublicView = {
   contributions: { account: string; name: string; merge: number; task: number; decision: number }[];
   demoUrl: string;
   meeting: { title: string; startedAt: number } | null;
+  round: { title: string; status: "open" | "decide" | "done" } | null;
 };
 
 export type RequestView = {
@@ -213,3 +214,58 @@ export const roomApi = {
 export function lookSrc(cardId: string, look: CardLook | undefined): string {
   return look?.image ? withTenantQuery(apiUrl(`/api/ideas/look?c=${cardId}&v=${look.image}`)) : "";
 }
+
+// ── 후보 라운드(써보고 고르기) ──
+
+export type RoundCandidateView = {
+  id: string;
+  letter: string;
+  label: string;
+  url: string;
+  keep: boolean;
+  /** 내가 써 본 시간(ms, 기준까지). */
+  tried: number;
+  mine: boolean;
+  // 마감 뒤에만
+  count?: number;
+  makers?: string[];
+  prs?: { number: number; url: string; state: "open" | "merged" | "closed" }[];
+  requests?: string[];
+  reasons?: string[];
+};
+export type RoundView = {
+  id: string;
+  title: string;
+  task: string;
+  openedAt: number;
+  closesAt: number;
+  extended: boolean;
+  status: "open" | "decide" | "done";
+  quorum: number;
+  tryMs: number;
+  votes: number;
+  myVote: { cand: string; reason: string } | null;
+  untried: string[];
+  candidates: RoundCandidateView[];
+  result: { winner: string; by: "vote" | "owner"; reason: string } | null;
+  merged: boolean;
+};
+export type RoundState = {
+  round: RoundView | null;
+  past: { id: string; title: string; at: number; winner: string; by: "vote" | "owner"; votes: number }[];
+  canOpen: boolean;
+  canManage: boolean;
+  eligible: boolean;
+  prs: { number: number; title: string; url: string; mine: boolean; requests: string[] }[];
+};
+export type RoundCandidateInput = { label: string; url: string; prs?: number[]; mine?: boolean };
+
+export const roundApi = {
+  get: (id: string) => call<RoundState>("round.get", { id }),
+  open: (id: string, input: { title: string; task: string; days: number; candidates: RoundCandidateInput[]; keep: boolean }) => call<{ ok: true }>("round.open", { id, ...input }),
+  try: (id: string, cand: string, ms: number) => call<{ ok: true }>("round.try", { id, cand, ms }),
+  vote: (id: string, cand: string, reason: string) => call<{ ok: true }>("round.vote", { id, cand, reason }),
+  close: (id: string) => call<{ ok: true }>("round.close", { id }),
+  extend: (id: string) => call<{ ok: true }>("round.extend", { id }),
+  decide: (id: string, cand: string, reason: string) => call<{ ok: true }>("round.decide", { id, cand, reason }),
+};
