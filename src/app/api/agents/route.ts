@@ -1,0 +1,76 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { readTenant } from "@community/core/server/tenantStore.ts";
+import { tenantRole } from "@community/core/server/staffStore.ts";
+import { can } from "@/lib/roles";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { agentStatus, draftPersonas, draftScript, savePersonas, saveScript, startScript, stopAgents } from "@/lib/server/agents";
+
+/**
+ * 데모 가상 사용자 설정(`agents` 모듈) — 가게 주인만(roles.ts "agents"). 규칙은 lib/agents/rules.ts, 실행은 lib/server/agents.ts.
+ * 움직이는 조건은 모듈 켬 + 데모 가게(운영자가 /api/ops update demo: true). 둘 중 하나라도 아니면 저장은 되고 움직이지는 않는다.
+ *
+ * POST { action }
+ *   status                       → { status }  켜짐 여부·키·게시판·페르소나·대본·진행·줄·오늘 쓴 수
+ *   personas.save { personas }   → { status }  최대 12명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침
+ *   personas.draft               → { personas } AI 초안(앱 이름·설명으로, 저장 안 함)
+ *   script.save { script }       → { status }  대본 줄[](after 분·persona·kind post/comment/reply/react·ref·on·to·text·board)
+ *   script.draft                 → { script }  AI 초안(저장한 페르소나로, 저장 안 함)
+ *   start                        → { status }  대본을 처음부터(가상 계정도 이때 만듦)
+ *   stop                         → { status }  대본 진행·반응 줄 비움(설정·계정·쓴 글은 그대로)
+ */
+
+export const dynamic = "force-dynamic";
+
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const auth = requestAuth(request);
+  if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "agents");
+  if (off) return off;
+  const tenant = await readTenant(currentTenant());
+  if (!tenant || !can(await tenantRole(tenant, auth.accountId), "agents")) return bad(request, "NOT_OWNER", 403);
+  const now = Date.now();
+  const status = async () => jsonWithCors(request, { status: await agentStatus(now) });
+  const after = async (result: { ok: true } | { ok: false; error: string }) => (result.ok ? status() : bad(request, result.error, result.error.startsWith("IDEAS_AI") ? 503 : 400));
+
+  switch (body.action) {
+    case "status":
+      return status();
+    case "personas.save":
+      return after(await savePersonas(body.personas));
+    case "personas.draft": {
+      const result = await draftPersonas();
+      return result.ok ? jsonWithCors(request, { personas: result.value }) : after(result);
+    }
+    case "script.save":
+      return after(await saveScript(body.script));
+    case "script.draft": {
+      const result = await draftScript();
+      return result.ok ? jsonWithCors(request, { script: result.value }) : after(result);
+    }
+    case "start":
+      return after(await startScript(now));
+    case "stop":
+      await stopAgents();
+      return status();
+    default:
+      return bad(request, "UNKNOWN_ACTION");
+  }
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });

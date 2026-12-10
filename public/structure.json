@@ -2121,15 +2121,6 @@
           "admin": false
         },
         {
-          "id": "ideas.demo.start",
-          "name": "demo.start",
-          "label": "대본을 처음부터",
-          "args": "{}",
-          "result": "{ lines }",
-          "note": "대본을 처음부터(가게 관리자)",
-          "admin": false
-        },
-        {
           "id": "ideas.meet.get",
           "name": "meet.get",
           "label": "3초마다",
@@ -2526,6 +2517,93 @@
         {
           "kind": "screen",
           "path": "src/components/venture/VentureChart.tsx"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "label": "데모 가상 사용자",
+      "summary": "데모 앱 안에서 실제 사용자처럼 글·댓글·답글·반응(이름 뒤 (가상)). 데모 가게에서만 돈다",
+      "description": "",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "agents.status",
+          "name": "status",
+          "label": "켜짐 여부",
+          "args": "",
+          "result": "{ status }",
+          "note": "켜짐 여부·키·게시판·페르소나·대본·진행·줄·오늘 쓴 수",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.save",
+          "name": "personas.save",
+          "label": "최대 12명 { key",
+          "args": "{ personas }",
+          "result": "{ status }",
+          "note": "최대 12명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.draft",
+          "name": "personas.draft",
+          "label": "personas.draft",
+          "args": "",
+          "result": "{ personas }",
+          "note": "AI 초안(앱 이름·설명으로, 저장 안 함)",
+          "admin": false
+        },
+        {
+          "id": "agents.script.save",
+          "name": "script.save",
+          "label": "대본 줄[]",
+          "args": "{ script }",
+          "result": "{ status }",
+          "note": "대본 줄[](after 분·persona·kind post/comment/reply/react·ref·on·to·text·board)",
+          "admin": false
+        },
+        {
+          "id": "agents.script.draft",
+          "name": "script.draft",
+          "label": "script.draft",
+          "args": "",
+          "result": "{ script }",
+          "note": "AI 초안(저장한 페르소나로, 저장 안 함)",
+          "admin": false
+        },
+        {
+          "id": "agents.start",
+          "name": "start",
+          "label": "대본을 처음부터",
+          "args": "",
+          "result": "{ status }",
+          "note": "대본을 처음부터(가상 계정도 이때 만듦)",
+          "admin": false
+        },
+        {
+          "id": "agents.stop",
+          "name": "stop",
+          "label": "대본 진행·반응 줄 비움",
+          "args": "",
+          "result": "{ status }",
+          "note": "대본 진행·반응 줄 비움(설정·계정·쓴 글은 그대로)",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/agents/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/agents/rules.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/agents/rules.test.ts"
         }
       ]
     }

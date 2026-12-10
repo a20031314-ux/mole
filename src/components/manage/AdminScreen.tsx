@@ -20,6 +20,7 @@ import { RecordAdmin } from "./RecordAdmin";
 import { CompAdmin } from "./CompAdmin";
 import { BookAdmin } from "./BookAdmin";
 import { PayAdmin } from "./PayAdmin";
+import { AgentsAdmin } from "./AgentsAdmin";
 import { VentureAdmin } from "./VentureAdmin";
 import { INDUSTRIES, orderBy } from "@/lib/industry";
 
@@ -28,7 +29,7 @@ import { INDUSTRIES, orderBy } from "@/lib/industry";
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
-type Tab = "learn" | "record" | "comp" | "book" | "pay" | "venture" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
+type Tab = "learn" | "record" | "comp" | "book" | "pay" | "venture" | "agents" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
 
 const noSubscribe = () => () => {};
 
@@ -158,6 +159,7 @@ export function AdminScreen() {
       {tab === "record" && me.config.modules.record && <RecordAdmin />}
       {tab === "comp" && me.config.modules.comp && <CompAdmin />}
       {tab === "venture" && me.config.modules.venture && <VentureAdmin />}
+      {tab === "agents" && me.config.modules.agents && <AgentsAdmin />}
       {tab === "pay" && me.config.modules.pay && <PayAdmin tenant={tenant} book={Boolean(me.config.modules.book && can(me.role, "book.manage"))} />}
       {tab === "book" && me.config.modules.book && <BookAdmin tenant={tenant} manage={can(me.role, "book.manage")} />}
       {tab === "brand" && (
@@ -309,6 +311,7 @@ const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "book", label: "예약", area: "book.desk", module: "book" },
   { id: "pay", label: "청구", area: "pay", module: "pay" },
   { id: "venture", label: "프로젝트", area: "venture", module: "venture" },
+  { id: "agents", label: "가상 사용자", area: "agents", module: "agents" },
   { id: "brand", label: "가게 꾸미기", area: "brand" },
   { id: "people", label: "회원", area: "members" },
   { id: "staff", label: "직원", area: "staff" },

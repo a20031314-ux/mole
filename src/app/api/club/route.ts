@@ -14,6 +14,8 @@ import { personCards } from "@/lib/server/datingCards";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { notifyLater } from "@/lib/server/notify";
 import { cleanPostText, isJoinMode, type ClubHome, type ClubJoinMode, type ClubPerson, type ClubPost, type ClubPostView } from "@/lib/club/rules";
+import { labelAgents, onHumanPost } from "@/lib/server/agents";
+import { runAgentsLater } from "@/lib/server/agentsLater";
 import { clubMembers, clubPending, clubRole, decideJoin, joinClub, leaveClub, readNotices, readPosts, removePost, writePost } from "@/lib/server/clubStore";
 import { INDUSTRIES } from "@/lib/industry";
 import { currentTenantConfig } from "@/lib/server/tenantConfig";
@@ -54,11 +56,13 @@ async function views(posts: ClubPost[], me: string): Promise<ClubPostView[]> {
   const shown = posts.filter((post) => !blocked.has(post.author));
   const cards = await personCards([...new Set(shown.map((post) => post.author))]);
   const byId = new Map(cards.map((card) => [card.id, card]));
+  // 데모 가상 사용자(agents 모듈)는 이름 뒤에 (가상).
+  const names = await labelAgents(new Map(shown.map((post) => [post.author, byId.get(post.author)?.nickname || "알 수 없음"])));
   return shown.map((post) => {
     const card = byId.get(post.author);
     return {
       ...post,
-      name: card?.nickname || "알 수 없음",
+      name: names.get(post.author) ?? "알 수 없음",
       photo: card?.photos[0] ? photoPath(card.id, card.photos[0]) : null,
       mine: post.author === me,
     };
@@ -123,6 +127,9 @@ async function handlePOST(request: NextRequest) {
     return jsonWithCors(request, { role: "none" });
   }
 
+  // 가상 사용자(agents 모듈, 데모 가게만): 응답 뒤 때가 된 대본·반응 처리.
+  runAgentsLater();
+
   if (!inside) return bad(request, "NOT_MEMBER", 403);
 
   if (action === "post") {
@@ -134,6 +141,7 @@ async function handlePOST(request: NextRequest) {
     if (!isOwner && !INDUSTRIES[(await currentTenantConfig()).kind].board) return bad(request, "NOT_OWNER", 403);
     const post = await writePost({ author: me, text, notice });
     await countUsage({ post: 1 });
+    if (!notice) await onHumanPost("club", { id: post.id, author: me, text, tags: [] }).catch((error) => console.error("[agents]", error));
     if (notice) {
       const members = await clubMembers();
       notifyLater([...owners, ...members.map((m) => m.id)], { body: `공지 · ${text.slice(0, 120)}`, tag: "club-notice" }, me);

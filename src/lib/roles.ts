@@ -26,6 +26,7 @@ export type Area =
   | "book.manage" // 예약: 이용권 발급·고치기, 시간표, 이용권 종류, 설정, 관리자 취소, QR 바꾸기
   | "pay" // 회원 결제: 청구 만들기·목록·다시 알림·취소·환불
   | "ideas" // 아이디어·사람 찾기: 글 숨기기·지우기
+  | "agents" // 데모 가상 사용자: 페르소나·대본·시작·멈춤(가게 주인만)
   | "venture"; // 공동창업 프로젝트: 기본 정보·선구매 상품·모집 열기·마감(성사/취소·환불)·출자·실적·배당 기록
 
 const STAFF_AREAS: Area[] = ["members", "learn", "record", "comp", "book.desk"];

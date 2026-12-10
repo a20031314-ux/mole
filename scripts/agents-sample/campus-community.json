@@ -1,0 +1,338 @@
+{
+ "app": "대학 커뮤니티(아이디어·사람 찾기 게시판)",
+ "personas": [
+  {
+   "key": "p1",
+   "nickname": "김가온 · 경영",
+   "tags": [
+    "마케팅",
+    "기획",
+    "창업"
+   ],
+   "tone": "현실적인 질문을 잘 던지고, 시장·고객 얘기를 꺼낸다. 존댓말, 짧게."
+  },
+  {
+   "key": "p2",
+   "nickname": "이나래 · 컴퓨터공학",
+   "tags": [
+    "react",
+    "백엔드",
+    "앱개발",
+    "개발"
+   ],
+   "tone": "구현 방법을 구체적으로 말하고 도울 수 있으면 손을 든다. 존댓말, 기술 용어는 쉽게."
+  },
+  {
+   "key": "p3",
+   "nickname": "박다온 · 시각디자인",
+   "tags": [
+    "디자인",
+    "ui",
+    "브랜딩"
+   ],
+   "tone": "화면·첫인상 얘기를 한다. 따뜻하고 칭찬을 먼저. 존댓말."
+  },
+  {
+   "key": "p4",
+   "nickname": "최로운 · 기계공학",
+   "tags": [
+    "기계설계",
+    "cad",
+    "3d프린팅",
+    "하드웨어"
+   ],
+   "tone": "만들 수 있는지, 재료·비용을 따진다. 담백한 존댓말."
+  },
+  {
+   "key": "p5",
+   "nickname": "정하람 · 미디어",
+   "tags": [
+    "영상편집",
+    "숏폼",
+    "콘텐츠"
+   ],
+   "tone": "어떻게 알릴지, 보여 줄지 얘기한다. 밝은 존댓말."
+  },
+  {
+   "key": "p6",
+   "nickname": "한새봄 · 심리",
+   "tags": [
+    "사용자조사",
+    "인터뷰",
+    "기획"
+   ],
+   "tone": "쓰는 사람 입장을 묻는다. 조심스럽고 공감하는 존댓말."
+  },
+  {
+   "key": "p7",
+   "nickname": "윤마루 · 전자공학",
+   "tags": [
+    "아두이노",
+    "회로",
+    "모터제어",
+    "하드웨어"
+   ],
+   "tone": "센서·회로로 풀 방법을 말한다. 간결한 존댓말."
+  },
+  {
+   "key": "p8",
+   "nickname": "오이든 · 체육교육",
+   "tags": [
+    "코칭",
+    "운동",
+    "교육"
+   ],
+   "tone": "직접 써 볼 사람 입장에서 말한다. 친근한 존댓말."
+  }
+ ],
+ "script": [
+  {
+   "after": 0,
+   "persona": "p1",
+   "kind": "post",
+   "ref": "study",
+   "text": "시험 기간마다 빈 강의실 찾느라 30분씩 돌아다녀요. 학교 강의실 빈 시간을 한눈에 보는 앱 있으면 쓰실 분?",
+   "post": "idea",
+   "tags": [
+    "앱개발",
+    "기획"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 1,
+   "persona": "p6",
+   "kind": "comment",
+   "ref": "study-c1",
+   "on": "study",
+   "text": "저도요! 도서관 자리보다 강의실이 더 급해요. 몇 시쯤 제일 붐비는지도 같이 보이면 좋겠어요."
+  },
+  {
+   "after": 2,
+   "persona": "p2",
+   "kind": "comment",
+   "ref": "study-c2",
+   "on": "study",
+   "text": "강의 시간표는 학교 포털에 공개돼 있어서, 그걸 거꾸로 돌리면 빈 시간은 꽤 정확하게 나올 것 같아요."
+  },
+  {
+   "after": 3,
+   "persona": "p1",
+   "kind": "reply",
+   "ref": "study-r1",
+   "on": "study",
+   "to": "study-c2",
+   "text": "오 그럼 첫 버전은 시간표만으로 해 봐도 되겠네요. 혹시 같이 해 보실래요?"
+  },
+  {
+   "after": 3,
+   "persona": "p3",
+   "kind": "react",
+   "on": "study",
+   "react": "want"
+  },
+  {
+   "after": 5,
+   "persona": "p4",
+   "kind": "post",
+   "ref": "rack",
+   "text": "자전거 거치대에 붙이는 간단한 잠금 장치 시제품 만들어 보려는데, 회로 봐 주실 분 찾아요. 3D 프린팅은 제가 할게요.",
+   "post": "call",
+   "tags": [
+    "회로",
+    "아두이노",
+    "3d프린팅"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 8,
+   "persona": "p7",
+   "kind": "comment",
+   "ref": "rack-c1",
+   "on": "rack",
+   "text": "서보 하나랑 블루투스 모듈이면 첫 시제품은 될 것 같아요. 회로는 제가 볼게요."
+  },
+  {
+   "after": 12,
+   "persona": "p4",
+   "kind": "reply",
+   "ref": "rack-r1",
+   "on": "rack",
+   "to": "rack-c1",
+   "text": "감사해요! 전원을 배터리로 갈지 태양광으로 갈지부터 같이 정해요."
+  },
+  {
+   "after": 40,
+   "persona": "p5",
+   "kind": "post",
+   "ref": "club",
+   "text": "동아리 홍보 영상을 매 학기 새로 찍는 게 너무 힘들어요. 템플릿만 고르면 숏폼 하나 뚝딱 나오는 도구 같이 만들 분?",
+   "post": "idea",
+   "tags": [
+    "영상편집",
+    "숏폼",
+    "콘텐츠"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 55,
+   "persona": "p3",
+   "kind": "comment",
+   "ref": "club-c1",
+   "on": "club",
+   "text": "템플릿 디자인은 제가 몇 개 잡아 볼 수 있어요. 동아리 색만 바꿔 끼우는 식이면 좋겠네요."
+  },
+  {
+   "after": 70,
+   "persona": "p1",
+   "kind": "comment",
+   "ref": "club-c2",
+   "on": "club",
+   "text": "동아리 연합회에 먼저 물어보면 써 볼 곳이 금방 모일 것 같아요."
+  },
+  {
+   "after": 75,
+   "persona": "p5",
+   "kind": "reply",
+   "ref": "club-r1",
+   "on": "club",
+   "to": "club-c2",
+   "text": "좋은 생각이에요! 다음 주 연합회 회의 때 슬쩍 물어볼게요 🙂"
+  },
+  {
+   "after": 120,
+   "persona": "p8",
+   "kind": "post",
+   "ref": "run",
+   "text": "같이 뛸 사람 찾는 러닝 모임 앱이요. 시간·거리만 맞으면 바로 묶어 주는 정도로 단순하게.",
+   "post": "idea",
+   "tags": [
+    "운동",
+    "앱개발"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 135,
+   "persona": "p2",
+   "kind": "comment",
+   "ref": "run-c1",
+   "on": "run",
+   "text": "위치는 대략적인 동네까지만 보여 주는 게 안전할 것 같아요."
+  },
+  {
+   "after": 140,
+   "persona": "p8",
+   "kind": "reply",
+   "ref": "run-r1",
+   "on": "run",
+   "to": "run-c1",
+   "text": "맞아요, 만나는 곳은 공원 입구 같은 공개 장소만 고르게 할게요."
+  },
+  {
+   "after": 150,
+   "persona": "p6",
+   "kind": "react",
+   "on": "run",
+   "react": "want"
+  },
+  {
+   "after": 300,
+   "persona": "p6",
+   "kind": "post",
+   "ref": "survey",
+   "text": "프로젝트 시작 전에 사용자 인터뷰 같이 해 주실 분 구해요. 질문지 만드는 것부터 같이 해요.",
+   "post": "call",
+   "tags": [
+    "사용자조사",
+    "인터뷰",
+    "기획"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 320,
+   "persona": "p1",
+   "kind": "comment",
+   "ref": "survey-c1",
+   "on": "survey",
+   "text": "인터뷰 정리는 자신 있어요. 질문 10개 안으로 줄이는 것부터 해 볼까요?"
+  },
+  {
+   "after": 600,
+   "persona": "p3",
+   "kind": "post",
+   "ref": "poster",
+   "text": "학과 행사 포스터를 매번 처음부터 만들어요. 학과 색·글꼴만 넣어 두면 날짜만 바꿔 뽑는 도구가 있으면 좋겠어요.",
+   "post": "idea",
+   "tags": [
+    "디자인",
+    "브랜딩"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 640,
+   "persona": "p5",
+   "kind": "comment",
+   "ref": "poster-c1",
+   "on": "poster",
+   "text": "인스타 정사각형 크기도 같이 뽑히면 홍보 담당은 진짜 편해질 듯해요."
+  },
+  {
+   "after": 1440,
+   "persona": "p7",
+   "kind": "post",
+   "ref": "plant",
+   "text": "자취방 화분 물 줄 때 알려 주는 작은 센서요. 흙 습도만 재서 휴대폰으로 알림.",
+   "post": "idea",
+   "tags": [
+    "아두이노",
+    "회로",
+    "하드웨어"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 1470,
+   "persona": "p4",
+   "kind": "comment",
+   "ref": "plant-c1",
+   "on": "plant",
+   "text": "케이스는 제가 출력해 드릴 수 있어요. 물 닿는 부분만 조심하면 될 것 같아요."
+  },
+  {
+   "after": 1480,
+   "persona": "p7",
+   "kind": "reply",
+   "ref": "plant-r1",
+   "on": "plant",
+   "to": "plant-c1",
+   "text": "오 좋아요. 센서 부분만 방수 처리하고 나머지는 위로 빼는 모양으로 가 봐요."
+  },
+  {
+   "after": 2000,
+   "persona": "p2",
+   "kind": "post",
+   "ref": "notes",
+   "text": "강의 녹음 → 요약 노트 만들어 주는 서비스 해 보려는데, 화면 같이 잡아 주실 디자이너분 구해요.",
+   "post": "call",
+   "tags": [
+    "ui",
+    "디자인",
+    "앱개발"
+   ],
+   "board": "ideas"
+  },
+  {
+   "after": 2030,
+   "persona": "p3",
+   "kind": "comment",
+   "ref": "notes-c1",
+   "on": "notes",
+   "text": "노트 화면은 제가 맡아 볼게요. 요약이랑 원문을 나란히 보는 구성 어떨까요?"
+  }
+ ]
+}

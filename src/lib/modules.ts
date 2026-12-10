@@ -98,10 +98,17 @@ export const MODULES: readonly ModuleDef[] = [
     // 자금 조달은 웹에서 — 앱은 사람을 잇는 데 집중(스토어 심사 3.2.1(viii)·결제 규칙).
     webOnly: true,
   },
+  {
+    id: "agents",
+    label: "데모 가상 사용자",
+    summary: "데모 앱 안에서 실제 사용자처럼 글·댓글·답글·반응(이름 뒤 (가상)). 데모 가게에서만 돈다",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
+  },
 ] as const;
 
 export type ModuleId =
-  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas";
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas" | "agents";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -121,5 +128,6 @@ export const MODULE_DEFAULTS: Record<string, boolean> = {
   comp: false,
   venture: false,
   ideas: false,
+  agents: false,
   ...brand.features,
 };
