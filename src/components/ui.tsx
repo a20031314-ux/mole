@@ -404,6 +404,18 @@ export const Icon = {
       <path d="M12 5v14M5 12h14" />
     </svg>
   ),
+  agree: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M7 11v9H4v-9z" />
+      <path d="M7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7" />
+    </svg>
+  ),
+  lock: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  ),
   send: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M4 12 20 4l-5 16-3-7-8-1Z" />

@@ -11,11 +11,13 @@ import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
 
 /**
- * 사용자 화면(멤버가 아닌 사람이 보는 프로젝트) — 두 층:
+ * 사용자 화면 = 멤버가 아닌 사람이 보는 공개회의실 — 두 층:
  *   머리(앱스토어 한 줄처럼): 아이콘(누르면 데모 열림) · 이름 · 상태(회의 중 · 써보고 싶어요 N) · [열기|받기]
  *                              상태 줄에 작게 써보고 싶어요(멤버면 방 열기) · 함께하기(빈 자리가 있으면 — 역할 고르기 시트)
- *   칸: 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면을 골라 "고치자" → 채팅에 건의) · 채팅(회의 중이면 회의실 먼저)
- * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 회의 중 → 채팅, 고르는 중인 후보 → 업데이트, 그 밖 → 업데이트(없으면 채팅).
+ *   칸: 무대(구조도 화면 하나를 크게 — 멤버가 띄운 화면 · 공감 많은 의견 고정 · 실시간 채팅, 회의 중이면 회의실 먼저)
+ *       · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면·구역마다 "고치자" → 채팅에 건의)
+ * 멤버는 같은 공개회의실을 방 안 "공개회의실" 공간에서 본다(Updates·PublicChat을 같이 쓰고 회의 열기·요청이 더해짐).
+ * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 고르는 중인 후보가 있고 회의가 없으면 업데이트, 그 밖 → 무대.
  */
 
 type Tab = "updates" | "map" | "chat";
@@ -76,11 +78,12 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
   const openDemo = () => void requestApi.tried(id).catch(() => {});
   const tabs: { id: Tab; label: string }[] = [
+    { id: "chat", label: "무대" },
     { id: "updates", label: "업데이트" },
     ...(view && view.screens.length > 0 ? [{ id: "map" as const, label: "구조도" }] : []),
-    { id: "chat", label: "채팅" },
   ];
-  const first: Tab = view?.meeting ? "chat" : view?.round || (view?.updates.length ?? 0) > 0 ? "updates" : "chat";
+  // 무대(구조도 화면 + 실시간 채팅)부터. 고르는 중인 후보가 있고 회의가 없으면 업데이트부터.
+  const first: Tab = !view?.meeting && view?.round?.status === "open" ? "updates" : "chat";
   const current = tab ?? first;
 
   return (
@@ -142,24 +145,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
             <div className="shrink-0 pt-4">
               <GroupTabs items={tabs} value={current} onPick={setTab} />
             </div>
-            {current === "updates" && (
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10 pt-4">
-                {view.round && <RoundPane cardId={id} />}
-                {view.updates.length > 0 ? (
-                  <ul className="divide-y divide-line">
-                    {view.updates.map((u, i) => (
-                      <li key={i} className="flex items-baseline gap-3 py-3 text-[15px]">
-                        <span className="w-14 shrink-0 text-[13px] text-marigold">{UPDATE_LABEL[u.kind] ?? "소식"}</span>
-                        <span className="min-w-0 flex-1">{u.text}</span>
-                        <span className="shrink-0 text-[12px] text-muted">{day(u.at)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  !view.round && <p className="py-10 text-center text-[14px] text-muted">아직 업데이트 없음</p>
-                )}
-              </div>
-            )}
+            {current === "updates" && <Updates cardId={id} view={view} round={Boolean(view.round)} />}
             {current === "map" && (
               <PublicMap
                 screens={view.screens}
@@ -169,7 +155,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                 }}
               />
             )}
-            {current === "chat" && <PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onMeeting={() => setMeeting(true)} />}
+            {current === "chat" && <PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onFix={setFixing} onMeeting={() => setMeeting(true)} screens={view.screens} />}
           </>
         )}
       </div>
@@ -189,6 +175,28 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
             ))}
           </ul>
         </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** 업데이트: 후보 투표 + 최근 반영·결정·회의. 방의 공개회의실(멤버)에서도 쓴다 — 멤버는 후보를 열 수 있어 늘 보인다. */
+export function Updates({ cardId, view, round }: { cardId: string; view: Pick<PublicView, "updates">; round: boolean }) {
+  return (
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10 pt-4">
+      {round && <RoundPane cardId={cardId} />}
+      {view.updates.length > 0 ? (
+        <ul className="divide-y divide-line">
+          {view.updates.map((u, i) => (
+            <li key={i} className="flex items-baseline gap-3 py-3 text-[15px]">
+              <span className="w-14 shrink-0 text-[13px] text-marigold">{UPDATE_LABEL[u.kind] ?? "소식"}</span>
+              <span className="min-w-0 flex-1">{u.text}</span>
+              <span className="shrink-0 text-[12px] text-muted">{day(u.at)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !round && <p className="py-10 text-center text-[14px] text-muted">업데이트 없음</p>
       )}
     </div>
   );
@@ -247,8 +255,142 @@ function PublicMap({ screens, onFix }: { screens: PublicScreenView[]; onFix: (re
   );
 }
 
-/** 채팅: 회의 중이면 위에 회의실 들어가기, 아래는 늘 열린 공개 채팅(3초마다 새 글). 멤버는 글을 눌러 요청으로·숨기기. */
-function PublicChat({ cardId, fixing, onFixed, onMeeting }: { cardId: string; fixing: RoomRef | null; onFixed: () => void; onMeeting: () => void }) {
+/** 무대: 구조도 화면 하나를 크게. 멤버가 띄운 화면을 따라가다가, 넘기면 내 것만 바뀐다. 멤버는 지금 화면을 "띄우기". */
+function Stage({ cardId, screens, stage, isHost, big, onFix, onStaged }: { cardId: string; screens: PublicScreenView[]; stage: string; isHost: boolean; big: boolean; onFix: (ref: RoomRef) => void; onStaged: () => void }) {
+  const [own, setOwn] = useState<string | null>(null);
+  const shownId = own ?? (screens.some((x) => x.id === stage) ? stage : screens[0]?.id);
+  const index = Math.max(0, screens.findIndex((x) => x.id === shownId));
+  const shown = screens[index];
+  if (!shown) return null;
+  const step = (d: number) => setOwn(screens[(index + d + screens.length) % screens.length].id);
+  const staged = shown.id === stage;
+  return (
+    <section aria-label="무대" className={`flex flex-col items-center justify-center gap-2 bg-surface px-1 py-3 ${big ? "min-h-0 flex-1" : "shrink-0 border-y border-line"}`}>
+      <div className="flex w-full items-center">
+        <button aria-label="이전 화면" className="flex h-11 w-11 items-center justify-center text-muted" onClick={() => step(-1)}>
+          <Icon.back className="h-5 w-5" />
+        </button>
+        <div className="flex min-w-0 flex-1 justify-center">
+          <span className={`block aspect-[9/16] overflow-hidden rounded-2xl border border-line bg-night ${big ? "h-[min(72dvh,760px)]" : "h-[min(26dvh,420px)]"}`}>
+            {shown.image && (
+              // eslint-disable-next-line @next/next/no-img-element -- 정적 내보내기·외부 원본이라 next/image를 쓰지 않는다
+              <img src={shown.image} alt={shown.label} className="h-full w-full object-cover object-top" />
+            )}
+          </span>
+        </div>
+        <button aria-label="다음 화면" className="flex h-11 w-11 rotate-180 items-center justify-center text-muted" onClick={() => step(1)}>
+          <Icon.back className="h-5 w-5" />
+        </button>
+      </div>
+      <div className="flex items-center gap-3 text-[13px]">
+        {staged && <span className="h-1.5 w-1.5 rounded-full bg-marigold" aria-label="띄움" />}
+        <span>{shown.label}</span>
+        <button className="rounded-full border border-marigold px-3 py-1 text-[12px] text-marigold" onClick={() => onFix({ kind: "screen", id: shown.id, label: shown.label })}>
+          고치자
+        </button>
+        {isHost && !staged && (
+          <button className="rounded-full border border-line px-3 py-1 text-[12px]" onClick={() => void chatApi.stage(cardId, shown.id).then(() => (setOwn(null), onStaged()), () => {})}>
+            띄우기
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** 공감 버튼(남의 글에만). */
+function Like({ count, on, own, onClick }: { count: number; on: boolean; own: boolean; onClick: () => void }) {
+  if (own) return count > 0 ? <span className="shrink-0 px-2 text-[12px] tabular-nums text-muted">공감 {count}</span> : null;
+  return (
+    <button aria-label="공감" aria-pressed={on} className={`flex h-9 min-w-11 shrink-0 items-center justify-end gap-1 text-[12px] tabular-nums ${on ? "text-marigold" : "text-muted"}`} onClick={onClick}>
+      <Icon.agree className="h-4 w-4" />
+      {count > 0 ? count : ""}
+    </button>
+  );
+}
+
+/** 공감 많은 의견(위에 고정, 많은 순 3개). 멤버는 눌러 요청으로. 작업실에서도 쓴다. */
+function TopList({ top, isHost, onPick }: { top: ChatState["top"]; isHost: boolean; onPick: (m: ChatMessageView) => void }) {
+  if (top.length === 0) return null;
+  return (
+    <ul aria-label="공감 많은 의견" className="mx-4 mt-3 shrink-0 divide-y divide-line rounded-2xl border border-marigold px-3">
+      {top.map((m) => (
+        <li key={m.id}>
+          <button className="flex min-h-10 w-full items-center gap-3 py-1 text-left text-[14px]" disabled={!isHost} onClick={() => onPick(m)}>
+            <span className="flex w-10 shrink-0 items-center gap-1 text-[12px] tabular-nums text-marigold">
+              <Icon.agree className="h-4 w-4" />
+              {m.likes}
+            </span>
+            <span className="line-clamp-1 min-w-0 flex-1">
+              {m.ref && <span className="mr-1.5 text-[12px] text-muted">{m.ref.label} ·</span>}
+              {m.text}
+            </span>
+            {isHost && <span className="shrink-0 text-[13px] text-marigold">요청으로</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 작업실 맨 위: 공개회의실에서 공감 많은 의견. 30초마다. 없으면 아무것도 안 보인다. */
+export function TopAgreed({ cardId }: { cardId: string }) {
+  const [state, setState] = useState<ChatState | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const load = () => chatApi.get(cardId, Date.now()).then((next) => alive && setState(next), () => {});
+    void load();
+    const timer = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [cardId, tick]);
+  if (!state || state.top.length === 0) return null;
+  return (
+    <div className="shrink-0">
+      <h3 className="px-4 pt-1 text-[13px] font-semibold text-marigold">공개회의실 의견</h3>
+      <TopList
+        top={state.top}
+        isHost={state.isHost}
+        onPick={(m) =>
+          void chatApi.request(cardId, m.id).then(
+            () => setTick((t) => t + 1),
+            (caught) => setError(caught),
+          )
+        }
+      />
+      <div className="px-4">
+        <ErrorLine error={error} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 공개회의실 가운데: 무대(구조도 화면) + 공감 많은 의견 + 실시간 채팅(3초마다 새 글).
+ * screens를 주면 무대, chat=false면 무대만(넓은 화면 가운데), screens 없이 주면 채팅만(넓은 화면 옆 칸).
+ * 회의 중이면 위에 회의실 들어가기. 멤버는 글을 눌러 요청으로·숨기기, 화면을 무대에 띄우기.
+ */
+export function PublicChat({
+  cardId,
+  fixing,
+  onFixed,
+  onFix,
+  onMeeting,
+  screens,
+  chat = true,
+}: {
+  cardId: string;
+  fixing: RoomRef | null;
+  onFixed: () => void;
+  onFix?: (ref: RoomRef) => void;
+  onMeeting: () => void;
+  screens?: PublicScreenView[];
+  chat?: boolean;
+}) {
   const [state, setState] = useState<ChatState | null>(null);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [tick, setTick] = useState(0);
@@ -262,10 +404,11 @@ function PublicChat({ cardId, fixing, onFixed, onMeeting }: { cardId: string; fi
   useEffect(() => {
     let alive = true;
     const load = () =>
-      chatApi.get(cardId, lastAt).then(
+      chatApi.get(cardId, chat ? lastAt : Date.now()).then(
         (next) => {
           if (!alive) return;
           setState(next);
+          if (!chat) return;
           setMessages((old) => {
             const hidden = new Set(next.hiddenIds);
             const merged = [...old, ...next.messages.filter((m) => !old.some((o) => o.id === m.id))];
@@ -281,7 +424,7 @@ function PublicChat({ cardId, fixing, onFixed, onMeeting }: { cardId: string; fi
       alive = false;
       clearInterval(timer);
     };
-  }, [cardId, lastAt, tick]);
+  }, [cardId, lastAt, tick, chat]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -313,59 +456,81 @@ function PublicChat({ cardId, fixing, onFixed, onMeeting }: { cardId: string; fi
     }
   }
 
+  async function like(m: ChatMessageView) {
+    try {
+      await chatApi.like(cardId, m.id);
+      setTick((t) => t + 1);
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  const liked = new Set(state?.liked ?? []);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {state?.meeting && (
-        <button className="mx-4 mt-3 flex shrink-0 items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={onMeeting}>
+      {chat && state?.meeting && (
+        <button className="mx-4 mb-3 mt-1 flex shrink-0 items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={onMeeting}>
           <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
           <span className="min-w-0 flex-1 truncate text-[15px]">{state.meeting.title}</span>
           <span className="shrink-0 text-[14px] text-marigold">들어가기</span>
         </button>
       )}
-      <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
-        {messages.map((m) => (
-          <li key={m.id} className={`flex flex-col items-start ${m.hidden ? "opacity-40" : ""}`}>
-            <span className="mb-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-              {m.name}
-              {m.host && <span className="text-marigold">멤버</span>}
-              <span>{time(m.at)}</span>
-            </span>
-            <button
-              className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-left text-[15px] ${m.kind === "suggest" ? "border border-marigold" : m.own ? "bg-marigold/20" : "bg-surface"}`}
-              disabled={!state?.isHost}
-              onClick={() => setPicked(m)}
-            >
-              {m.kind === "suggest" && <span className="mr-1.5 text-[12px] font-semibold text-marigold">건의</span>}
-              {m.ref && <span className="mr-1.5 text-[12px] text-muted">{m.ref.label} ·</span>}
-              {m.text}
-              {m.requestId && <span className="ml-1.5 text-[12px] text-marigold">요청됨</span>}
-            </button>
-          </li>
-        ))}
-        <div ref={end} />
-      </ul>
-      <div className="shrink-0 space-y-2 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
-        <ErrorLine error={error} />
-        {fixing && (
-          <p className="flex items-center gap-2 text-[13px] text-marigold">
-            <span className="min-w-0 flex-1 truncate">고치자 · {fixing.label}</span>
-            <button aria-label="대상 빼기" onClick={onFixed}>
-              <Icon.close className="h-4 w-4" />
-            </button>
-          </p>
-        )}
-        <div className="flex gap-2">
-          {!fixing && (
-            <Chip on={suggest} onClick={() => setSuggest((v) => !v)}>
-              건의
-            </Chip>
-          )}
-          <input className={`${inputClass} flex-1`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()} />
-          <Button className="h-12" disabled={!text.trim()} onClick={send}>
-            보내기
-          </Button>
-        </div>
-      </div>
+      {screens && screens.length > 0 && state && (
+        <Stage cardId={cardId} screens={screens} stage={state.stage} isHost={state.isHost} big={!chat} onFix={onFix ?? (() => {})} onStaged={() => setTick((t) => t + 1)} />
+      )}
+      {!chat && <ErrorLine error={error} />}
+      {chat && (
+        <>
+          {state && <TopList top={state.top} isHost={state.isHost} onPick={setPicked} />}
+          <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+            {messages.map((m) => (
+              <li key={m.id} className={`flex items-start gap-2 ${m.hidden ? "opacity-40" : ""}`}>
+                <div className="flex min-w-0 flex-1 flex-col items-start">
+                  <span className="mb-0.5 flex items-center gap-1.5 text-[12px] text-muted">
+                    {m.name}
+                    {m.host && <span className="text-marigold">멤버</span>}
+                    <span>{time(m.at)}</span>
+                  </span>
+                  <button
+                    className={`max-w-full whitespace-pre-wrap rounded-2xl px-3 py-2 text-left text-[15px] ${m.kind === "suggest" ? "border border-marigold" : m.own ? "bg-marigold/20" : "bg-surface"}`}
+                    disabled={!state?.isHost}
+                    onClick={() => setPicked(m)}
+                  >
+                    {m.kind === "suggest" && <span className="mr-1.5 text-[12px] font-semibold text-marigold">건의</span>}
+                    {m.ref && <span className="mr-1.5 text-[12px] text-muted">{m.ref.label} ·</span>}
+                    {m.text}
+                    {m.requestId && <span className="ml-1.5 text-[12px] text-marigold">요청됨</span>}
+                  </button>
+                </div>
+                {!m.hidden && <Like count={state?.likes[m.id] ?? 0} on={liked.has(m.id)} own={m.own} onClick={() => void like(m)} />}
+              </li>
+            ))}
+            <div ref={end} />
+          </ul>
+          <div className="shrink-0 space-y-2 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+            <ErrorLine error={error} />
+            {fixing && (
+              <p className="flex items-center gap-2 text-[13px] text-marigold">
+                <span className="min-w-0 flex-1 truncate">고치자 · {fixing.label}</span>
+                <button aria-label="대상 빼기" onClick={onFixed}>
+                  <Icon.close className="h-4 w-4" />
+                </button>
+              </p>
+            )}
+            <div className="flex gap-2">
+              {!fixing && (
+                <Chip on={suggest} onClick={() => setSuggest((v) => !v)}>
+                  건의
+                </Chip>
+              )}
+              <input className={`${inputClass} flex-1`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()} />
+              <Button className="h-12" disabled={!text.trim()} onClick={send}>
+                보내기
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
       {picked && (
         <Sheet open onClose={() => setPicked(null)}>
           <div className="space-y-2">
