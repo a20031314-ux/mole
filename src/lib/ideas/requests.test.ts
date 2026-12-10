@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { briefText, cleanRequestText, mergeRequests, rankRequests, refContext, requestScore, type RoomRequest } from "./requests.ts";
+import { briefText, cleanRequestText, groupPrompt, mergeRequests, parseGroups, rankRequests, refContext, requestScore, type RoomRequest } from "./requests.ts";
 import type { StructureFeatureView, StructureScreenView } from "./room.ts";
 
 const NOW = Date.UTC(2026, 11, 11, 3);
@@ -60,6 +60,16 @@ test("묶기: 대표 밑으로만, 대표를 묶으면 그 밑 의견도 같이,
   const freed = mergeRequests(merged.value, "c", "");
   assert.ok(freed.ok);
   assert.equal(freed.value[2].parent, null);
+});
+
+test("AI 묶음 답: 번호를 id로, 한 요청은 한 묶음에만, 틀린 번호는 버림", () => {
+  const open = [req("a"), req("b"), req("c"), req("d")];
+  assert.deepEqual(parseGroups('{"groups":[{"into":0,"ids":[1,1,0,7]},{"into":1,"ids":[2]},{"into":2,"ids":[3]}]}', open), [
+    { into: "a", ids: ["b"] },
+    { into: "c", ids: ["d"] },
+  ]);
+  assert.deepEqual(parseGroups("없음", open), []);
+  assert.match(groupPrompt("mole", open), /\[3\] 요청 d/);
 });
 
 const features = [

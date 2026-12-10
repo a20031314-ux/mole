@@ -10,6 +10,7 @@ import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { CardLookEditor } from "./CardLookEditor";
 import { ProjectTile } from "./ProjectTile";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
+import { MeetPane, MeetingScreen } from "./Meeting";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -22,10 +23,11 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
  * 앱(네이티브)은 사람을 잇는 데 집중: 구조도 세 칸 대신 "작업실" 링크(웹에서 같은 방)를 둔다. 데모는 앱에서도.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
  * 요청: 누구나 남기고 공감, 멤버가 맡아 작업 요청서를 자기 에이전트에 붙인다(Requests.tsx).
+ * 회의: 공개회의실 열기·들어가기·지난 기록(Meeting.tsx). 멤버가 아니어도 공개 화면의 "회의 중"으로 들어온다.
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
-type Section = "demo" | MapSection | "chat" | "requests" | "tasks" | "log" | "setup";
+type Section = "demo" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
 const SOFTWARE_ONLY: Section[] = ["demo", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = ["screens", "features", "whole"];
@@ -36,6 +38,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "whole", label: "전체" },
   { id: "chat", label: "대화" },
   { id: "requests", label: "요청" },
+  { id: "meet", label: "회의" },
   { id: "tasks", label: "할 일" },
   { id: "log", label: "기록" },
   { id: "setup", label: "설정" },
@@ -98,6 +101,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [reqVersion, setReqVersion] = useState(0);
+  const [meeting, setMeeting] = useState(false);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -188,6 +192,8 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
+      {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
+      {meeting && <MeetingScreen cardId={id} onClose={() => setMeeting(false)} />}
       {asking && (
         <Sheet open onClose={() => setAsking(null)}>
           <RequestForm
@@ -624,6 +630,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const [view, setView] = useState<PublicView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [meeting, setMeeting] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -674,6 +681,13 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                 {card.look?.line && <p className="mt-0.5 text-[14px] text-muted">{card.look.line}</p>}
               </div>
             </div>
+            {view.meeting && (
+              <button className="flex w-full items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={() => setMeeting(true)}>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
+                <span className="min-w-0 flex-1 truncate text-[15px]">{view.meeting.title}</span>
+                <span className="shrink-0 text-[14px] text-marigold">회의 중</span>
+              </button>
+            )}
             {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
             {card.joined ? (
               <Button className="h-12 w-full" onClick={onJoined}>
@@ -731,6 +745,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
           </>
         )}
       </div>
+      {meeting && <MeetingScreen cardId={id} onClose={() => setMeeting(false)} />}
     </Overlay>
   );
 }

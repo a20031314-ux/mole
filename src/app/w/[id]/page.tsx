@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectTile } from "@/components/ideas/ProjectTile";
 import { WebShell } from "@/components/web/WebShell";
-import { webCard } from "@/lib/server/ideasWeb";
+import { webCard, webCardExtras } from "@/lib/server/ideasWeb";
 import { inWebTenant, tenantHref } from "@/lib/server/webPage";
 
 /**
- * 웹 프로젝트 페이지: 그림·이름·한 줄 → 데모 써보기 / 써보고 싶어요 → 소개 → 자리(역할마다 찬 수, 합류).
- * 합류·써보고 싶어요는 앱(/?card=)으로 — 로그인 뒤에도 그 카드가 열린다(lib/ideas/pending.ts).
+ * 웹 프로젝트 페이지: 그림·이름·한 줄 → (회의 중) → 데모 써보기 / 써보고 싶어요 → 소개 → 자리(역할마다 찬 수, 합류) → 요청 상위 3개.
+ * 합류·써보고 싶어요·회의 들어가기·요청 남기기는 앱(/?card=)으로 — 로그인 뒤에도 그 카드가 열린다(lib/ideas/pending.ts).
  * 공유 미리보기(카카오톡·검색)를 위해 서버에서 제목·설명을 채운다. 공개를 끄거나 보관되면 404.
  */
 export const dynamic = "force-dynamic";
@@ -35,6 +35,7 @@ export default async function Page({ params, searchParams }: Props) {
   return inWebTenant(search, async ({ config, tq, tenant }) => {
     const card = await webCard(id);
     if (!card) notFound();
+    const extras = await webCardExtras(card.id);
     const join = tenantHref("/", tq, { card: card.id });
     const demo = card.demo === "self" ? tenantHref("/", tq) : card.demo;
     const forming = card.status === "forming";
@@ -54,6 +55,14 @@ export default async function Page({ params, searchParams }: Props) {
               {card.look.line && <p className="mt-1 text-[15px] leading-relaxed text-muted">{card.look.line}</p>}
             </div>
           </header>
+
+          {extras.meeting && (
+            <a href={join} className="flex h-14 items-center gap-3 rounded-2xl border border-marigold px-4">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
+              <span className="min-w-0 flex-1 truncate text-[16px]">{extras.meeting.title}</span>
+              <span className="shrink-0 text-[15px] text-marigold">회의 중</span>
+            </a>
+          )}
 
           <div className="flex gap-2">
             {demo && (
@@ -92,6 +101,29 @@ export default async function Page({ params, searchParams }: Props) {
                   </li>
                 );
               })}
+            </ul>
+          </section>
+
+          <section>
+            <div className="mb-1 flex items-baseline justify-between">
+              <h2 className="text-[14px] text-muted">요청 {extras.openRequests > 0 ? extras.openRequests : ""}</h2>
+              <a href={join} className="text-[14px] text-marigold">
+                요청 남기기
+              </a>
+            </div>
+            <ul>
+              {extras.requests.map((r, i) => (
+                <li key={i} className="flex items-start gap-3 border-t border-line py-3.5">
+                  <span className="min-w-0 flex-1 text-[15px] leading-relaxed">
+                    {r.bug && <span className="mr-1.5 text-[13px] font-semibold text-marigold">오류</span>}
+                    {r.text}
+                  </span>
+                  <span className="shrink-0 pt-0.5 text-[13px] text-muted">
+                    공감 {r.likes}
+                    {r.same > 0 ? ` · 같은 의견 ${r.same}` : ""}
+                  </span>
+                </li>
+              ))}
             </ul>
           </section>
         </article>

@@ -132,6 +132,48 @@ export function refContext(ref: RoomRef | undefined, structure: { features: Stru
   return { files: [...files].slice(0, 30), actions: [...actions].slice(0, 40) };
 }
 
+// ── AI 묶음 제안(카드 만든 사람이 보고 누르면 묶임 — AI가 바로 묶지 않는다) ──
+
+export type MergeGroup = { into: string; ids: string[] };
+
+/** 열린 대표 요청만 번호로. */
+export function groupPrompt(project: string, open: RoomRequest[]): string {
+  return [
+    `프로젝트 "${project}"에 들어온 요청 목록입니다. 같은 것을 바라는 요청끼리 묶으세요.`,
+    "규칙: 표현만 다르고 바라는 변경이 같을 때만 묶습니다. 비슷한 화면을 말해도 바라는 게 다르면 묶지 마세요. 묶음마다 대표로 가장 분명한 요청 하나를 고르세요. 묶을 게 없으면 빈 목록.",
+    '답은 JSON만: {"groups":[{"into":대표 번호,"ids":[나머지 번호,...]}]}',
+    "",
+    ...open.map((r, i) => `[${i}] ${r.text.replace(/\n+/g, " ")}`),
+  ].join("\n");
+}
+
+/** AI 답 → 묶음(번호를 id로, 한 요청은 한 묶음에만, 자기 자신 빼고). 틀리면 빈 목록. */
+export function parseGroups(reply: string, open: RoomRequest[]): MergeGroup[] {
+  const json = /\{[\s\S]*\}/.exec(reply)?.[0];
+  if (!json) return [];
+  let body: unknown;
+  try {
+    body = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  const groups = (body as { groups?: unknown })?.groups;
+  if (!Array.isArray(groups)) return [];
+  const used = new Set<number>();
+  const ok = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < open.length;
+  return groups.flatMap((g) => {
+    const r = g as { into?: unknown; ids?: unknown };
+    if (!ok(r.into) || used.has(r.into)) return [];
+    const into = r.into;
+    const ids = (Array.isArray(r.ids) ? r.ids : []).filter((n): n is number => ok(n) && n !== into && !used.has(n));
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    used.add(into);
+    unique.forEach((n) => used.add(n));
+    return [{ into: open[into].id, ids: unique.map((n) => open[n].id) }];
+  });
+}
+
 const REF_KIND: Record<RoomRef["kind"], string> = { screen: "화면", part: "구역", feature: "기능", action: "동작" };
 
 /**

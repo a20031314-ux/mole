@@ -17,7 +17,7 @@
 다시 돌리면 글이 또 생긴다(처음부터는 서버를 새로 띄움 — 메모리 저장).
 출력(JSON): base, tenant, member, password
 """
-import hashlib, hmac, json, os, sys, urllib.error, urllib.request
+import hashlib, hmac, json, os, sys, urllib.error, urllib.request, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ideas_demo_art  # noqa: E402
@@ -221,5 +221,22 @@ for who in ("id_m01", "id_m05"):
     ideas("req.like", tok[who], id=oid, reqId=role["id"])
 ideas("req.like", tok["id_m07"], id=oid, reqId=find(rs, "다크 모드 말고 밝은 화면도 있었으면")["id"])
 ideas("req.take", tok["id_m03"], id=oid, reqId=role["id"])
+
+# 공개회의실 — 멤버가 열고, 누구나 채팅·건의. 진행자가 데모를 띄우고 글을 요청으로.
+ideas("meet.open", tok["id_m04"], id=oid, title="이번 주 요청 정리", streamUrl="")
+ideas("meet.demo", tok["id_m04"], id=oid, url="self")
+talk = [
+    ("id_m04", "chat", "이번 주는 카드에서 바로 데모 여는 것부터 볼게요"),
+    ("id_m01", "chat", "좋아요! 지금 띄운 데모로 눌러 볼게요"),
+    ("id_m06", "suggest", "목록에 데모 있는 프로젝트 표시가 있으면 좋겠어요"),
+    ("id_m08", "chat", "카드 열면 데모 버튼이 위에 있었으면"),
+    ("id_m02", "suggest", "회의 끝나면 요약을 알림으로 받고 싶어요"),
+    ("id_m03", "chat", "데모 버튼은 이번 주 안에 할 수 있어요"),
+]
+for who, kind, text in talk:
+    ideas("meet.say", tok[who], id=oid, text=text, kind=kind)
+    time.sleep(0.05)
+msgs = ideas("meet.get", tok["id_m04"], id=oid, since=0)["messages"]
+ideas("meet.request", tok["id_m04"], id=oid, msgId=next(m for m in msgs if m["text"].startswith("회의 끝나면"))["id"])
 
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

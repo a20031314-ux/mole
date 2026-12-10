@@ -2,6 +2,10 @@ import { cardStatusAt, type CardCategory, type CardLookKind, type IdeaCard } fro
 import type { Room } from "../ideas/room.ts";
 import { readCard, readCards } from "./ideasStore.ts";
 import { peekRooms, webCardIds } from "./roomStore.ts";
+import { rankRequests } from "../ideas/requests.ts";
+import { isLive } from "../ideas/meeting.ts";
+import { listRequests, readTried } from "./requestStore.ts";
+import { readMeeting } from "./meetingStore.ts";
 
 /**
  * 웹 둘러보기(/w)용 공개 카드 — 방에서 "웹에 공개"를 켠 카드만, 보관된 카드는 빼고.
@@ -83,4 +87,21 @@ export async function webCard(id: string, now = Date.now()): Promise<WebCard | n
   if (!card) return null;
   const [room] = await peekRooms([card.id]);
   return webCardOf(card, room, now);
+}
+
+/** 프로젝트 페이지 아래쪽: 열린 요청 상위 3개(글·공감·같은 의견, 이름 없이)와 지금 회의. */
+export type WebCardExtras = {
+  requests: { text: string; likes: number; same: number; bug: boolean }[];
+  openRequests: number;
+  meeting: { title: string } | null;
+};
+
+export async function webCardExtras(id: string, now = Date.now()): Promise<WebCardExtras> {
+  const [list, tried, meeting] = await Promise.all([listRequests(id), readTried(id), readMeeting(id)]);
+  const open = rankRequests(list, tried, now).filter((r) => r.request.status === "open" || r.request.status === "taken");
+  return {
+    requests: open.slice(0, 3).map((r) => ({ text: r.request.text, likes: r.request.likes.length, same: r.children.length, bug: r.request.kind === "bug" })),
+    openRequests: open.length,
+    meeting: isLive(meeting) ? { title: meeting.title } : null,
+  };
 }

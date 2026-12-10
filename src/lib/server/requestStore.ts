@@ -39,12 +39,12 @@ function patch(list: RoomRequest[], id: string, change: (r: RoomRequest) => Room
   return { ok: true, value: list.map((r) => (r.id === id ? change(r) : r)) };
 }
 
-/** 요청 남기기: 하루 10개까지. 오래된 끝난 요청부터 밀려난다. */
-export function addRequest(cardId: string, author: string, input: { text: unknown; kind: unknown; ref: unknown }, now = Date.now()) {
+/** 요청 남기기: 하루 10개까지(회의 진행자가 회의 글로 만드는 것은 빼고 — limit false). 오래된 끝난 요청부터 밀려난다. */
+export function addRequest(cardId: string, author: string, input: { text: unknown; kind: unknown; ref: unknown }, now = Date.now(), limit = true) {
   return update(cardId, (list) => {
     const text = cleanRequestText(input.text);
     if (!text.ok) return text;
-    if (requestsToday(list, author, now) >= REQUEST_LIMITS.perDay) return { ok: false, error: "TOO_MANY_POSTS" };
+    if (limit && requestsToday(list, author, now) >= REQUEST_LIMITS.perDay) return { ok: false, error: "TOO_MANY_POSTS" };
     const kind: RequestKind = REQUEST_KINDS.includes(input.kind as RequestKind) ? (input.kind as RequestKind) : "change";
     const ref = cleanRef(input.ref);
     const request: RoomRequest = { id: newId(), author, text: text.value, kind, ...(ref ? { ref } : {}), at: now, likes: [], parent: null, pinned: false, status: "open", taker: null, taskId: null };

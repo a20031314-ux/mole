@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { requestApi, type RequestView, type RequestsView } from "@/lib/ideas/client";
+import { requestApi, type MergeSuggestion, type RequestView, type RequestsView } from "@/lib/ideas/client";
 import type { RequestKind } from "@/lib/ideas/requests";
 import type { RoomRef } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "../ui";
 
 /**
  * 프로젝트 요청: 누구나 남기고 공감한다. 순서는 서버가 정한다(고정 → 오류 → 점수).
- * 카드 만든 사람: 묶기·고정·닫기. 멤버: 맡기 → 작업 요청서 복사(자기 에이전트에 붙임) → 끝냄.
+ * 카드 만든 사람: 묶기·고정·닫기, AI 묶음 제안(키 있을 때 — 보고 눌러야 묶임). 멤버: 맡기 → 작업 요청서 복사(자기 에이전트에 붙임) → 끝냄.
  * 방(멤버)과 공개 화면(누구나) 둘 다에서 쓴다.
  */
 
@@ -81,6 +81,7 @@ export function RequestList({ cardId, onRef, version = 0 }: { cardId: string; on
   const [busy, setBusy] = useState(false);
   const [merging, setMerging] = useState<RequestView | null>(null);
   const [showEnded, setShowEnded] = useState(false);
+  const [groups, setGroups] = useState<MergeSuggestion[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -116,6 +117,11 @@ export function RequestList({ cardId, onRef, version = 0 }: { cardId: string; on
   return (
     <div className="space-y-3">
       <RequestForm cardId={cardId} onSaved={setView} />
+      {view.aiReady && live.length > 1 && (
+        <Button tone="quiet" className="h-9 px-4 text-[13px]" disabled={busy} onClick={() => run(async () => setGroups((await requestApi.suggest(cardId)).groups))}>
+          AI 묶음 제안
+        </Button>
+      )}
       <ErrorLine error={error} />
       <ul className="space-y-2">{live.map(row)}</ul>
       {ended.length > 0 && (
@@ -125,6 +131,37 @@ export function RequestList({ cardId, onRef, version = 0 }: { cardId: string; on
           </button>
           {showEnded && <ul className="space-y-2">{ended.map(row)}</ul>}
         </>
+      )}
+      {groups && (
+        <Sheet open onClose={() => setGroups(null)}>
+          <div className="max-h-[70dvh] space-y-3 overflow-y-auto">
+            {groups.length === 0 && <p className="text-[14px] text-muted">묶을 요청이 없어요.</p>}
+            {groups.map((g) => (
+              <div key={g.into.id} className="space-y-2 rounded-2xl border border-line p-4">
+                <p className="text-[15px] font-semibold">{g.into.text}</p>
+                <ul className="space-y-1 border-l border-line pl-3 text-[14px] text-muted">
+                  {g.items.map((item) => (
+                    <li key={item.id}>{item.text}</li>
+                  ))}
+                </ul>
+                <Button
+                  className="h-9 w-full text-[13px]"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      let next: RequestsView | undefined;
+                      for (const item of g.items) next = await requestApi.merge(cardId, item.id, g.into.id);
+                      setGroups((old) => old?.filter((x) => x.into.id !== g.into.id) ?? null);
+                      return next;
+                    })
+                  }
+                >
+                  묶기
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Sheet>
       )}
       {merging && (
         <Sheet open onClose={() => setMerging(null)}>

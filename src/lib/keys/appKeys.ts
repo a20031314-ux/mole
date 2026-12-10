@@ -7,8 +7,8 @@ import type { KeySpec } from "@community/core/keys.ts";
 export const APP_KEYS: readonly KeySpec[] = [
   {
     name: "ANTHROPIC_API_KEY", kind: "secret", need: "feature", group: "학습 AI", service: "Anthropic",
-    purpose: "학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기). 구매자 키, 사용료 구매자 부담",
-    without: "그 버튼들이 숨음(교재 회독 자체는 키 없이 됨)",
+    purpose: "학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기), 아이디어 요청 묶음 제안·회의 요청 초안·회의 요약(글 정리). 구매자 키, 사용료 구매자 부담",
+    without: "그 버튼들이 숨음(교재 회독·요청 묶기·회의 요약은 손으로 됨)",
     issue: { how: "Claude Console → API Keys", url: "https://console.anthropic.com" },
     format: "sk-ant-…", pattern: "^sk-ant-",
     storeIn: "vault", check: "anthropic",
@@ -17,6 +17,11 @@ export const APP_KEYS: readonly KeySpec[] = [
   {
     name: "LEARN_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI", service: "Anthropic",
     purpose: "사진 읽기에 쓰는 모델", without: "claude-sonnet-5-5",
+    storeIn: "vault",
+  },
+  {
+    name: "IDEAS_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI", service: "Anthropic",
+    purpose: "아이디어 모듈 글 정리(요청 묶음·회의 초안·요약)에 쓰는 모델", without: "claude-haiku-5-5",
     storeIn: "vault",
   },
   {

@@ -3,6 +3,7 @@ import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
 import type { RequestKind, RequestStatus } from "./requests";
+import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
@@ -108,6 +109,7 @@ export type PublicView = {
   waiting: boolean;
   contributions: { account: string; name: string; merge: number; task: number; decision: number }[];
   demoUrl: string;
+  meeting: { title: string; startedAt: number } | null;
 };
 
 export type RequestView = {
@@ -127,7 +129,8 @@ export type RequestView = {
   people: number;
   triedPeople: number;
 };
-export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean };
+export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean };
+export type MergeSuggestion = { into: { id: string; text: string }; items: { id: string; text: string }[] };
 
 export const requestApi = {
   list: (id: string) => call<RequestsView>("req.list", { id }),
@@ -139,6 +142,48 @@ export const requestApi = {
   take: (id: string, reqId: string) => call<RequestsView>("req.take", { id, reqId }),
   brief: (id: string, reqId: string) => call<{ text: string }>("req.brief", { id, reqId }),
   tried: (id: string) => call<{ ok: true }>("tried", { id }),
+  suggest: (id: string) => call<{ groups: MergeSuggestion[] }>("req.suggest", { id }),
+};
+
+// ── 공개회의실 ──
+
+export type MeetingView = {
+  id: string;
+  title: string;
+  streamUrl: string;
+  embed: string;
+  startedAt: number;
+  endedAt: number | null;
+  demoUrl: string;
+  summary: string;
+  requests: number;
+  muted: boolean;
+  drafts: MeetingDraft[];
+};
+export type MeetingMessageView = { id: string; text: string; at: number; kind: MeetingKind; name: string; own: boolean; requestId: string | null; hidden: boolean; host: boolean };
+export type MeetingState = {
+  meeting: MeetingView | null;
+  messages: MeetingMessageView[];
+  hiddenIds: string[];
+  isHost: boolean;
+  aiReady: boolean;
+  records: MeetingRecord[] | null;
+  previews: { label: string; url: string }[];
+};
+
+export const meetApi = {
+  get: (id: string, since: number, records = false) => call<MeetingState>("meet.get", { id, since, records }),
+  open: (id: string, title: string, streamUrl: string) => call<{ ok: true }>("meet.open", { id, title, streamUrl }),
+  say: (id: string, text: string, kind: MeetingKind) => call<{ ok: true }>("meet.say", { id, text, kind }),
+  hide: (id: string, msgId: string, hidden: boolean) => call<{ ok: true }>("meet.hide", { id, msgId, hidden }),
+  mute: (id: string, msgId: string) => call<{ ok: true }>("meet.mute", { id, msgId, on: true }),
+  demo: (id: string, url: string) => call<{ ok: true }>("meet.demo", { id, url }),
+  request: (id: string, msgId: string) => call<{ ok: true }>("meet.request", { id, msgId }),
+  draft: (id: string) => call<{ ok: true }>("meet.draft", { id }),
+  acceptDraft: (id: string, draftId: string, text: string) => call<{ ok: true }>("meet.draft.accept", { id, draftId, text }),
+  dropDraft: (id: string, draftId: string) => call<{ ok: true }>("meet.draft.drop", { id, draftId }),
+  close: (id: string, summary: string) => call<{ ok: true }>("meet.close", { id, summary }),
+  summary: (id: string, meetingId: string, summary: string) => call<{ ok: true }>("meet.summary", { id, meetingId, summary }),
 };
 
 export const roomApi = {
