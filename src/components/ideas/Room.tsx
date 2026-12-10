@@ -12,8 +12,6 @@ import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { RoundPane } from "./Round";
 import { GroupTabs } from "./GroupTabs";
-import { SetupPane } from "./SetupPane";
-import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -27,14 +25,12 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
  *   만들기: 할 일 · 화면 · 기능 · 전체(구조도)   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
  *   기록:   결정·기여·타임라인
  * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
- * 시작 단계(편집 환경 → 저장소 → 데모 → 구조도, SetupPane)가 남은 방은 처음 열면 "시작"부터, 큰 칸 위에 "시작 n/4" 줄.
- * "코드 없는 프로젝트"로 접으면 설정에서 다시 켤 수 있다.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
  * 요청(Requests.tsx) · 회의(Meeting.tsx) · 후보(Round.tsx)는 공개 화면에서도 쓴다.
  * 공개 화면(멤버가 아닌 사람): 위 큰 칸 소개 · 후보 · 요청.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
+type Section = "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
 type Group = "try" | "talk" | "make" | "log";
 const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
@@ -57,7 +53,6 @@ const SUB_LABEL: Record<Section, string> = {
   whole: "전체",
   log: "기록",
   setup: "설정",
-  start: "시작",
 };
 const groupOf = (s: Section): Group | null => GROUPS.find((g) => g.subs.includes(s))?.id ?? null;
 
@@ -108,19 +103,13 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
   const [picked, setSection] = useState<Section | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
-  // 구조도에서 누른 화면 — 데모를 그 탭으로 연다.
-  const [demoScreen, setDemoScreen] = useState<{ open: string; label: string } | null>(null);
   const [asking, setAsking] = useState<RoomRef | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
   const native = Capacitor.isNativePlatform();
   const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s));
-  const setupInput = view ? { ...view.room, hasStructure: Boolean(view.structure) } : null;
-  const starting = Boolean(setupInput && showSetup(setupInput));
-  const setupDone = setupInput ? SETUP_STEPS.filter((s) => setupState(setupInput)[s]).length : 0;
-  const section: Section =
-    picked && (picked === "setup" || (picked === "start" && starting) || allowed(picked)) ? picked : starting ? "start" : software ? "demo" : "requests";
+  const section: Section = picked && (picked === "setup" || allowed(picked)) ? picked : software ? "demo" : "requests";
   const group = groupOf(section);
   const groups = GROUPS.map((g) => ({ ...g, subs: g.subs.filter(allowed) })).filter((g) => g.subs.length > 0);
   const subs = groups.find((g) => g.id === group)?.subs ?? [];
@@ -176,17 +165,12 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   }
 
   const go = (next: Section, target: string | null) => {
-    if (next !== "demo") setDemoScreen(null);
     setSection(next);
     setFocus(target);
     const g = groupOf(next);
     if (g) setLastSub((x) => ({ ...x, [g]: next }));
   };
-  const openDemo = (screen: { open: string; label: string }) => {
-    setDemoScreen(screen);
-    go("demo", null);
-  };
-  const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking, demo: view.room.demoUrl ? openDemo : null } : null;
+  const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking } : null;
   const openRef = (ref: RoomRef) => {
     if (ref.kind === "screen") go("screens", ref.id);
     else go("features", ref.id);
@@ -199,21 +183,13 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       title={view?.card.title ?? ""}
       onClose={onClose}
       action={
-        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? (starting ? "start" : software ? "demo" : "requests") : "setup", null)}>
+        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? (software ? "demo" : "requests") : "setup", null)}>
           <Icon.more className="h-6 w-6" />
         </button>
       }
     >
       {section !== "setup" && (
         <>
-          {starting && section !== "start" && (
-            <button className="mx-4 mb-2 flex h-10 shrink-0 items-center justify-between rounded-xl border border-marigold/60 px-4 text-[14px]" onClick={() => go("start", null)}>
-              <span className="font-semibold text-marigold">시작</span>
-              <span className="tabular-nums text-muted">
-                {setupDone} / {SETUP_STEPS.length}
-              </span>
-            </button>
-          )}
           <GroupTabs
             items={groups}
             value={group}
@@ -244,8 +220,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       <div className="px-4">
         <ErrorLine error={error} />
       </div>
-      {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
-      {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
+      {view && section === "demo" && <DemoPane view={view} busy={busy} run={run} />}
       {view && section === "round" && (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
           <RoundPane cardId={id} />
@@ -546,11 +521,6 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
         >
           이 프로젝트에서 빠지기
         </button>
-      )}
-      {view.room.setup.skip && (
-        <Button tone="quiet" className="h-10 w-full" disabled={busy} onClick={() => run(() => roomApi.setup(id, { skip: false }))}>
-          시작 단계 다시 보기
-        </Button>
       )}
       <section className="space-y-2">
         <h3 className="text-[13px] text-muted">웹 공개</h3>
