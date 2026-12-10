@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { copyText } from "@/lib/copy";
+import { useWide } from "@/lib/wide";
 import { ApiError } from "@community/core/api.ts";
 import { AccountRequestError } from "@community/core/account/client.ts";
 
@@ -93,12 +94,14 @@ export function Chip({ on, children, onClick }: { on: boolean; children: ReactNo
 
 /** 아래에서 올라오는 시트(신고·메뉴). */
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  // 넓은 화면(PC 웹)에서는 아래에서 올라오는 대신 오른쪽 옆 칸으로(lib/wide.ts).
+  const wide = useWide();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex bg-black/60 ${wide ? "justify-end" : "items-end justify-center"}`} onClick={onClose}>
       <div
         role="dialog"
-        className="w-full max-w-md rounded-t-3xl border-t border-line bg-surface px-5 pb-8 pt-5"
+        className={wide ? "h-dvh w-full max-w-[440px] overflow-y-auto border-l border-line bg-surface px-6 pb-8 pt-6" : "w-full max-w-md rounded-t-3xl border-t border-line bg-surface px-5 pb-8 pt-5"}
         onClick={(event) => event.stopPropagation()}
       >
         {children}

@@ -26,6 +26,7 @@ import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant }
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
+import { useWide } from "@/lib/wide";
 
 type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
@@ -82,6 +83,7 @@ export function App() {
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  const wide = useWide();
 
   useEffect(() => {
     void loadTenantConfig();
@@ -159,8 +161,36 @@ export function App() {
   // 본인인증은 데이팅(추천·좋아요)에만 건다.
   const locked = dating && verify?.required && verify.state !== "verified";
 
+  // 하단 탭(휴대폰·앱) / 왼쪽 아이콘 막대(PC 넓은 화면). 같은 탭, 같은 순서, 아이콘만.
+  const nav = (
+    <nav
+      style={wide ? undefined : { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+      className={wide ? "flex w-[72px] shrink-0 flex-col items-center gap-2 border-r border-line py-5" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
+      aria-label="탭"
+    >
+      {TABS.map((t) => {
+        const on = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            aria-label={t.label}
+            title={t.label}
+            aria-current={on ? "page" : undefined}
+            onClick={() => setTab(t.id)}
+            className={`flex justify-center ${wide ? `h-12 w-12 items-center rounded-xl ${on ? "bg-surface" : ""}` : "py-2"} ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
+          >
+            {t.icon(on)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
+    <div className={wide ? "flex h-dvh w-full" : "mx-auto flex h-dvh w-full max-w-md flex-col"}>
+      {wide && nav}
+      {/* 넓은 화면: 탭 내용은 가운데 읽기 좋은 폭(프로젝트 방처럼 넓게 쓰는 화면은 스스로 넓힌다). */}
+      <div className={wide ? "mx-auto flex h-dvh min-w-0 max-w-2xl flex-1 flex-col" : "contents"}>
       {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
       <header className={`flex items-baseline justify-between px-5 pb-3 ${tenant.config.demo ? "pt-3" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
         <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
@@ -188,23 +218,9 @@ export function App() {
         </>
       )}
 
-      <nav style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2" aria-label="탭">
-        {TABS.map((t) => {
-          const on = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              aria-label={t.label}
-              title={t.label}
-              aria-current={on ? "page" : undefined}
-              onClick={() => setTab(t.id)}
-              className={`flex justify-center py-2 ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
-            >
-              {t.icon(on)}
-            </button>
-          );
-        })}
-      </nav>
+      </div>
+
+      {!wide && nav}
 
       {chat && (
         <ChatRoom
