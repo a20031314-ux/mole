@@ -230,3 +230,18 @@ export function neighbors(edges: { from: string; to: string }[], id: string): Se
   }
   return out;
 }
+
+/**
+ * 데모에서 그 화면을 여는 주소: 데모 주소(가게 쿼리 t 등은 그대로)에 화면의 open 쿼리(`?tab=ideas`)를 덮어쓴다.
+ * 데모 주소가 이상하면 그대로 돌려준다.
+ */
+export function demoAddress(base: string, open: string): string {
+  if (!base || !open) return base;
+  try {
+    const url = new URL(base);
+    for (const [key, value] of new URLSearchParams(open)) url.searchParams.set(key, value);
+    return url.toString();
+  } catch {
+    return base;
+  }
+}

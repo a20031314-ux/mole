@@ -61,7 +61,7 @@ function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryI
 /**
  * 앱 틀: 로그인(손님 모드면 로그인 화면 없이 손님 계정을 바로 만듦) → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
  * 프로필: 데이팅·모임이 켜진 가게는 성별·나이·지역·사진, 아니면 이름만(lib/modules.ts needsDatingProfile).
- * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다.
+ * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다. 처음 탭만 주소 `?tab=`로 고를 수 있다.
  */
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
@@ -72,7 +72,8 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
-  const [picked, setTab] = useState<Tab | null>(null);
+  // `/?tab=<탭 id>`로 열면 그 탭부터(구조도에서 화면을 눌러 데모를 그 탭으로 열 때). 없는 탭이면 무시.
+  const [picked, setTab] = useState<Tab | null>(() => (typeof window === "undefined" ? null : (new URLSearchParams(window.location.search).get("tab") as Tab | null)));
   // 웹 공개 페이지에서 "자리 잡기"로 왔으면(`/?card=`) 아이디어 탭부터 — 카드는 아이디어 탭이 연다.
   const [cardLink] = useState(() => (typeof window === "undefined" ? null : rememberCardFromUrl()));
   useEffect(() => clearCardFromUrl(), []);
