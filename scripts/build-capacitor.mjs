@@ -42,6 +42,8 @@ const MOVED_FOR_BUILD = [
   { dir: "checkin", backup: "_capacitor_build_backup_checkin" },
   // 웹 공개 페이지(둘러보기·프로젝트 페이지)는 서버에서 그려 검색·공유로 들어오는 창구 — 앱에는 없다.
   { dir: "w", backup: "_capacitor_build_backup_w" },
+  // 혼자 쓰기 서비스(/solo/<서비스>)는 웹앱 — 서버에서 서비스를 고르는 동적 주소라 정적 내보내기에 못 싣는다.
+  { dir: "solo", backup: "_capacitor_build_backup_solo" },
   // 회원 결제는 웹에서(가게 명의 PG 결제 창) — 앱에서는 브라우저로 연다.
   { dir: "pay", backup: "_capacitor_build_backup_pay" },
 ].map(({ dir, backup }) => ({
@@ -119,8 +121,11 @@ if (Array.isArray(tsconfig.include)) {
   tsconfig.include = tsconfig.include.filter(
     (entry) => !String(entry).includes(".next/dev"),
   );
-  writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`);
 }
+// 옮겨 둔 폴더(src/_capacitor_build_backup_*)는 타입 검사에서 뺀다 — 상대 경로 import(brand.config 등)가
+// 한 단계 얕아진 자리에서 깨져 빌드가 멈췄다(2026-12-10, api/comp/view).
+tsconfig.exclude = [...(Array.isArray(tsconfig.exclude) ? tsconfig.exclude : []), "src/_capacitor_build_backup_*"];
+writeFileSync(tsconfigPath, `${JSON.stringify(tsconfig, null, 2)}\n`);
 
 function restoreMoved() {
   for (const { from, to } of moved) {
