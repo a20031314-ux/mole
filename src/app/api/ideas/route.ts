@@ -24,6 +24,7 @@ import {
   reactPost,
   readBlocks,
   readCard,
+  setCardLook,
   readPost,
   readSkill,
   removePost,
@@ -73,6 +74,8 @@ export const dynamic = "force-dynamic";
  *   cards                           → { cards(보기용) }
  *   card.start { postId?, title, problem, roles[{name,need}], joinAs? } → { card }   프로젝트 만들어볼게요. 글쓴이·가능해요 응답자에게 알림
  *   card.join { id, roleId } / card.leave { id }      → { card }   역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림
+ *   card.look { id, kind: icon|image|card, line, category, image? } → { card }   카드 모양(만든 사람만). image: data URL = 새 그림, "" = 지움, 없음 = 그대로
+ *     그림 받기: GET /api/ideas/look?t=<가게>&c=<카드>&v=<버전>(로그인 없이, 오래 캐시)
  *
  * 프로젝트 방(카드 멤버만, id = 카드)
  *   room.get { id }                 → { card, room(비밀 값·웹훅 주소 포함), members(이름·GitHub), messages, codeowners, contributions }
@@ -101,7 +104,8 @@ async function handleOPTIONS(request: NextRequest) {
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
-const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : 409);
+const statusOf = (error: string) =>
+  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" ? 400 : 409;
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -275,6 +279,15 @@ async function handlePOST(request: NextRequest) {
     if (!result.ok) return bad(request, result.error, statusOf(result.error));
     const card = result.value;
     return jsonWithCors(request, { card: cardView(card, me, await namesOf([card.creator, ...cardMembers(card)]), now) });
+  }
+
+  if (action === "card.look") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    if (card.creator !== me) return bad(request, "NOT_OWNER", 403);
+    const result = await setCardLook(card.id, body);
+    if (!result.ok) return bad(request, result.error, statusOf(result.error));
+    return jsonWithCors(request, { card: cardView(result.value, me, await namesOf([card.creator, ...cardMembers(card)]), now) });
   }
 
   if (action === "card.get") {

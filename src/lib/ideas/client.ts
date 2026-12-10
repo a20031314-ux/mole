@@ -1,5 +1,7 @@
 import { postAction } from "@community/core/api.ts";
-import type { CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
+import { apiUrl } from "@community/core/apiBase.ts";
+import { withTenantQuery } from "@community/core/tenantClient.ts";
+import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
@@ -41,6 +43,7 @@ export type CardView = {
   at: number;
   until: number;
   joined: boolean;
+  look?: CardLook;
 };
 
 export type IdeasHome = { posts: PostView[]; skill: SkillProfile | null; canModerate: boolean; now: number };
@@ -60,6 +63,9 @@ export const ideasApi = {
   startCard: (input: { postId?: string; title: string; problem: string; roles: { name: string; need: number }[]; joinAs?: number }) => call<{ card: CardView }>("card.start", input),
   joinCard: (id: string, roleId: string) => call<{ card: CardView }>("card.join", { id, roleId }),
   leaveCard: (id: string) => call<{ card: CardView }>("card.leave", { id }),
+  /** image: data URL = 새 그림, "" = 지움, 생략 = 그대로. 만든 사람만. */
+  look: (id: string, input: { kind: CardLookKind; line: string; category: CardCategory; image?: string }) =>
+    call<{ card: CardView }>("card.look", { id, ...input }),
 };
 
 // ── 프로젝트 방 ──
@@ -124,3 +130,8 @@ export const roomApi = {
   public: (id: string) => call<PublicView>("public", { id }),
   wait: (id: string) => call<PublicView>("wait", { id }),
 };
+
+/** 카드 그림 주소(앱·웹 앱에서 <img>로). 그림이 없으면 "". */
+export function lookSrc(cardId: string, look: CardLook | undefined): string {
+  return look?.image ? withTenantQuery(apiUrl(`/api/ideas/look?c=${cardId}&v=${look.image}`)) : "";
+}

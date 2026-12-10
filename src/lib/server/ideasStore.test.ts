@@ -8,6 +8,8 @@ import {
   joinCardSeat,
   listPosts,
   pickCallTargets,
+  readLookImage,
+  setCardLook,
   readPost,
   reportPost,
   saveSkill,
@@ -68,5 +70,39 @@ test("카드: 글에서 시작하면 글에 남고, 자리가 다 차면 started
 
     for (let i = 0; i < 3; i++) assert.ok((await createCard("busy", { title: `카드 ${i}`, roles: [{ name: "개발", need: 2 }] }, NOW)).ok);
     assert.deepEqual(await createCard("busy", { title: "넷째", roles: [{ name: "개발", need: 2 }] }, NOW), { ok: false, error: "TOO_MANY_CARDS" });
+  });
+});
+
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+
+test("카드 모양: 새 그림은 새 버전, 옛 그림은 지움, 그림 없이 고치면 그대로", async () => {
+  await runWithTenant("ideas-look", async () => {
+    const made = await createCard("me", { title: "커뮤니티 앱", roles: [{ name: "개발", need: 2 }] }, NOW);
+    assert.ok(made.ok);
+    const id = made.value.id;
+    assert.deepEqual(await setCardLook(id, { kind: "sticker" }), { ok: false, error: "BAD_LOOK" });
+    assert.deepEqual(await setCardLook(id, { kind: "icon", image: "data:text/html;base64,PGgxPg==" }), { ok: false, error: "BAD_IMAGE" });
+
+    const first = await setCardLook(id, { kind: "icon", line: "  학과 공지·시간표를   한 앱에서 ", category: "app", image: PNG });
+    assert.ok(first.ok);
+    const v1 = first.value.look!.image;
+    assert.match(v1, /^[0-9a-f]{12}$/);
+    assert.equal(first.value.look!.line, "학과 공지·시간표를 한 앱에서");
+    assert.equal(await readLookImage(id, v1), PNG);
+
+    const same = await setCardLook(id, { kind: "image", line: "바꿈", category: "nope" });
+    assert.ok(same.ok);
+    assert.equal(same.value.look!.image, v1, "그림 없이 고치면 그대로");
+    assert.equal(same.value.look!.category, "etc", "모르는 분류는 기타");
+
+    const second = await setCardLook(id, { kind: "card", image: PNG, category: "event" });
+    assert.ok(second.ok);
+    assert.notEqual(second.value.look!.image, v1);
+    assert.equal(await readLookImage(id, v1), null, "옛 그림은 지움");
+
+    const cleared = await setCardLook(id, { kind: "icon", image: "" });
+    assert.ok(cleared.ok);
+    assert.equal(cleared.value.look!.image, "");
+    assert.equal(await readLookImage(id, "../../x"), null);
   });
 });

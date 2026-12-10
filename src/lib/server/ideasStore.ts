@@ -15,6 +15,8 @@ import {
   addReport,
   cardStatusAt,
   cleanCardInput,
+  cleanCardLook,
+  isLookImage,
   cleanPostInput,
   cleanSkill,
   emptyReacts,
@@ -44,7 +46,8 @@ import {
  *   ideas:v1:block:<계정>           내가 차단한 계정[]
  *   ideas:v1:day:<계정>:<YYYYMMDD>  그날 쓴 글 수(이틀 뒤 사라짐)
  *   ideas:v1:wk:<계정>:<주>         그 주에 받은 사람 찾기 알림 수(8일 뒤 사라짐)
- *   ideas:v1:card:<카드>            카드(프로젝트 만들어볼게요) 하나
+ *   ideas:v1:card:<카드>            카드(프로젝트 만들어볼게요) 하나 — 모양(look)도 여기
+ *   ideas:v1:look:<카드>:<버전>     카드 그림 { image: data URL }(바꾸면 옛 버전은 지움)
  *   ideas:v1:cards                  모든 카드(점수 = 만든 시각)
  *   ideas:v1:mycards:<계정>         내가 만들었거나 들어간 카드(점수 = 들어간 시각)
  */
@@ -59,6 +62,7 @@ const blockKey = (account: string) => `ideas:v1:block:${account}`;
 const dayKey = (account: string, ymd: string) => `ideas:v1:day:${account}:${ymd}`;
 const weekKey = (account: string, week: string) => `ideas:v1:wk:${account}:${week}`;
 const cardKey = (id: string) => `ideas:v1:card:${id}`;
+const lookImageKey = (card: string, version: string) => `ideas:v1:look:${card}:${version}`;
 const myCardsKey = (account: string) => `ideas:v1:mycards:${account}`;
 const newId = () => randomBytes(8).toString("hex");
 const DAY = 86_400_000;
@@ -270,6 +274,34 @@ export async function createCard(creator: string, input: Record<string, unknown>
   await kvZAdd(myCardsKey(creator), now, card.id);
   if (post) await writePost({ ...post, cards: [...post.cards, card.id] });
   return { ok: true, value: card };
+}
+
+/**
+ * 카드 모양 저장(만든 사람만 — 부르는 쪽이 확인). image: data URL이면 새 그림(버전 새로), ""이면 그림 지움, 없으면 그대로.
+ */
+export async function setCardLook(id: string, input: Record<string, unknown>): Promise<Clean<IdeaCard>> {
+  const card = await readCard(id);
+  if (!card) return { ok: false, error: "NOT_FOUND" };
+  const old = card.look?.image ?? "";
+  let image = old;
+  if (input.image === "") image = "";
+  else if (input.image !== undefined) {
+    if (!isLookImage(input.image)) return { ok: false, error: "BAD_IMAGE" };
+    image = randomBytes(6).toString("hex");
+    await kvSetJson(lookImageKey(id, image), { image: input.image });
+  }
+  const look = cleanCardLook(input, image);
+  if (!look.ok) return look;
+  if (old && old !== image) await kvDelete([lookImageKey(id, old)]);
+  const next = { ...card, look: look.value };
+  await writeCard(next);
+  return { ok: true, value: next };
+}
+
+/** 카드 그림(data URL). 버전이 지금 카드 것이 아니어도 남아 있으면 준다(캐시된 주소). */
+export async function readLookImage(id: string, version: string): Promise<string | null> {
+  if (!/^[0-9a-f]{12}$/.test(version)) return null;
+  return (await kvGetJson<{ image: string }>(lookImageKey(id, version)))?.image ?? null;
 }
 
 export async function joinCardSeat(id: string, roleId: string, account: string, now = Date.now()): Promise<Clean<{ card: IdeaCard; started: boolean }>> {

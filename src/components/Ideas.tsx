@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ideasApi, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
+import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
 import { PublicScreen, RoomScreen } from "./ideas/Room";
 import { takePendingCard } from "@/lib/ideas/pending";
+import { ProjectTile } from "./ideas/ProjectTile";
 
 /**
  * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
@@ -103,7 +104,7 @@ export function Ideas() {
 
         {view === "skill" && home && <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />}
 
-        {view === "cards" && cards && <CardList cards={cards} busy={busy} run={run} onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
+        {view === "cards" && cards && <CardList cards={cards} onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
 
         {view !== "cards" && view !== "skill" && home && (
           <ul className="space-y-3">
@@ -516,50 +517,29 @@ function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: (
   );
 }
 
-function CardList({ cards, busy, run, onOpen }: { cards: CardView[]; busy: boolean; run: (work: () => Promise<unknown>) => void; onOpen: (card: CardView) => void }) {
+/** 프로젝트 목록: 그림 + 이름 + 한 줄 + 상태 하나(역할 자리는 카드를 열면). */
+function CardList({ cards, onOpen }: { cards: CardView[]; onOpen: (card: CardView) => void }) {
   return (
     <ul className="space-y-3">
-      {cards.map((card) => (
-        <li key={card.id} className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-          <div className="flex items-start justify-between gap-3">
-            <button className="min-w-0 text-left" onClick={() => onOpen(card)}>
-              <p className="truncate text-[16px] font-semibold">{card.title}</p>
-              <p className="text-[13px] text-muted">{card.creatorName}</p>
+      {cards.map((card) => {
+        const open = card.roles.reduce((n, r) => n + Math.max(0, r.need - r.members.length), 0);
+        const meta = card.joined ? "내 프로젝트" : card.status === "forming" && open > 0 ? `빈 자리 ${open}` : STATUS_LABEL[card.status];
+        return (
+          <li key={card.id}>
+            <button className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-surface p-3.5 text-left" onClick={() => onOpen(card)}>
+              <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={60} className="shrink-0 rounded-[16px]" />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-[16px] font-semibold">{card.title}</span>
+                <span className="truncate text-[13px] text-muted">{card.look?.line || card.creatorName}</span>
+                <span className={`text-[13px] ${card.joined || (card.status === "forming" && open > 0) ? "text-marigold" : "text-muted"}`}>{meta}</span>
+              </span>
+              <span aria-hidden="true" className="text-[18px] text-muted">
+                ›
+              </span>
             </button>
-            <span className={`shrink-0 text-[13px] ${card.status === "started" ? "text-marigold" : "text-muted"}`}>{STATUS_LABEL[card.status]}</span>
-          </div>
-          {card.problem && <p className="line-clamp-3 whitespace-pre-wrap text-[14px] text-muted">{card.problem}</p>}
-          <ul className="divide-y divide-line rounded-xl border border-line">
-            {card.roles.map((role) => {
-              const full = role.members.length >= role.need;
-              return (
-                <li key={role.id} className="flex items-center gap-3 px-3 py-2">
-                  <span className="w-24 shrink-0 truncate text-[14px]">{role.name}</span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{role.names.join(", ")}</span>
-                  <span className="text-[13px] text-muted">
-                    {role.members.length}/{role.need}
-                  </span>
-                  {card.status === "forming" && !full && !role.mine && (
-                    <Button tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => ideasApi.joinCard(card.id, role.id))}>
-                      합류
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex items-center gap-4">
-            <Button tone={card.joined ? "primary" : "quiet"} className="h-9 text-[13px]" onClick={() => onOpen(card)}>
-              {card.joined ? "방 열기" : "보기"}
-            </Button>
-            {card.status === "forming" && card.joined && (
-              <button className="text-[13px] text-muted" disabled={busy} onClick={() => run(() => ideasApi.leaveCard(card.id))}>
-                빠지기
-              </button>
-            )}
-          </div>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }

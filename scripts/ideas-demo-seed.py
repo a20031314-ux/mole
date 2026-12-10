@@ -11,12 +11,16 @@
 - 아이디어 글 2개, 사람 찾기 글 2개(태그 맞는 사람에게 알림, 가능해요 응답), 반응
 - 사람 찾기 글에서 시작한 프로젝트 카드 1개(일부 자리 참)
 - mole 자신을 고치는 프로젝트 카드(구조도 = 이 서비스, 블록 몇 개 맡음)
+- 카드 8개를 웹에 공개하고 카드 모양(아이콘·대표 이미지·통째 카드, scripts/ideas_demo_art.py 그림)을 입힘
 - 보는 회원(`id_m01`)은 사람 찾기 글을 쓴 사람
 
 다시 돌리면 글이 또 생긴다(처음부터는 서버를 새로 띄움 — 메모리 저장).
 출력(JSON): base, tenant, member, password
 """
 import hashlib, hmac, json, os, sys, urllib.error, urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ideas_demo_art  # noqa: E402
 
 BASE = os.environ.get("BASE", "http://localhost:3470").rstrip("/")
 OPS_KEY = os.environ.get("OPS_KEY", "")
@@ -77,7 +81,7 @@ PEOPLE = [
 
 owner = account("id_owner", "mole 운영")
 owner_id = must(call("/api/account/me", None, token=owner), "내 계정")["account"]["id"]
-s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "같이 파면 길이 난다", "headline": ["같이 파면", "길이 난다"], "colors": {"night": "#15110E", "surface": "#221B16", "line": "#3A3029", "ink": "#F5EFE7", "muted": "#ADA194", "marigold": "#F2B544", "rose": "#FF8A9A"}, "themeColor": "#15110E"}, "owners": [owner_id]}, ops=True)
+s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "대학생 프로젝트 둘러보기", "headline": ["mole"], "colors": {"night": "#15110E", "surface": "#221B16", "line": "#3A3029", "ink": "#F5EFE7", "muted": "#ADA194", "marigold": "#F2B544", "rose": "#FF8A9A"}, "themeColor": "#15110E"}, "owners": [owner_id]}, ops=True)
 if s != 200:
     must(call("/api/ops", {"action": "update", "id": T, "owners": [owner_id]}, ops=True), "가게 고치기")
 
@@ -164,9 +168,35 @@ ideas("room.demo", tok["id_m04"], id=oid, url="self")
 
 # 웹 둘러보기(/w)에 공개 — 카드 만든 사람이 켠다.
 campus = ideas("card.start", tok["id_m02"], title="우리 학교 커뮤니티 앱", problem="학과 공지·시간표 공유·빈 강의실 찾기를 한 앱에서. 학교 메일로 인증한 학생만.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=0)["card"]
-ideas("room.web", tok["id_m04"], id=oid, on=True)
-ideas("room.web", tok["id_m01"], id=cid, on=True)
-ideas("room.web", tok["id_m02"], id=campus["id"], on=True)
+# 카드 더 — 웹 둘러보기 격자를 채우는 가상 프로젝트들(모양까지)
+more = [
+    ("id_m05", "시험 기간 야간 스터디카페", "시험 기간에만 여는 학교 앞 야간 스터디카페. 선구매 이용권으로 시작.", [("기획", 1), ("공간 운영", 1), ("홍보", 1)], 0),
+    ("id_m06", "전공책 바꿔 쓰기", "학기 끝나면 버려지는 전공책을 다음 학기 수강생에게.", [("개발", 1), ("디자인", 1)], 1),
+    ("id_m07", "캠퍼스 플리마켓", "학생이 만든 물건을 한자리에서 파는 장터. 판매자 모집 중.", [("기획", 1), ("판매자", 2)], 0),
+    ("id_m08", "팀플 일정 맞추기", "조원 빈 시간을 한 번에 겹쳐 보고 회의 시간 정하기.", [("기획", 1), ("개발", 2)], 0),
+    ("id_m03", "오늘 학식", "학식 메뉴와 붐비는 시간을 알려 주는 앱.", [("개발", 1), ("디자인", 1)], 0),
+]
+made = {}
+for who, title, problem, roles, join_as in more:
+    made[title] = (who, ideas("card.start", tok[who], title=title, problem=problem, roles=[{"name": n, "need": k} for n, k in roles], joinAs=join_as)["card"]["id"])
+
+# (만든 사람, 카드, 모양 종류, 그림 키, 한 줄, 분류)
+looks = [
+    ("id_m02", campus["id"], "icon", "school", "학과 공지·시간표·빈 강의실을 한 앱에서", "app"),
+    ("id_m01", cid, "image", "pitch", "바퀴 두 개 방식, 부품비 20만 원대 시제품", "thing"),
+    ("id_m04", oid, "icon", "mole", "이 서비스 자체를 테스터와 같이 고쳐요", "app"),
+    (*made["시험 기간 야간 스터디카페"], "image", "cafe", "시험 기간에만 여는 학교 앞 스터디카페", "place"),
+    (*made["전공책 바꿔 쓰기"], "icon", "book", "학기 끝난 전공책을 다음 수강생에게", "thing"),
+    (*made["캠퍼스 플리마켓"], "card", "flea", "학생이 만든 물건을 한자리에서 팔아요", "event"),
+    (*made["팀플 일정 맞추기"], "icon", "schedule", "조원 빈 시간을 한 번에 겹쳐 보기", "app"),
+    (*made["오늘 학식"], "icon", "meal", "학식 메뉴와 붐비는 시간을 알려 줘요", "app"),
+]
+pictures = ideas_demo_art.png_data_urls([key for _, _, _, key, _, _ in looks])
+for who, card_id, kind, key, line, category in looks:
+    ideas("card.look", tok[who], id=card_id, kind=kind, line=line, category=category, image=pictures[key])
+    ideas("room.web", tok[who], id=card_id, on=True)
+for who in ("id_m05", "id_m06", "id_m07"):
+    ideas("wait", tok[who], id=campus["id"])
 ideas("room.say", tok["id_m05"], id=oid, text="첫 화면 참여하기 버튼이 너무 커요. 카드 안으로 줄일게요.", ref={"kind": "screen", "id": "screen.club", "label": "홈"})
 ideas("room.say", tok["id_m03"], id=oid, text="프로젝트 만들 때 역할 자리를 4개까지만 받는 게 어때요?", ref={"kind": "action", "id": "ideas.card.start", "label": "프로젝트 만들어볼게요"})
 

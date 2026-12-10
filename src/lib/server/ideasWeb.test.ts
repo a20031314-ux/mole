@@ -40,8 +40,8 @@ test("웹 공개: 켠 카드만, 이름 없이 자리·진행만, 보관은 빼�
     assert.ok(added.ok);
     await updateTask("a", added.value.tasks[0].id, { status: "done" }, "c", NOW);
 
-    const list = await webCards(NOW);
-    assert.deepEqual(list.map((c) => c.id), ["a", "b"], "꺼진 카드·보관 카드는 없음, 모집 중 먼저");
+    const list = await webCards({ sort: "open" }, NOW);
+    assert.deepEqual(list.map((c) => c.id), ["a", "b"], "꺼진 카드·보관 카드는 없음, 빈 자리 많은 순");
     const a = list[0];
     assert.deepEqual(a.roles, [{ name: "개발", need: 2, filled: 1 }, { name: "디자인", need: 1, filled: 0 }]);
     assert.equal(a.open, 2);
@@ -50,8 +50,11 @@ test("웹 공개: 켠 카드만, 이름 없이 자리·진행만, 보관은 빼�
     assert.equal(a.doneTasks, 1);
     assert.ok(!JSON.stringify(a).includes('"c"'), "계정 id가 나가지 않음");
 
+    assert.deepEqual((await webCards({ q: "카드 B" }, NOW)).map((c) => c.id), ["b"], "이름으로 찾기");
+    assert.deepEqual(await webCards({ category: "event" }, NOW), [], "분류로 거르기");
+    assert.equal(a.look.kind, "icon", "꾸미지 않은 카드는 아이콘형 기본");
     await setWeb("a", false, NOW);
     assert.equal(await webCard("a", NOW), null);
-    assert.equal((await webCards(NOW)).length, 1);
+    assert.equal((await webCards({}, NOW)).length, 1);
   });
 });

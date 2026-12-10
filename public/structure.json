@@ -1860,6 +1860,15 @@
           "admin": false
         },
         {
+          "id": "ideas.card.look",
+          "name": "card.look",
+          "label": "카드 모양",
+          "args": "{ id, kind: icon|image|card, line, category, image? }",
+          "result": "{ card }",
+          "note": "카드 모양(만든 사람만). image: data URL = 새 그림, \"\" = 지움, 없음 = 그대로",
+          "admin": false
+        },
+        {
           "id": "ideas.room.get",
           "name": "room.get",
           "label": "보기",
@@ -2063,6 +2072,14 @@
         {
           "kind": "test",
           "path": "src/lib/server/ideasStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/CardLookEditor.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/ProjectTile.tsx"
         },
         {
           "kind": "screen",
@@ -2281,9 +2298,7 @@
             "ideas.block",
             "ideas.hide",
             "ideas.remove",
-            "ideas.card.start",
-            "ideas.card.join",
-            "ideas.card.leave"
+            "ideas.card.start"
           ]
         },
         {
@@ -2310,6 +2325,20 @@
             "ideas.wait",
             "ideas.card.join"
           ]
+        },
+        {
+          "id": "ideas.cardlookeditor",
+          "label": "카드 꾸미기",
+          "path": "src/components/ideas/CardLookEditor.tsx",
+          "actions": [
+            "ideas.card.look"
+          ]
+        },
+        {
+          "id": "ideas.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": []
         },
         {
           "id": "ideas.demopane",

@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { ideasApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import { ideasApi, lookSrc, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
 import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
+import { CardLookEditor } from "./CardLookEditor";
+import { ProjectTile } from "./ProjectTile";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -176,7 +178,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
-      {view && section === "setup" && <Setup view={view} busy={busy} run={run} />}
+      {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
       {asking && (
         <AskSheet
           key={asking.id}
@@ -459,7 +461,7 @@ function Timeline({ entries }: { entries: (TimelineEntry & { name: string | null
   );
 }
 
-function Setup({ view, busy, run }: RunProps) {
+function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
   const id = view.card.id;
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
@@ -473,6 +475,26 @@ function Setup({ view, busy, run }: RunProps) {
 
   return (
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-10">
+      {creator && (
+        <section className="space-y-2">
+          <h3 className="text-[13px] text-muted">카드 꾸미기</h3>
+          <CardLookEditor card={view.card} onSaved={() => run(async () => {})} />
+        </section>
+      )}
+      {!creator && view.card.status === "forming" && (
+        <button
+          className="text-[13px] text-muted underline"
+          disabled={busy}
+          onClick={() =>
+            void ideasApi
+              .leaveCard(id)
+              .then(onLeft)
+              .catch(() => run(async () => {}))
+          }
+        >
+          이 프로젝트에서 빠지기
+        </button>
+      )}
       <section className="space-y-2">
         <h3 className="text-[13px] text-muted">웹 공개</h3>
         {creator && (
@@ -670,6 +692,13 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
         <ErrorLine error={error} />
         {card && view && (
           <>
+            <div className="flex items-center gap-4">
+              <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={72} className="shrink-0 rounded-[20px]" />
+              <div className="min-w-0">
+                <p className="text-[19px] font-semibold leading-snug">{card.title}</p>
+                {card.look?.line && <p className="mt-0.5 text-[14px] text-muted">{card.look.line}</p>}
+              </div>
+            </div>
             {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
             {card.joined ? (
               <Button className="h-12 w-full" onClick={onJoined}>

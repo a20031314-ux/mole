@@ -1,4 +1,4 @@
-import { cardStatusAt, type IdeaCard } from "../ideas/rules.ts";
+import { cardStatusAt, type CardCategory, type CardLookKind, type IdeaCard } from "../ideas/rules.ts";
 import type { Room } from "../ideas/room.ts";
 import { readCard, readCards } from "./ideasStore.ts";
 import { peekRooms, webCardIds } from "./roomStore.ts";
@@ -23,7 +23,16 @@ export type WebCard = {
   /** 최근 진행(이름 없이). */
   progress: { kind: string; text: string; at: number }[];
   at: number;
+  /** 카드 모양. image = 그림 버전("" = 그림 없음 → 이름 첫 글자 타일). */
+  look: { kind: CardLookKind; image: string; line: string; category: CardCategory };
 };
+
+export type WebSort = "new" | "open" | "want";
+export const WEB_SORTS: readonly { id: WebSort; label: string }[] = [
+  { id: "new", label: "새로운 순" },
+  { id: "open", label: "빈 자리 많은 순" },
+  { id: "want", label: "써보고 싶어요 순" },
+];
 
 export function webCardOf(card: IdeaCard, room: Room | null, now: number): WebCard | null {
   const status = cardStatusAt(card, now);
@@ -46,18 +55,27 @@ export function webCardOf(card: IdeaCard, room: Room | null, now: number): WebCa
       .reverse()
       .map((e) => ({ kind: e.kind, text: e.text, at: e.at })),
     at: card.at,
+    look: { kind: card.look?.kind ?? "icon", image: card.look?.image ?? "", line: card.look?.line ?? "", category: card.look?.category ?? "etc" },
   };
 }
 
-/** 공개 카드 목록: 모집 중(빈 자리 많은 순) 먼저, 그다음 진행 중. */
-export async function webCards(now = Date.now()): Promise<WebCard[]> {
+/** 공개 카드 목록 하나(모집 중·진행 중을 나누지 않음): 찾는 말(이름·한 줄·문제) · 분류로 거르고 정렬. */
+export async function webCards(
+  options: { q?: string; category?: CardCategory | ""; sort?: WebSort } = {},
+  now = Date.now(),
+): Promise<WebCard[]> {
   const ids = await webCardIds();
   const [cards, rooms] = await Promise.all([readCards(ids), peekRooms(ids)]);
   const out = cards.flatMap((card, i) => {
     const view = card ? webCardOf(card, rooms[i], now) : null;
     return view ? [view] : [];
   });
-  return out.sort((a, b) => (a.status === b.status ? b.open - a.open || b.at - a.at : a.status === "forming" ? -1 : 1));
+  const q = (options.q ?? "").trim().toLowerCase();
+  const rows = out.filter(
+    (c) => (!options.category || c.look.category === options.category) && (!q || `${c.title} ${c.look.line} ${c.problem}`.toLowerCase().includes(q)),
+  );
+  const sort = options.sort ?? "new";
+  return rows.sort((a, b) => (sort === "open" ? b.open - a.open : sort === "want" ? b.waitlist - a.waitlist : 0) || b.at - a.at);
 }
 
 export async function webCard(id: string, now = Date.now()): Promise<WebCard | null> {

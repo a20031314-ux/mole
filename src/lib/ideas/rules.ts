@@ -66,7 +66,44 @@ export type IdeaCard = {
   at: number;
   /** 이 시각까지 다 안 차면 보관(archived)으로 본다. */
   until: number;
+  /** 둘러보기 카드 모양(만든 사람이 꾸밈). 없으면 이름 첫 글자 타일. */
+  look?: CardLook;
 };
+
+/**
+ * 카드 모양: 그림 하나 + 한 줄 + 분류.
+ * - icon: 앱 아이콘처럼 타일 가운데 작게 · image: 상품·공간 사진이 타일을 꽉 채움 · card: 직접 만든 카드 그림이 통째로
+ * 그림은 정사각형으로 줄여 저장(이미지 버전 id). 이름·한 줄은 그림 밖에 따로 보인다.
+ */
+export type CardLookKind = "icon" | "image" | "card";
+export const LOOK_KINDS: readonly CardLookKind[] = ["icon", "image", "card"];
+export type CardCategory = "app" | "place" | "thing" | "event" | "etc";
+export const CARD_CATEGORIES: readonly { id: CardCategory; label: string }[] = [
+  { id: "app", label: "앱·웹" },
+  { id: "place", label: "가게·공간" },
+  { id: "thing", label: "물건" },
+  { id: "event", label: "행사" },
+  { id: "etc", label: "기타" },
+];
+export type CardLook = { kind: CardLookKind; image: string; line: string; category: CardCategory };
+export const LOOK_LIMITS = {
+  line: 40,
+  /** 줄인 그림 data URL 길이(약 300KB). */
+  image: 400_000,
+} as const;
+
+/** 카드 모양 입력(그림 버전은 저장소가 정한다 — 여기서는 지금 값 유지). */
+export function cleanCardLook(input: Record<string, unknown>, keepImage: string): Clean<CardLook> {
+  const kind = LOOK_KINDS.find((k) => k === input.kind);
+  if (!kind) return { ok: false, error: "BAD_LOOK" };
+  const category = CARD_CATEGORIES.find((c) => c.id === input.category)?.id ?? "etc";
+  return { ok: true, value: { kind, image: keepImage, line: squash(input.line, LOOK_LIMITS.line), category } };
+}
+
+/** 카드 그림 data URL인지(png·jpeg·webp만, 크기 한도). */
+export function isLookImage(value: unknown): value is string {
+  return typeof value === "string" && value.length <= LOOK_LIMITS.image && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+}
 
 export const IDEAS_LIMITS = {
   text: 280,
