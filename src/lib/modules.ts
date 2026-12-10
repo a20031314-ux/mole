@@ -119,7 +119,7 @@ export function needsDatingProfile(modules: Record<string, boolean>): boolean {
 }
 
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = {
+const OFF_BY_DEFAULT: Record<string, boolean> = {
   club: false,
   learn: false,
   record: false,
@@ -129,5 +129,6 @@ export const MODULE_DEFAULTS: Record<string, boolean> = {
   venture: false,
   ideas: false,
   agents: false,
-  ...brand.features,
 };
+// 따로 둔 까닭: 앱 저장소(예: mole)가 brand.features에 같은 모듈을 켜도 객체 리터럴 키 중복 오류가 나지 않게.
+export const MODULE_DEFAULTS: Record<string, boolean> = { ...OFF_BY_DEFAULT, ...brand.features };
