@@ -8,6 +8,7 @@ import { RoomScreen } from "./ideas/Room";
 import { PublicScreen } from "./ideas/PublicProject";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
+import { useWide } from "@/lib/wide";
 
 /**
  * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
@@ -57,6 +58,8 @@ export function Ideas() {
     return id ? { id, room: false } : null;
   });
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // 둥근 + 버튼: 휴대폰은 하단 탭 위, 넓은 화면(PC 웹)은 오른쪽 아래 구석.
+  const fab = useWide() ? "fixed bottom-8 right-8" : "fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))]";
 
   useEffect(() => {
     let alive = true;
@@ -127,7 +130,7 @@ export function Ideas() {
       {view !== "cards" && view !== "skill" && (
         <button
           aria-label="글쓰기"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))] flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg"
+          className={`${fab} flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg`}
           onClick={() => setComposeOpen(true)}
         >
           <Icon.plus className="h-6 w-6" />
@@ -136,7 +139,7 @@ export function Ideas() {
       {view === "cards" && (
         <button
           aria-label="프로젝트 만들기"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))] flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg"
+          className={`${fab} flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg`}
           onClick={() => setCardFrom(null)}
         >
           <Icon.plus className="h-6 w-6" />
@@ -169,7 +172,7 @@ export function Ideas() {
           }}
         />
       )}
-      {opened?.room && <RoomScreen id={opened.id} onClose={() => setOpened(null)} />}
+      {opened?.room && <RoomScreen key={opened.id} id={opened.id} onClose={() => setOpened(null)} onSwitch={(id) => setOpened({ id, room: true })} />}
       {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
       {cardFrom !== undefined && (
         <CardForm

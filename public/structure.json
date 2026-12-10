@@ -1995,6 +1995,15 @@
           "admin": false
         },
         {
+          "id": "ideas.room.setup",
+          "name": "room.setup",
+          "label": "시작 단계: 에이전트",
+          "args": "{ id, agent?, model?, skip? }",
+          "result": "",
+          "note": "시작 단계: 에이전트(\"claude\"·\"none\")·모델·코드 없는 프로젝트로 접기",
+          "admin": false
+        },
+        {
           "id": "ideas.room.web",
           "name": "room.web",
           "label": "웹 둘러보기",
@@ -2383,6 +2392,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Round.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/SetupPane.tsx"
         }
       ]
     },
@@ -2703,6 +2716,7 @@
       "label": "아이디어",
       "feature": "ideas",
       "image": "structure/screens/ideas.png",
+      "open": "?tab=ideas",
       "parts": [
         {
           "id": "ideas.ideas",
@@ -2728,6 +2742,7 @@
           "label": "프로젝트 방",
           "path": "src/components/ideas/Room.tsx",
           "actions": [
+            "ideas.cards",
             "ideas.room.get",
             "ideas.room.messages",
             "ideas.room.say",
@@ -2735,6 +2750,7 @@
             "ideas.room.task.remove",
             "ideas.room.task.update",
             "ideas.room.decide",
+            "ideas.room.setup",
             "ideas.room.web",
             "ideas.room.structure.url",
             "ideas.room.link.remove",
@@ -2817,6 +2833,17 @@
           "actions": []
         },
         {
+          "id": "ideas.setuppane",
+          "label": "방 시작 단계",
+          "path": "src/components/ideas/SetupPane.tsx",
+          "actions": [
+            "ideas.room.setup",
+            "ideas.room.repo",
+            "ideas.room.demo",
+            "ideas.room.structure.url"
+          ]
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",
@@ -2875,6 +2902,7 @@
       "label": "프로젝트",
       "feature": "venture",
       "image": "structure/screens/venture.png",
+      "open": "?tab=venture",
       "parts": [
         {
           "id": "venture.venture",
@@ -2900,6 +2928,7 @@
       "label": "홈",
       "feature": "club",
       "image": "structure/screens/club.png",
+      "open": "?tab=club",
       "parts": [
         {
           "id": "club.club",
@@ -2923,6 +2952,7 @@
       "label": "예약",
       "feature": "book",
       "image": "",
+      "open": "?tab=book",
       "parts": [
         {
           "id": "book.book",
@@ -2941,6 +2971,7 @@
       "label": "추천",
       "feature": "dating",
       "image": "",
+      "open": "?tab=discover",
       "parts": [
         {
           "id": "discover.discover",
@@ -2966,6 +2997,7 @@
       "label": "받은 좋아요",
       "feature": "dating",
       "image": "",
+      "open": "?tab=likes",
       "parts": [
         {
           "id": "likes.discover",
@@ -2991,6 +3023,7 @@
       "label": "모임",
       "feature": "meet",
       "image": "",
+      "open": "?tab=meet",
       "parts": [
         {
           "id": "meet.meetups",
@@ -3019,6 +3052,7 @@
       "label": "대화",
       "feature": "dating",
       "image": "",
+      "open": "?tab=chats",
       "parts": [
         {
           "id": "chats.chats",
@@ -3040,6 +3074,7 @@
       "label": "내 정보",
       "feature": null,
       "image": "structure/screens/me.png",
+      "open": "?tab=me",
       "parts": [
         {
           "id": "me.mypage",

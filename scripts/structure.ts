@@ -16,6 +16,7 @@
  * - 화면 안 구역: 그 컴포넌트가 가져오는 src/components 아래 화면 파일(깊이 3까지), 이름은 함수 머리 주석 첫 마디
  * - 요소 → 동작: 구역 파일이 부르는 xxxApi.메서드 → src/lib/<모듈>/client.ts에서 그 메서드가 보내는 action
  * - 캡처: public/structure/screens/<화면 id>.png가 있으면 image로(scripts/structure-shots.py)
+ * - 열 주소: open = 데모 주소에 붙일 쿼리(`?tab=<화면 id>` — App.tsx가 그 탭으로 연다). 구조도에서 화면을 누르면 데모가 그 탭으로 열린다
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ export type StructureFeature = {
   files: { kind: "screen" | "api" | "rules" | "store" | "test"; path: string }[];
 };
 export type StructurePart = { id: string; label: string; path: string; actions: string[] };
-export type StructureScreen = { id: string; label: string; feature: string | null; image: string; parts: StructurePart[] };
+export type StructureScreen = { id: string; label: string; feature: string | null; image: string; open: string; parts: StructurePart[] };
 export type Structure = { version: 1; features: StructureFeature[]; screens: StructureScreen[] };
 
 /** MODULES 배열의 { id, label, summary, requires } 묶음을 읽는다. */
@@ -321,7 +322,7 @@ export function buildScreens(): StructureScreen[] {
     };
     walk(root.path, 0);
     const image = `structure/screens/${tab.id}.png`;
-    return [{ id: tab.id, label: tab.label, feature: tab.feature, image: exists(`public/${image}`) ? image : "", parts }];
+    return [{ id: tab.id, label: tab.label, feature: tab.feature, image: exists(`public/${image}`) ? image : "", open: `?tab=${tab.id}`, parts }];
   });
 }
 

@@ -40,6 +40,7 @@ test("지금 엔진 코드에서 화면 구조가 나온다(아이디어 탭 안
   const ideas = buildStructure().screens.find((s) => s.id === "ideas");
   assert.ok(ideas);
   assert.equal(ideas.feature, "ideas");
+  assert.equal(ideas.open, "?tab=ideas");
   assert.ok(ideas.parts.some((p) => p.label === "프로젝트 방" && p.actions.includes("ideas.room.say")));
   assert.ok(ideas.parts[0].actions.includes("ideas.card.start"));
 });
