@@ -110,3 +110,28 @@ test("데모 주소·대화에 붙인 구조도 대상", async () => {
     assert.equal(plain.ref, undefined, "모양이 틀린 대상은 버리고 말만");
   });
 });
+
+test("시작 단계 자동 확인: 웹훅 ping → 저장소 연결, 운영 배포 → 빈 데모 주소 채움, 저장소 바꾸면 다시", async () => {
+  await runWithTenant("room-setup", async () => {
+    const card = "card-setup";
+    await setRepo(card, "gachi/app");
+    assert.equal((await readRoom(card)).setup.hookAt, 0);
+    // 다른 저장소의 ping은 무시
+    await applyGithubEvent(card, "ping", { repository: { full_name: "other/app" } }, NOW);
+    assert.equal((await readRoom(card)).setup.hookAt, 0);
+    await applyGithubEvent(card, "ping", { repository: { full_name: "gachi/app" } }, NOW);
+    assert.equal((await readRoom(card)).setup.hookAt, NOW);
+
+    // 미리보기 배포는 데모 주소가 되지 않음, 운영 배포는 됨
+    await applyGithubEvent(card, "deployment_status", { repository: { full_name: "gachi/app" }, deployment_status: { state: "success", environment_url: "https://app-git-x.vercel.app" }, deployment: { ref: "t/abc", environment: "Preview" } }, NOW);
+    assert.equal((await readRoom(card)).demoUrl, "");
+    await applyGithubEvent(card, "deployment_status", { repository: { full_name: "gachi/app" }, deployment_status: { state: "success", environment_url: "https://app.vercel.app" }, deployment: { ref: "main", environment: "Production" } }, NOW);
+    assert.equal((await readRoom(card)).demoUrl, "https://app.vercel.app/");
+    // 이미 있으면 덮지 않음
+    await applyGithubEvent(card, "deployment_status", { repository: { full_name: "gachi/app" }, deployment_status: { state: "success", environment_url: "https://new.vercel.app" }, deployment: { ref: "main", environment: "Production" } }, NOW);
+    assert.equal((await readRoom(card)).demoUrl, "https://app.vercel.app/");
+
+    await setRepo(card, "gachi/app2");
+    assert.equal((await readRoom(card)).setup.hookAt, 0);
+  });
+});

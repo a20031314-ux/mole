@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
  *   Content type: application/json, Secret: 방 "설정"의 비밀 값
  *   이벤트: Pull requests, Deployment statuses(배포 미리보기 — Vercel 등이 보냄)
  * 로그인 없음 — 서명(X-Hub-Signature-256)으로 확인. 방에 적은 저장소와 다른 저장소의 이벤트는 무시.
+ * 처음 받은 이벤트(웹훅을 만들 때 오는 ping 포함)가 방 시작 단계 ② "저장소 연결"을 끝낸다.
  */
 async function handlePOST(request: NextRequest) {
   const off = await moduleOffResponse(request, "ideas");
@@ -23,7 +24,6 @@ async function handlePOST(request: NextRequest) {
   const room = await readRoom(card.id);
   if (!githubSignatureOk(room.secret, payload, request.headers.get("x-hub-signature-256"))) return Response.json({ error: "BAD_SIGNATURE" }, { status: 401 });
   const event = request.headers.get("x-github-event") ?? "";
-  if (event === "ping") return Response.json({ ok: true });
   let body: unknown;
   try {
     body = JSON.parse(payload);
