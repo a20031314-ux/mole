@@ -137,7 +137,8 @@
 | `push:v1:subs:rparent:<학생>` (가게별) | 학부모 링크(기록 `/record/report`·학습 `/learn/report`)에서 켠 보호자 기기(출석 알림, 누르면 그 리포트). 어느 쪽 링크든 새로 만들거나 끊으면 지움 | 링크를 바꿀 때까지 |
 | `comp:v1:list` · `comp:v1:c:<대회>` (가게별) | 대회 목록(새것부터, 60개), 대회 하나 통째로(참가자·조·경기·결과, 고칠 때마다 rev +1) | 지울 때까지 |
 | `comp:v1:share:<열쇠>` (가게별) | 대회 공개 링크 → 대회 id | 링크를 바꾸거나 대회를 지울 때까지 |
-| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`), 한국 시간 기준 | 400일 |
+| `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`·`credit`), 한국 시간 기준 | 400일 |
+| `credit:v1:bal:<지갑>` · `credit:v1:free:<지갑>:<YYYY-MM>` (가게별) | 크레딧 충전 잔액, 그 달 쓴 무료 크레딧(한국 시간). 지갑 단위는 앱이 정함. 쓴 양은 `usage:v1`의 `credit`에도 셈 | 지울 때까지 / 40일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `push:v1:subs:<계정>` (가게별) | 알림 받는 기기(웹 푸시 구독: 주소·키, 최근 5대). 보내다가 끊긴(404·410) 구독은 지움 | 계정 삭제까지 |
 | `push:v1:log` · `push:v1:day:<YYYYMMDD>` (가게별) | 관리자가 직접 보낸 알림(최근 30개), 하루 보낸 횟수(한국 날짜, 20번) | 400일 / 2일 |
