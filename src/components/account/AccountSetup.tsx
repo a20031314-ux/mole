@@ -21,7 +21,16 @@ import { FingerprintIcon } from "./FingerprintIcon";
  * 앱이 첫 화면 다음에 띄운다(예: 핸들이 없는 계정). 패스키를 못 쓰는 기기는 그 단계를 건너뛴다.
  * 각 단계는 따로도 쓴다(LoginManage의 아이디 바꾸기 = HandleStep).
  */
-export function AccountSetup({ account, onDone }: { account: PublicAccount; onDone: () => void }) {
+export function AccountSetup({
+  account,
+  onHandleSaved,
+  onDone,
+}: {
+  account: PublicAccount;
+  /** 핸들을 정한 순간(앱이 "남은 단계 있음"을 기억해 새로 고쳐도 이어서 띄우게). */
+  onHandleSaved?: () => void;
+  onDone: () => void;
+}) {
   const [picked, setStep] = useState<"handle" | "passkey" | "recovery">(account.handle ? "passkey" : "handle");
   const [canPasskey, setCanPasskey] = useState<boolean | null>(null);
 
@@ -37,7 +46,15 @@ export function AccountSetup({ account, onDone }: { account: PublicAccount; onDo
       {step === "handle" && (
         <>
           <h1 className="mb-8 font-serif text-[32px] leading-tight">아이디</h1>
-          <HandleStep current={account.handle ?? null} seed={account.profile.nickname} submitLabel="다음" onSaved={() => setStep("passkey")} />
+          <HandleStep
+            current={account.handle ?? null}
+            seed={account.profile.nickname}
+            submitLabel="다음"
+            onSaved={() => {
+              onHandleSaved?.();
+              setStep("passkey");
+            }}
+          />
         </>
       )}
       {step === "passkey" && canPasskey && <PasskeyStep onDone={() => setStep("recovery")} />}
