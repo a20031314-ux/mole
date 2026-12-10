@@ -691,13 +691,20 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
   );
 }
 
-/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 위에 회의 중 · 써보고 싶어요/방 열기 · 데모 써보기, 아래 큰 칸 소개(문제·자리·기여·타임라인) · 후보 · 요청. */
+type PublicTab = "round" | "seats" | "requests" | "log";
+
+/**
+ * 멤버가 아닌 사람이 보는 카드(웹 프로젝트 페이지의 "합류"로도 온다) — 세 층:
+ *   머리: 그림 · 이름 · 지금 상태 한 줄(회의 중 · 빈 자리 N · 써보고 싶어요 N — 있을 때만)
+ *   할 일: 데모 써보기 / 써보고 싶어요(멤버면 방 열기), 그 밑에 문제(3줄까지)
+ *   칸: 후보(있을 때, 고르는 중이면 처음) · 자리(합류) · 요청 · 기록(기여·타임라인)
+ */
 export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: () => void; onJoined: () => void }) {
   const [view, setView] = useState<PublicView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [meeting, setMeeting] = useState(false);
-  const [tab, setTab] = useState<"about" | "round" | "requests" | null>(null);
+  const [tab, setTab] = useState<PublicTab | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -735,80 +742,94 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
 
   const card = view?.card;
   const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
-  const tabs: { id: "about" | "round" | "requests"; label: string }[] = [
-    { id: "about", label: "소개" },
-    ...(view?.round ? [{ id: "round" as const, label: view.round.status === "open" ? "후보 고르기" : "후보" }] : []),
+  const openSeats = card ? card.roles.reduce((n, r) => n + Math.max(0, r.need - r.members.length), 0) : 0;
+  const forming = card?.status === "forming";
+  const tabs: { id: PublicTab; label: string }[] = [
+    ...(view?.round ? [{ id: "round" as const, label: "후보" }] : []),
+    { id: "seats", label: "자리" },
     { id: "requests", label: "요청" },
+    { id: "log", label: "기록" },
   ];
-  // 처음엔 고르는 중인 후보가 있으면 그쪽, 아니면 소개.
-  const current = tab ?? (view?.round?.status === "open" ? "round" : "about");
+  // 처음 칸: 고르는 중인 후보 → 빈 자리가 있으면 자리 → 요청.
+  const current: PublicTab = tab ?? (view?.round?.status === "open" ? "round" : forming && openSeats > 0 ? "seats" : "requests");
   return (
-    <Overlay title={card?.title ?? ""} onClose={onClose}>
+    <Overlay title="" onClose={onClose}>
       <div className="min-h-0 flex-1 overflow-y-auto pb-10">
         <div className="px-4">
           <ErrorLine error={error} />
         </div>
         {card && view && (
           <>
-            <div className="space-y-4 px-4 pb-4">
-              <div className="flex items-center gap-4">
-                <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={72} className="shrink-0 rounded-[20px]" />
-                <div className="min-w-0">
-                  <p className="text-[19px] font-semibold leading-snug">{card.title}</p>
-                  {card.look?.line && <p className="mt-0.5 text-[14px] text-muted">{card.look.line}</p>}
-                </div>
-              </div>
-              {view.meeting && (
-                <button className="flex w-full items-center gap-3 rounded-2xl border border-marigold px-4 py-3 text-left" onClick={() => setMeeting(true)}>
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-marigold" />
-                  <span className="min-w-0 flex-1 truncate text-[15px]">{view.meeting.title}</span>
-                  <span className="shrink-0 text-[14px] text-marigold">회의 중</span>
-                </button>
-              )}
-              <div className="flex gap-2">
-                {card.joined ? (
-                  <Button className="h-12 flex-1" onClick={onJoined}>
-                    방 열기
-                  </Button>
-                ) : (
-                  <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 flex-1" disabled={busy} onClick={wait}>
-                    써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
-                  </Button>
-                )}
-                {demo && (
-                  <a
-                    className="flex h-12 flex-1 items-center justify-center rounded-full border border-line text-[15px]"
-                    href={demo}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => void requestApi.tried(id).catch(() => {})}
-                  >
-                    데모 써보기
-                  </a>
-                )}
+            {/* 머리: 그림 · 이름 · 지금 상태(있을 때만) */}
+            <div className="flex items-center gap-4 px-4">
+              <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={64} className="shrink-0 rounded-[18px]" />
+              <div className="min-w-0 space-y-1">
+                <p className="truncate text-[20px] font-semibold leading-snug">{card.title}</p>
+                <p className="flex flex-wrap gap-x-3 text-[13px]">
+                  {view.meeting && (
+                    <button className="flex items-center gap-1.5 text-marigold" onClick={() => setMeeting(true)}>
+                      <span className="h-2 w-2 rounded-full bg-marigold" />
+                      회의 중
+                    </button>
+                  )}
+                  {forming && openSeats > 0 && <span className="text-muted">빈 자리 {openSeats}</span>}
+                  {view.waitlist > 0 && <span className="text-muted">써보고 싶어요 {view.waitlist}</span>}
+                </p>
               </div>
             </div>
-            <GroupTabs items={tabs} value={current} onPick={setTab} />
+
+            {/* 할 일 두 개(웹 프로젝트 페이지와 같은 순서: 데모가 앞) */}
+            <div className="flex gap-2 px-4 pt-5">
+              {demo && (
+                <a
+                  className="flex h-12 flex-1 items-center justify-center rounded-full bg-marigold text-[15px] font-semibold text-night"
+                  href={demo}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => void requestApi.tried(id).catch(() => {})}
+                >
+                  데모 써보기
+                </a>
+              )}
+              {card.joined ? (
+                <Button tone={demo ? "quiet" : "primary"} className="h-12 flex-1" onClick={onJoined}>
+                  방 열기
+                </Button>
+              ) : (
+                <Button tone={demo || view.waiting ? "quiet" : "primary"} className="h-12 flex-1" disabled={busy} onClick={wait}>
+                  {view.waiting ? "써보고 싶어요 ✓" : "써보고 싶어요"}
+                </Button>
+              )}
+            </div>
+            {card.problem && <p className="line-clamp-3 whitespace-pre-wrap px-4 pt-5 text-[15px] leading-relaxed">{card.problem}</p>}
+
+            {/* 칸: 후보(고르는 중이면 처음) · 자리 · 요청 · 기록 */}
+            <div className="pt-5">
+              <GroupTabs items={tabs} value={current} onPick={setTab} />
+            </div>
             <div className="space-y-5 px-4 pt-4">
-              {current === "about" && (
+              {current === "round" && <RoundPane cardId={id} />}
+              {current === "seats" && (
+                <ul className="divide-y divide-line rounded-2xl border border-line">
+                  {card.roles.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
+                      <span className="w-24 shrink-0 truncate">{r.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
+                      <span className="text-muted">
+                        {r.members.length}/{r.need}
+                      </span>
+                      {forming && !card.joined && r.members.length < r.need && (
+                        <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
+                          합류
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {current === "requests" && <RequestList cardId={id} />}
+              {current === "log" && (
                 <>
-                  {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
-                  <ul className="divide-y divide-line rounded-2xl border border-line">
-                    {card.roles.map((r) => (
-                      <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
-                        <span className="w-24 shrink-0 truncate">{r.name}</span>
-                        <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
-                        <span className="text-muted">
-                          {r.members.length}/{r.need}
-                        </span>
-                        {card.status === "forming" && !card.joined && r.members.length < r.need && (
-                          <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
-                            합류
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
                   {view.contributions.length > 0 && (
                     <ul className="divide-y divide-line rounded-2xl border border-line">
                       {view.contributions.map((c) => (
@@ -824,8 +845,6 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                   <Timeline entries={view.timeline} />
                 </>
               )}
-              {current === "round" && <RoundPane cardId={id} />}
-              {current === "requests" && <RequestList cardId={id} />}
             </div>
           </>
         )}
