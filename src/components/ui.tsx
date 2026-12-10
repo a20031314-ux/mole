@@ -252,6 +252,7 @@ const MESSAGES: Record<string, string> = {
   OWN_CANDIDATE: "내가 만든 후보는 고를 수 없어요.",
   TRY_ALL: "모든 후보를 1분 이상 써 본 뒤 고를 수 있어요.",
   NEED_REASON: "고른 이유를 한 줄 적어 주세요.",
+  BAD_COUNT: "1~100명 사이로 넣어 주세요.",
   BAD_PERSONAS: "페르소나를 한 명 이상, 이름을 넣어 주세요.",
   BAD_SCRIPT: "대본의 사람·참조(on·to)·시간 순서를 확인해 주세요.",
   IDEAS_AI_OFF: "AI 정리가 꺼져 있어요.",

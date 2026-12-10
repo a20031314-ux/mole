@@ -6,6 +6,7 @@ const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAct
 
 export type AgentStatusView = {
   active: boolean;
+  enabled: boolean;
   demo: boolean;
   moduleOn: boolean;
   aiReady: boolean;
@@ -23,6 +24,8 @@ export type AgentStatusView = {
 
 export const agentsApi = {
   status: () => call<{ status: AgentStatusView }>("status"),
+  enable: (count: number) => call<{ status: AgentStatusView }>("enable", { count }),
+  disable: () => call<{ status: AgentStatusView }>("disable"),
   savePersonas: (personas: Persona[]) => call<{ status: AgentStatusView }>("personas.save", { personas }),
   draftPersonas: (count: number) => call<{ personas: Persona[] }>("personas.draft", { count }),
   generate: (count: number, interests: string[]) => call<{ status: AgentStatusView }>("personas.generate", { count, interests }),

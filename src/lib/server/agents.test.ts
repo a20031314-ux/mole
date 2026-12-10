@@ -7,7 +7,7 @@ import { readAccounts } from "@community/core/server/accountStore.ts";
 import { kvGetJson } from "@community/core/server/kv.ts";
 import { addComment, createPost, listComments, listPosts, readPost } from "./ideasStore.ts";
 import { readPosts as readClubPosts } from "./clubStore.ts";
-import { agentAccounts, agentStatus, agentsActive, generatePool, labelAgents, onHumanComment, onHumanPost, readPersonas, runDue, saveAmbient, savePersonas, saveScript, startScript, stopAgents } from "./agents.ts";
+import { agentAccounts, agentStatus, agentsActive, disableAgents, enableAgents, generatePool, labelAgents, onHumanComment, onHumanPost, readPersonas, runDue, saveAmbient, savePersonas, saveScript, startScript, stopAgents } from "./agents.ts";
 
 delete process.env.KV_REST_API_URL;
 delete process.env.UPSTASH_REDIS_REST_URL;
@@ -48,7 +48,7 @@ test("대본: 계정 8명(이름 그대로, 표시할 때 (가상)), 시간 된 
     const rows = await readAccounts(ids);
     assert.ok(rows.every((r) => r && /·/.test(r.profile.nickname) && !r.profile.nickname.includes("가상")));
     const labeled = await labelAgents(new Map([[ids[0], "김가온 · 경영"], ["human", "사람"]]));
-    assert.equal(labeled.get(ids[0]), "김가온 · 경영 (가상)");
+    assert.equal(labeled.get(ids[0]), "김가온 · 경영 (AI)");
     assert.equal(labeled.get("human"), "사람");
 
     await runDue(NOW + 3 * 60_000);
@@ -219,4 +219,39 @@ test("평소 활동: 대본 없이도 AI 재료로 글을 올리고, 한 번에 
     globalThis.fetch = realFetch;
     delete process.env.ANTHROPIC_API_KEY;
   }
+});
+
+
+test("N명 켜기: 이름만 있는 N명, 늘리고 줄이기, 글당 반응 인원 맞춤, 끄면 멈춤(쓴 글은 계속 (AI))", async () => {
+  await setup("ag-enable", { demo: true });
+  await runWithTenant("ag-enable", async () => {
+    assert.deepEqual(await enableAgents(0), { ok: false, error: "BAD_COUNT" });
+    assert.deepEqual(await enableAgents(101), { ok: false, error: "BAD_COUNT" });
+    assert.ok((await enableAgents(20)).ok);
+    let st = await agentStatus(NOW);
+    assert.equal(st.personas.length, 20);
+    assert.ok(st.enabled && st.active);
+    assert.equal(st.ambient.reactsPerPost, 4);
+    assert.equal(st.ambient.postsPerDay, 0, "기본은 반응만");
+    assert.equal((await agentAccounts()).size, 20);
+    const first = st.personas.map((p) => p.key);
+    assert.ok((await enableAgents(35)).ok);
+    st = await agentStatus(NOW);
+    assert.equal(st.personas.length, 35);
+    assert.deepEqual(st.personas.slice(0, 20).map((p) => p.key), first, "있던 사람은 그대로");
+    assert.ok((await enableAgents(10)).ok);
+    assert.equal((await agentStatus(NOW)).personas.length, 10);
+    assert.equal((await agentAccounts()).size, 35, "빠진 사람의 계정도 (AI) 표시용으로 남음");
+
+    await disableAgents();
+    st = await agentStatus(NOW);
+    assert.equal(st.enabled, false);
+    assert.equal(await agentsActive(), false);
+    const made = await createPost("human", { kind: "idea", text: "글", tags: [] }, NOW);
+    assert.ok(made.ok);
+    await onHumanPost("ideas", made.value, NOW);
+    assert.equal(((await kvGetJson<unknown[]>("agents:v1:queue")) ?? []).length, 0);
+    assert.ok((await enableAgents(10)).ok);
+    assert.equal(await agentsActive(), true);
+  });
 });

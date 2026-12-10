@@ -15,6 +15,7 @@ import {
   poolPrompt,
   quietHour,
   reactPlan,
+  reactsFor as reactsForCount,
   type Ambient,
   type PoolPost,
   cleanPersonas,
@@ -40,13 +41,15 @@ import { currentTenantConfig } from "./tenantConfig.ts";
 
 /**
  * 데모 가상 사용자 실행(`agents` 모듈) — 규칙은 lib/agents/rules.ts, 게시판 연결은 agentBoards.ts.
- * 도는 조건: 모듈을 켬 + 가게가 데모(settings.app.demo). 하나라도 아니면 대본도 반응도 멈춘다(설정은 남음).
+ * 도는 조건: 모듈을 켬 + 가게가 데모(settings.app.demo) + 가게 주인이 끄지 않음. 하나라도 아니면 멈춘다(설정은 남음).
+ * 기본 쓰임은 "N명 켜기"(enableAgents) 하나 — 이름만 있는 AI 사용자 N명이 사람 글·댓글에 반응. 대본·평소 글·페르소나 세부는 고급.
  *
  *   agents:v1:personas      페르소나[](가게 관리자가 저장 — AI 초안 가능)
  *   agents:v1:accounts      페르소나 키 → 계정 id(처음 필요할 때 만든다 — 비밀번호는 아무도 모름). 이름이 바뀌면 프로필도 고침
  *   agents:v1:script        대본 줄[](저장한 것)
  *   agents:v1:run           대본 진행 { start, next, refs(ref → { board, id }) } — "대본 시작"에서 처음부터
  *   agents:v1:queue         반응 할 일[](최근 600)
+ *   agents:v1:enabled       가게 주인이 끔 = false(없으면 켜짐)
  *   agents:v1:ambient       평소 활동 설정 { postsPerDay, reactsPerPost, commentsPerPost }
  *   agents:v1:pool          평소 글 재료[](AI가 12개씩 만들어 둠, 최대 60)
  *   agents:v1:tick          다음 평소 글 시각
@@ -66,6 +69,7 @@ const LOCK = "agents:v1:lock";
 const AMBIENT = "agents:v1:ambient";
 const POOL = "agents:v1:pool";
 const TICK = "agents:v1:tick";
+const ENABLED = "agents:v1:enabled";
 const reactsKey = (now: number) => `agents:v1:reacts:${new Date(now + 9 * 3_600_000).toISOString().slice(0, 10)}`;
 const dayKey = (now: number) => `agents:v1:day:${new Date(now + 9 * 3_600_000).toISOString().slice(0, 10)}`;
 const newId = () => randomBytes(6).toString("hex");
@@ -77,7 +81,7 @@ type Run = { start: number; next: number; refs: Record<string, { board: BoardId;
 /** 이 가게에서 가상 사용자가 움직이나: 모듈 켬 + 데모 가게. */
 export async function agentsActive(): Promise<boolean> {
   const config = await currentTenantConfig();
-  return Boolean(config.modules.agents && config.demo);
+  return Boolean(config.modules.agents && config.demo && (await kvGetJson<boolean>(ENABLED)) !== false);
 }
 
 async function appContext(): Promise<AppContext> {
@@ -116,6 +120,8 @@ export async function labelAgents(names: Map<string, string>): Promise<Map<strin
 
 export type AgentStatus = {
   active: boolean;
+  /** 가게 주인이 켜 둠(모듈·데모와 별개). */
+  enabled: boolean;
   demo: boolean;
   moduleOn: boolean;
   aiReady: boolean;
@@ -143,7 +149,7 @@ export async function saveAmbient(input: unknown): Promise<Ambient> {
 
 export async function agentStatus(now = Date.now()): Promise<AgentStatus> {
   const config = await currentTenantConfig();
-  const [personas, script, run, queue, today, boards, reactsToday, ambient, pool, tick] = await Promise.all([
+  const [personas, script, run, queue, today, boards, reactsToday, ambient, pool, tick, enabledFlag] = await Promise.all([
     readPersonas(),
     readScript(),
     kvGetJson<Run>(RUN),
@@ -154,9 +160,12 @@ export async function agentStatus(now = Date.now()): Promise<AgentStatus> {
     readAmbient(),
     kvGetJson<PoolPost[]>(POOL),
     kvGetJson<{ nextPostAt: number }>(TICK),
+    kvGetJson<boolean>(ENABLED),
   ]);
+  const enabled = enabledFlag !== false && personas.length > 0;
   return {
-    active: Boolean(config.modules.agents && config.demo),
+    active: Boolean(config.modules.agents && config.demo && enabled),
+    enabled,
     demo: config.demo,
     moduleOn: Boolean(config.modules.agents),
     aiReady: ideasAiReady(),
@@ -257,6 +266,34 @@ export async function startScript(now = Date.now()): Promise<Clean<{ lines: numb
   await ensureAccounts(personas);
   await kvSetJson(RUN, { start: now, next: 0, refs: {} } satisfies Run);
   return { ok: true, value: { lines: script.length } };
+}
+
+/**
+ * N명 켜기: 사람을 N명으로 맞추고(모자라면 이름만 있는 사람을 더하고, 넘치면 앞에서 N명만 — 빠진 계정이 쓴 글은 그대로 (AI)),
+ * 글당 반응 인원을 N에 맞추고(대략 다섯에 하나, 2~12), 계정을 만들고, 켠다. 평소 글 수·댓글 수는 그대로 둔다.
+ */
+export async function enableAgents(count: unknown, rand = Math.random): Promise<Clean<Persona[]>> {
+  const n = Math.round(Number(count));
+  if (!Number.isFinite(n) || n < 1 || n > AGENT_LIMITS.personas) return { ok: false, error: "BAD_COUNT" };
+  const current = await readPersonas();
+  let personas = current.slice(0, n);
+  if (personas.length < n) {
+    const from = current.reduce((max, p) => Math.max(max, Number(/^p(\d+)$/.exec(p.key)?.[1] ?? 0)), 0) + 1;
+    personas = [...personas, ...generatePersonas({ count: n - personas.length, rand, from, taken: current.map((p) => p.nickname) })];
+  }
+  const saved = await savePersonas(personas);
+  if (!saved.ok) return saved;
+  const ambient = await readAmbient();
+  await kvSetJson(AMBIENT, { ...ambient, reactsPerPost: reactsForCount(n) });
+  await ensureAccounts(saved.value);
+  await kvSetJson(ENABLED, true);
+  return saved;
+}
+
+/** 끄기: 반응 줄·대본 진행·평소 글 시각을 비우고 멈춘다(사람·계정·이미 쓴 글은 그대로 — 쓴 글은 계속 (AI)). */
+export async function disableAgents(): Promise<void> {
+  await kvSetJson(ENABLED, false);
+  await kvDelete([RUN, QUEUE, TICK]);
 }
 
 /** 멈춤: 대본 진행과 반응 줄을 비운다(페르소나·대본·계정·이미 쓴 글은 그대로). */
