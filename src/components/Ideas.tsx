@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
-import { PublicScreen, RoomScreen } from "./ideas/Room";
+import { RoomScreen } from "./ideas/Room";
+import { PublicScreen } from "./ideas/PublicProject";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
 

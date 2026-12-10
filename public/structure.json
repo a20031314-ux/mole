@@ -2017,8 +2017,17 @@
           "name": "public",
           "label": "공개 페이지",
           "args": "{ id }",
-          "result": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기) }",
-          "note": "",
+          "result": "",
+          "note": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기),",
+          "admin": false
+        },
+        {
+          "id": "ideas.screens",
+          "name": "screens",
+          "label": "screens",
+          "args": "",
+          "result": "",
+          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }",
           "admin": false
         },
         {
@@ -2118,6 +2127,42 @@
           "args": "{ id }",
           "result": "{ groups[{ into{id,text}, items[{id,text}] }] }",
           "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.get",
+          "name": "chat.get",
+          "label": "3초마다",
+          "args": "{ id, since }",
+          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }",
+          "note": "3초마다",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.say",
+          "name": "chat.say",
+          "label": "한 사람 3초에 한 글",
+          "args": "{ id, text, kind: chat|suggest, ref? }",
+          "result": "",
+          "note": "한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 \"고치자\" 대상(건의가 됨)",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.hide",
+          "name": "chat.hide",
+          "label": "멤버: 숨기기",
+          "args": "{ id, msgId, hidden }",
+          "result": "",
+          "note": "멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.request",
+          "name": "chat.request",
+          "label": "글 → 요청",
+          "args": "{ id, msgId }",
+          "result": "",
+          "note": "멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)",
           "admin": false
         },
         {
@@ -2313,11 +2358,19 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/GroupTabs.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/Meeting.tsx"
         },
         {
           "kind": "screen",
           "path": "src/components/ideas/ProjectTile.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/PublicProject.tsx"
         },
         {
           "kind": "screen",
@@ -2689,11 +2742,7 @@
             "ideas.room.github",
             "ideas.room.repo",
             "ideas.room.rotate",
-            "ideas.room.paths",
-            "ideas.public",
-            "ideas.wait",
-            "ideas.card.join",
-            "ideas.tried"
+            "ideas.room.paths"
           ]
         },
         {
@@ -2762,6 +2811,12 @@
           ]
         },
         {
+          "id": "ideas.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",
@@ -2797,6 +2852,21 @@
           "label": "전체 구조도",
           "path": "src/components/ideas/structure/WholeMap.tsx",
           "actions": []
+        },
+        {
+          "id": "ideas.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.get",
+            "ideas.chat.say",
+            "ideas.chat.request",
+            "ideas.chat.hide"
+          ]
         }
       ]
     },

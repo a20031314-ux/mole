@@ -1,12 +1,13 @@
 import { cardStatusAt, type CardCategory, type CardLookKind, type IdeaCard } from "../ideas/rules.ts";
 import type { Room } from "../ideas/room.ts";
 import { readCard, readCards } from "./ideasStore.ts";
-import { peekRooms, webCardIds } from "./roomStore.ts";
+import { peekRooms, readRoom, readStructure, webCardIds } from "./roomStore.ts";
 import { rankRequests } from "../ideas/requests.ts";
 import { isLive } from "../ideas/meeting.ts";
 import { listRequests, readTried } from "./requestStore.ts";
 import { readMeeting } from "./meetingStore.ts";
 import { readRound } from "./roundStore.ts";
+import { readChat } from "./publicChatStore.ts";
 
 /**
  * 웹 둘러보기(/w)용 공개 카드 — 방에서 "웹에 공개"를 켠 카드만, 보관된 카드는 빼고.
@@ -90,22 +91,48 @@ export async function webCard(id: string, now = Date.now()): Promise<WebCard | n
   return webCardOf(card, room, now);
 }
 
-/** 프로젝트 페이지: 열린 요청 상위 3개(글·공감·같은 의견, 이름 없이), 지금 회의, 고르는 중인 후보. */
+/** 프로젝트 페이지: 지금 회의, 고르는 중인 후보, 업데이트, 구조도 화면, 공개 채팅 미리보기(이름 없이). 요청 상위 3개도(멤버 방·다른 화면용). */
 export type WebCardExtras = {
   requests: { text: string; likes: number; same: number; bug: boolean }[];
   openRequests: number;
   meeting: { title: string } | null;
   /** 고르는 중인 후보(열린 라운드). */
   round: { title: string; candidates: number } | null;
+  /** 업데이트: 반영·결정·회의 최근 8개. */
+  updates: { kind: string; text: string; at: number }[];
+  /** 구조도 화면(보기 전용, 캡처 주소를 풀어서). */
+  screens: { id: string; label: string; image: string }[];
+  /** 공개 채팅 최근 5개(이름 없이, 숨긴 글 빼고) · 전체 수. */
+  chat: { text: string; suggest: boolean; at: number }[];
+  chatCount: number;
 };
 
 export async function webCardExtras(id: string, now = Date.now()): Promise<WebCardExtras> {
-  const [list, tried, meeting, round] = await Promise.all([listRequests(id), readTried(id), readMeeting(id), readRound(id, now)]);
+  const [list, tried, meeting, round, room, structure, chat] = await Promise.all([
+    listRequests(id),
+    readTried(id),
+    readMeeting(id),
+    readRound(id, now),
+    readRoom(id),
+    readStructure(id),
+    readChat(id),
+  ]);
+  const source = room.structureUrl;
+  const img = (image: string) => (!image || !source ? "" : source === "self" ? `/${image}` : source.slice(0, source.lastIndexOf("/") + 1) + image);
+  const shown = chat.filter((m) => !m.hidden);
   const open = rankRequests(list, tried, now).filter((r) => r.request.status === "open" || r.request.status === "taken");
   return {
     requests: open.slice(0, 3).map((r) => ({ text: r.request.text, likes: r.request.likes.length, same: r.children.length, bug: r.request.kind === "bug" })),
     openRequests: open.length,
     meeting: isLive(meeting) ? { title: meeting.title } : null,
     round: round?.status === "open" ? { title: round.title, candidates: round.candidates.length } : null,
+    updates: room.timeline
+      .filter((e) => e.kind === "merge" || e.kind === "decision" || e.kind === "note")
+      .slice(-8)
+      .reverse()
+      .map((e) => ({ kind: e.kind, text: e.text, at: e.at })),
+    screens: source && structure?.screens ? structure.screens.map((sc) => ({ id: sc.id, label: sc.label, image: img(sc.image) })) : [],
+    chat: shown.slice(-5).map((m) => ({ text: m.text, suggest: m.kind === "suggest", at: m.at })),
+    chatCount: shown.length,
   };
 }

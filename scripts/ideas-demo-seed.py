@@ -239,6 +239,19 @@ for who, kind, text in talk:
 msgs = ideas("meet.get", tok["id_m04"], id=oid, since=0)["messages"]
 ideas("meet.request", tok["id_m04"], id=oid, msgId=next(m for m in msgs if m["text"].startswith("회의 끝나면"))["id"])
 
+# 업데이트(결정) · 공개 채팅(사용자 화면 "채팅" 칸)
+ideas("room.decide", tok["id_m04"], id=oid, text="둘러보기에서 분류 칩을 빼고 검색·정렬만 두기")
+ideas("room.decide", tok["id_m04"], id=oid, text="프로젝트 화면은 업데이트 · 구조도 · 채팅 세 칸으로")
+for who, kind, text, ref in [
+    ("id_m01", "chat", "데모 써 봤는데 카드 넘기는 게 부드러워요", None),
+    ("id_m06", "suggest", "프로젝트 아이콘을 누르면 바로 열리면 좋겠어요", None),
+    ("id_m08", "chat", "구조도 보니까 어디를 고치면 되는지 감이 와요", None),
+    ("id_m02", "suggest", "글쓰기 칸이 조금 작아요", {"kind": "screen", "id": "ideas", "label": "아이디어"}),
+    ("id_m04", "chat", "좋아요, 이번 주 후보에 넣어 볼게요", None),
+]:
+    ideas("chat.say", tok[who], id=oid, text=text, kind=kind, **({"ref": ref} if ref else {}))
+    time.sleep(0.05)
+
 # 후보 고르기 — 빌드 하나에 두 안을 넣고 주소(?v=a·?v=b)로 고르는 방식 + 지금 그대로.
 ideas("round.open", tok["id_m03"], id=oid, title="데모 버튼 자리", task="카드에서 데모 열어 보기", days=7, keep=True,
       candidates=[{"label": "카드 위에 데모 버튼", "url": "self?v=a", "mine": True}, {"label": "목록에 데모 표시", "url": "self?v=b"}])

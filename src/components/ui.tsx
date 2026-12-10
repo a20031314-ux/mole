@@ -243,6 +243,7 @@ const MESSAGES: Record<string, string> = {
   MEET_ENDED: "끝난 회의예요.",
   MEET_MUTED: "이 회의에서는 글을 쓸 수 없어요.",
   MEET_SLOW: "조금 천천히 써 주세요.",
+  CHAT_SUGGESTS: "건의는 하루 10개까지 남길 수 있어요.",
   MEET_SUGGESTS: "이 회의에서는 건의를 5개까지 남길 수 있어요.",
   ROUND_LIVE: "이미 고르는 중인 후보가 있어요.",
   ROUND_CLOSED: "마감된 후보 고르기예요.",
