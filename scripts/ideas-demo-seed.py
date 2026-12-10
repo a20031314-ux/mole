@@ -153,7 +153,7 @@ for who in ["id_m04", "id_m05", "id_m06", "id_m07"]:
     ideas("wait", tok[who], id=cid)
 
 # mole 자신을 고치는 프로젝트 — 구조도는 이 서비스의 public/structure.json(npm run structure)
-own = ideas("card.start", tok["id_m04"], title="mole 만들기", problem="이 앱 자체를 테스터와 같이 고친다. 의견은 여기로.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=1)["card"]
+own = ideas("card.start", tok["id_m04"], title="mole 만들기", problem="학생 프로젝트 팀원 모으기와 피드백 받기", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=1)["card"]
 ideas("card.join", tok["id_m03"], id=own["id"], roleId=own["roles"][1]["id"])
 ideas("card.join", tok["id_m05"], id=own["id"], roleId=own["roles"][2]["id"])
 ideas("card.join", tok["id_m07"], id=own["id"], roleId=own["roles"][0]["id"])
@@ -184,7 +184,7 @@ for who, title, problem, roles, join_as in more:
 looks = [
     ("id_m02", campus["id"], "icon", "school", "학과 공지·시간표·빈 강의실을 한 앱에서", "app"),
     ("id_m01", cid, "image", "pitch", "바퀴 두 개 방식, 부품비 20만 원대 시제품", "thing"),
-    ("id_m04", oid, "icon", "mole", "이 서비스 자체를 테스터와 같이 고쳐요", "app"),
+    ("id_m04", oid, "icon", "mole", "팀원 모으기와 피드백을 한곳에서", "app"),
     (*made["시험 기간 야간 스터디카페"], "image", "cafe", "시험 기간에만 여는 학교 앞 스터디카페", "place"),
     (*made["전공책 바꿔 쓰기"], "icon", "book", "학기 끝난 전공책을 다음 수강생에게", "thing"),
     (*made["캠퍼스 플리마켓"], "card", "flea", "학생이 만든 물건을 한자리에서 팔아요", "event"),
