@@ -111,6 +111,19 @@ export type PublicView = {
   demoUrl: string;
   meeting: { title: string; startedAt: number } | null;
   round: { title: string; status: "open" | "decide" | "done" } | null;
+  screens: PublicScreenView[];
+  updates: { kind: string; text: string; at: number }[];
+};
+export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string }[] };
+
+// ── 공개 채팅 ──
+export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };
+export type ChatState = { messages: ChatMessageView[]; hiddenIds: string[]; isHost: boolean; meeting: { title: string; startedAt: number } | null };
+export const chatApi = {
+  get: (id: string, since: number) => call<ChatState>("chat.get", { id, since }),
+  say: (id: string, text: string, kind: "chat" | "suggest", ref?: RoomRef | null) => call<{ ok: true }>("chat.say", { id, text, kind, ...(ref ? { ref } : {}) }),
+  hide: (id: string, msgId: string, hidden: boolean) => call<{ ok: true }>("chat.hide", { id, msgId, hidden }),
+  request: (id: string, msgId: string) => call<{ ok: true }>("chat.request", { id, msgId }),
 };
 
 export type RequestView = {

@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { ideasApi, lookSrc, requestApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import { ideasApi, roomApi, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
 import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { CardLookEditor } from "./CardLookEditor";
-import { ProjectTile } from "./ProjectTile";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { RoundPane } from "./Round";
+import { GroupTabs } from "./GroupTabs";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -55,25 +55,6 @@ const SUB_LABEL: Record<Section, string> = {
   setup: "설정",
 };
 const groupOf = (s: Section): Group | null => GROUPS.find((g) => g.subs.includes(s))?.id ?? null;
-
-/** 위 큰 칸: 같은 폭 4칸, 고른 칸은 밑줄. */
-export function GroupTabs<T extends string>({ items, value, onPick }: { items: { id: T; label: string }[]; value: T | null; onPick: (id: T) => void }) {
-  return (
-    <div role="tablist" className="grid shrink-0 border-b border-line px-4" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-      {items.map((g) => (
-        <button
-          key={g.id}
-          role="tab"
-          aria-selected={value === g.id}
-          className={`-mb-px border-b-2 py-3 text-[16px] ${value === g.id ? "border-marigold font-semibold text-ink" : "border-transparent text-muted"}`}
-          onClick={() => onPick(g.id)}
-        >
-          {g.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const STATUS: { id: TaskStatus; label: string }[] = [
   { id: "todo", label: "할 일" },
@@ -688,168 +669,5 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
         </div>
       </section>
     </div>
-  );
-}
-
-type PublicTab = "round" | "seats" | "requests" | "log";
-
-/**
- * 멤버가 아닌 사람이 보는 카드(웹 프로젝트 페이지의 "합류"로도 온다) — 세 층:
- *   머리: 그림 · 이름 · 지금 상태 한 줄(회의 중 · 빈 자리 N · 써보고 싶어요 N — 있을 때만)
- *   할 일: 데모 써보기 / 써보고 싶어요(멤버면 방 열기), 그 밑에 문제(3줄까지)
- *   칸: 후보(있을 때, 고르는 중이면 처음) · 자리(합류) · 요청 · 기록(기여·타임라인)
- */
-export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: () => void; onJoined: () => void }) {
-  const [view, setView] = useState<PublicView | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const [meeting, setMeeting] = useState(false);
-  const [tab, setTab] = useState<PublicTab | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    roomApi.public(id).then(
-      (next) => alive && setView(next),
-      (caught) => alive && setError(caught),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id]);
-
-  async function wait() {
-    setBusy(true);
-    try {
-      setView(await roomApi.wait(id));
-      setError(null);
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function join(roleId: string) {
-    setBusy(true);
-    try {
-      await ideasApi.joinCard(id, roleId);
-      onJoined();
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
-
-  const card = view?.card;
-  const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
-  const openSeats = card ? card.roles.reduce((n, r) => n + Math.max(0, r.need - r.members.length), 0) : 0;
-  const forming = card?.status === "forming";
-  const tabs: { id: PublicTab; label: string }[] = [
-    ...(view?.round ? [{ id: "round" as const, label: "후보" }] : []),
-    { id: "seats", label: "자리" },
-    { id: "requests", label: "요청" },
-    { id: "log", label: "기록" },
-  ];
-  // 처음 칸: 고르는 중인 후보 → 빈 자리가 있으면 자리 → 요청.
-  const current: PublicTab = tab ?? (view?.round?.status === "open" ? "round" : forming && openSeats > 0 ? "seats" : "requests");
-  return (
-    <Overlay title="" onClose={onClose}>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-10">
-        <div className="px-4">
-          <ErrorLine error={error} />
-        </div>
-        {card && view && (
-          <>
-            {/* 머리: 그림 · 이름 · 지금 상태(있을 때만) */}
-            <div className="flex items-center gap-4 px-4">
-              <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={64} className="shrink-0 rounded-[18px]" />
-              <div className="min-w-0 space-y-1">
-                <p className="truncate text-[20px] font-semibold leading-snug">{card.title}</p>
-                <p className="flex flex-wrap gap-x-3 text-[13px]">
-                  {view.meeting && (
-                    <button className="flex items-center gap-1.5 text-marigold" onClick={() => setMeeting(true)}>
-                      <span className="h-2 w-2 rounded-full bg-marigold" />
-                      회의 중
-                    </button>
-                  )}
-                  {forming && openSeats > 0 && <span className="text-muted">빈 자리 {openSeats}</span>}
-                  {view.waitlist > 0 && <span className="text-muted">써보고 싶어요 {view.waitlist}</span>}
-                </p>
-              </div>
-            </div>
-
-            {/* 할 일 두 개(웹 프로젝트 페이지와 같은 순서: 데모가 앞) */}
-            <div className="flex gap-2 px-4 pt-5">
-              {demo && (
-                <a
-                  className="flex h-12 flex-1 items-center justify-center rounded-full bg-marigold text-[15px] font-semibold text-night"
-                  href={demo}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => void requestApi.tried(id).catch(() => {})}
-                >
-                  데모 써보기
-                </a>
-              )}
-              {card.joined ? (
-                <Button tone={demo ? "quiet" : "primary"} className="h-12 flex-1" onClick={onJoined}>
-                  방 열기
-                </Button>
-              ) : (
-                <Button tone={demo || view.waiting ? "quiet" : "primary"} className="h-12 flex-1" disabled={busy} onClick={wait}>
-                  {view.waiting ? "써보고 싶어요 ✓" : "써보고 싶어요"}
-                </Button>
-              )}
-            </div>
-            {card.problem && <p className="line-clamp-3 whitespace-pre-wrap px-4 pt-5 text-[15px] leading-relaxed">{card.problem}</p>}
-
-            {/* 칸: 후보(고르는 중이면 처음) · 자리 · 요청 · 기록 */}
-            <div className="pt-5">
-              <GroupTabs items={tabs} value={current} onPick={setTab} />
-            </div>
-            <div className="space-y-5 px-4 pt-4">
-              {current === "round" && <RoundPane cardId={id} />}
-              {current === "seats" && (
-                <ul className="divide-y divide-line rounded-2xl border border-line">
-                  {card.roles.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
-                      <span className="w-24 shrink-0 truncate">{r.name}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted">{r.names.join(", ")}</span>
-                      <span className="text-muted">
-                        {r.members.length}/{r.need}
-                      </span>
-                      {forming && !card.joined && r.members.length < r.need && (
-                        <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
-                          합류
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {current === "requests" && <RequestList cardId={id} />}
-              {current === "log" && (
-                <>
-                  {view.contributions.length > 0 && (
-                    <ul className="divide-y divide-line rounded-2xl border border-line">
-                      {view.contributions.map((c) => (
-                        <li key={c.account} className="flex items-center gap-3 px-4 py-3 text-[14px]">
-                          <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                          <span className="text-muted">
-                            반영 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Timeline entries={view.timeline} />
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-      {meeting && <MeetingScreen cardId={id} onClose={() => setMeeting(false)} />}
-    </Overlay>
   );
 }
