@@ -262,7 +262,7 @@ export const CORE_KEYS: readonly KeySpec[] = [
   },
   {
     name: "NEXT_PUBLIC_TENANT", kind: "setting", need: "optional", group: "서버",
-    purpose: "가게 전용 앱 빌드의 가게 id", without: "주소 ?t= 또는 서버가 정함",
+    purpose: "가게 하나만 쓰는 배포·앱 빌드의 가게 id(그 배포의 /·/w가 이 가게)", without: "주소 ?t= 또는 서버가 정함",
   },
   {
     name: "KEYS_SECRET", kind: "generated", need: "feature", group: "서버",
