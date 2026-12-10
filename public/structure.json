@@ -1995,6 +1995,15 @@
           "admin": false
         },
         {
+          "id": "ideas.room.setup",
+          "name": "room.setup",
+          "label": "시작 단계: 에이전트",
+          "args": "{ id, agent?, model?, skip? }",
+          "result": "",
+          "note": "시작 단계: 에이전트(\"claude\"·\"none\")·모델·코드 없는 프로젝트로 접기",
+          "admin": false
+        },
+        {
           "id": "ideas.room.web",
           "name": "room.web",
           "label": "웹 둘러보기",
@@ -2383,6 +2392,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Round.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/SetupPane.tsx"
         }
       ]
     },
@@ -2729,6 +2742,7 @@
           "label": "프로젝트 방",
           "path": "src/components/ideas/Room.tsx",
           "actions": [
+            "ideas.cards",
             "ideas.room.get",
             "ideas.room.messages",
             "ideas.room.say",
@@ -2736,6 +2750,7 @@
             "ideas.room.task.remove",
             "ideas.room.task.update",
             "ideas.room.decide",
+            "ideas.room.setup",
             "ideas.room.web",
             "ideas.room.structure.url",
             "ideas.room.link.remove",
@@ -2816,6 +2831,17 @@
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
           "actions": []
+        },
+        {
+          "id": "ideas.setuppane",
+          "label": "방 시작 단계",
+          "path": "src/components/ideas/SetupPane.tsx",
+          "actions": [
+            "ideas.room.setup",
+            "ideas.room.repo",
+            "ideas.room.demo",
+            "ideas.room.structure.url"
+          ]
         },
         {
           "id": "ideas.demopane",
