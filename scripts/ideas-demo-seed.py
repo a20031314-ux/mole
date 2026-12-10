@@ -6,11 +6,11 @@
        AUTH_SECRET=<아무 값> OPS_KEY=<아무 값> npx next start -p 3470
   2) 이 파일: BASE=http://localhost:3470 OPS_KEY=<같은 값> python3 scripts/ideas-demo-seed.py > /tmp/ideas-demo.json
 
-만드는 것 — 가게 `ideas-demo` "같이창업"(공동창업 프로젝트 템플릿)
+만드는 것 — 가게 `ideas-demo` "mole"(공동창업 프로젝트 템플릿)
 - 학생 8명, 기술 프로필(기계설계·모터제어·react·디자인·영상편집 등)
 - 아이디어 글 2개, 사람 찾기 글 2개(태그 맞는 사람에게 알림, 가능해요 응답), 반응
 - 사람 찾기 글에서 시작한 프로젝트 카드 1개(일부 자리 참)
-- 같이창업 자신을 고치는 프로젝트 카드(구조도 = 이 서비스, 블록 몇 개 맡음)
+- mole 자신을 고치는 프로젝트 카드(구조도 = 이 서비스, 블록 몇 개 맡음)
 - 보는 회원(`id_m01`)은 사람 찾기 글을 쓴 사람
 
 다시 돌리면 글이 또 생긴다(처음부터는 서버를 새로 띄움 — 메모리 저장).
@@ -75,9 +75,9 @@ PEOPLE = [
     ("id_m08", "오세린 · 산업디자인", ["제품디자인", "cad"], False),
 ]
 
-owner = account("id_owner", "같이창업 운영")
+owner = account("id_owner", "mole 운영")
 owner_id = must(call("/api/account/me", None, token=owner), "내 계정")["account"]["id"]
-s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "같이창업", "description": "우리가 필요한 건, 우리가 만든다"}, "owners": [owner_id]}, ops=True)
+s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "같이 파면 길이 난다", "headline": ["같이 파면", "길이 난다"], "colors": {"night": "#15110E", "surface": "#221B16", "line": "#3A3029", "ink": "#F5EFE7", "muted": "#ADA194", "marigold": "#F2B544", "rose": "#FF8A9A"}, "themeColor": "#15110E"}, "owners": [owner_id]}, ops=True)
 if s != 200:
     must(call("/api/ops", {"action": "update", "id": T, "owners": [owner_id]}, ops=True), "가게 고치기")
 
@@ -148,8 +148,8 @@ assert webhook("pull_request", pr2)["applied"]
 for who in ["id_m04", "id_m05", "id_m06", "id_m07"]:
     ideas("wait", tok[who], id=cid)
 
-# 같이창업 자신을 고치는 프로젝트 — 구조도는 이 서비스의 public/structure.json(npm run structure)
-own = ideas("card.start", tok["id_m04"], title="같이창업 만들기", problem="이 앱 자체를 테스터와 같이 고친다. 의견은 여기로.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=1)["card"]
+# mole 자신을 고치는 프로젝트 — 구조도는 이 서비스의 public/structure.json(npm run structure)
+own = ideas("card.start", tok["id_m04"], title="mole 만들기", problem="이 앱 자체를 테스터와 같이 고친다. 의견은 여기로.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=1)["card"]
 ideas("card.join", tok["id_m03"], id=own["id"], roleId=own["roles"][1]["id"])
 ideas("card.join", tok["id_m05"], id=own["id"], roleId=own["roles"][2]["id"])
 ideas("card.join", tok["id_m07"], id=own["id"], roleId=own["roles"][0]["id"])

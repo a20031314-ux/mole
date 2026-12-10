@@ -20,7 +20,7 @@ test("이름 나누기·동작의 읽는 이름", () => {
 });
 
 test("지도: 탭 있는 기능은 층 1(좌우), 탭 없는 기능·공용은 층 2, 연결은 곡선", () => {
-  const layout = layoutMap([f("club", "동호회(게시판)", ["홈"], ["notify"]), f("ideas", "아이디어", ["아이디어"], ["notify", "account"]), f("pay", "회원 결제", [], ["notify"])], "같이창업");
+  const layout = layoutMap([f("club", "동호회(게시판)", ["홈"], ["notify"]), f("ideas", "아이디어", ["아이디어"], ["notify", "account"]), f("pay", "회원 결제", [], ["notify"])], "mole");
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   assert.equal(byId.get("club")?.layer, 1);
   assert.equal(byId.get("shared:pay")?.layer, 2);
