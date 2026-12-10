@@ -55,7 +55,7 @@ export const ideasApi = {
   post: (input: { kind: PostKind; text: string; tags: string[] }) => call<{ post: PostView }>("post", input),
   react: (id: string, react: ReactKind) => call<{ post: PostView }>("react", { id, react }),
   thread: (id: string) => call<{ post: PostView; comments: CommentView[] }>("thread", { id }),
-  comment: (id: string, text: string, can: boolean) => call<{ post: PostView }>("comment", { id, text, can }),
+  comment: (id: string, text: string, can: boolean, replyTo?: string) => call<{ post: PostView }>("comment", { id, text, can, ...(replyTo ? { replyTo } : {}) }),
   report: (id: string) => call<{ ok: true }>("report", { id }),
   block: (account: string, on = true) => call<{ blocked: string[] }>("block", { account, on }),
   remove: (id: string) => call<{ ok: true }>("remove", { id }),

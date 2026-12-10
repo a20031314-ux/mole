@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
  *   tenants                                  → { tenants: (TenantRecord & { resolved, members })[] }
  *   templates                                → { templates }   업종 템플릿(lib/templates.ts)
  *   create { id, template?, brand?, modules?, owners? } → { tenant }   템플릿 위에 brand·modules를 덮음. owners: 계정 id·아이디·이메일
- *   update { id, brand?, modules?, owners?, disabled?, kind? } → { tenant }   kind = 업종(lib/industry.ts)
+ *   update { id, brand?, modules?, owners?, disabled?, kind?, demo? } → { tenant }   kind = 업종(lib/industry.ts), demo = 데모 가게(가상 데이터 띠·가상 사용자)
  *   reports { tenant }                       → { reports }     그 가게 신고(새것부터)
  *   members { tenant }                       → { members }
  *   find { q }                               → { person | null }
@@ -129,9 +129,11 @@ async function POST(request: NextRequest) {
       owners = found.ids;
     }
     if (body.kind !== undefined && !isIndustry(body.kind)) return bad(request, "BAD_KIND");
-    const current = body.kind !== undefined ? await readTenant(body.id) : null;
+    const demo = typeof body.demo === "boolean" ? body.demo : undefined;
+    const current = body.kind !== undefined || demo !== undefined ? await readTenant(body.id) : null;
+    const app = { ...(current?.settings.app ?? {}), ...(isIndustry(body.kind) ? { kind: body.kind } : {}), ...(demo !== undefined ? { demo } : {}) };
     const tenant = await updateTenant(body.id, {
-      ...(isIndustry(body.kind) ? { settings: { app: { ...(current?.settings.app ?? {}), kind: body.kind } } } : {}),
+      ...(isIndustry(body.kind) || demo !== undefined ? { settings: { app } } : {}),
       brand: body.brand,
       modules: moduleFlags(body.modules),
       owners,

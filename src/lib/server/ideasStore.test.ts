@@ -106,3 +106,20 @@ test("카드 모양: 새 그림은 새 버전, 옛 그림은 지움, 그림 없�
     assert.equal(await readLookImage(id, "../../x"), null);
   });
 });
+
+test("답글: 원댓글 밑으로 한 단계, 답글에 단 답글도 같은 원댓글 밑, 답글은 가능해요가 못 됨", async () => {
+  await runWithTenant("reply-a", async () => {
+    const post = await createPost("a", { kind: "call", text: "회로 봐 주실 분", tags: ["회로"] });
+    assert.ok(post.ok);
+    const c1 = await addComment(post.value.id, "b", { text: "제가요", can: true });
+    assert.ok(c1.ok);
+    const r1 = await addComment(post.value.id, "a", { text: "감사해요", can: false, replyTo: c1.value.comment.id });
+    assert.ok(r1.ok);
+    assert.equal(r1.value.parent?.id, c1.value.comment.id);
+    const r2 = await addComment(post.value.id, "b", { text: "언제 볼까요", can: false, replyTo: r1.value.comment.id });
+    assert.ok(r2.ok);
+    assert.equal(r2.value.comment.replyTo, c1.value.comment.id, "답글의 답글도 원댓글 밑");
+    assert.deepEqual(await addComment(post.value.id, "c", { text: "저도", can: true, replyTo: c1.value.comment.id }), { ok: false, error: "NOT_CALL" });
+    assert.deepEqual(await addComment(post.value.id, "c", { text: "x", can: false, replyTo: "nope" }), { ok: false, error: "NOT_FOUND" });
+  });
+});

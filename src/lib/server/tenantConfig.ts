@@ -18,6 +18,8 @@ export type PublicTenantConfig = {
   iconAt: number | null;
   /** 업종(lib/industry.ts) — 앱 탭 순서·말·관리자 탭. 저장 안 된 예전 가게는 모듈로 짐작. */
   kind: IndustryId;
+  /** 데모 가게(운영자가 켬) — 앱 위에 "데모 · 가상 데이터" 띠, 아이디어 모듈의 가상 사용자가 움직인다. */
+  demo: boolean;
 };
 
 export function publicConfigOf(id: string, record: TenantRecord | null): PublicTenantConfig {
@@ -33,6 +35,7 @@ export function publicConfigOf(id: string, record: TenantRecord | null): PublicT
     modules,
     iconAt: record?.iconAt ?? null,
     kind: id === "main" && !record?.settings?.app?.kind ? "default" : industryOf(record?.settings?.app?.kind, modules).id,
+    demo: record?.settings?.app?.demo === true,
   };
 }
 

@@ -2121,6 +2121,15 @@
           "admin": false
         },
         {
+          "id": "ideas.demo.start",
+          "name": "demo.start",
+          "label": "대본을 처음부터",
+          "args": "{}",
+          "result": "{ lines }",
+          "note": "대본을 처음부터(가게 관리자)",
+          "admin": false
+        },
+        {
           "id": "ideas.meet.get",
           "name": "meet.get",
           "label": "3초마다",

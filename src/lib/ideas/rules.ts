@@ -41,6 +41,8 @@ export type IdeaComment = {
   text: string;
   kind: "note" | "can";
   at: number;
+  /** 답글이면 원래 댓글 id(한 단계만 — 답글에 단 답글은 같은 원댓글 밑으로). */
+  replyTo?: string;
 };
 
 export type SkillProfile = {

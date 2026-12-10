@@ -159,7 +159,8 @@ export function App() {
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
-      <header className="flex items-baseline justify-between px-5 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
+      {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
+      <header className={`flex items-baseline justify-between px-5 pb-3 ${tenant.config.demo ? "pt-3" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
         <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
       </header>
 

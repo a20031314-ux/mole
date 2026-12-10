@@ -294,6 +294,23 @@ function Compose({ initialKind, onClose, onDone }: { initialKind: PostKind; onCl
   );
 }
 
+function CommentLine({ c, now, onReply }: { c: CommentView; now: number; onReply: () => void }) {
+  return (
+    <>
+      <p className="flex items-center gap-2 text-[13px] text-muted">
+        <span className="min-w-0 flex-1">
+          {c.kind === "can" && <span className="mr-2 font-semibold text-marigold">가능해요</span>}
+          {c.authorName} · {ago(c.at, now)}
+        </span>
+        <button className="shrink-0" onClick={onReply}>
+          답글
+        </button>
+      </p>
+      <p className="whitespace-pre-wrap text-[15px]">{c.text}</p>
+    </>
+  );
+}
+
 function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; canModerate: boolean; now: number; onClose: () => void; onStartCard: (post: PostView) => void }) {
   const [data, setData] = useState<{
     post: PostView;
@@ -301,6 +318,7 @@ function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; ca
   } | null>(null);
   const [text, setText] = useState("");
   const [can, setCan] = useState(false);
+  const [replyTo, setReplyTo] = useState<CommentView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
@@ -355,19 +373,38 @@ function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; ca
           {post.cards.length > 0 && <p className="text-[13px] text-muted">이 글에서 시작한 프로젝트 {post.cards.length}</p>}
 
           <ul className="space-y-3 border-t border-line pt-4">
-            {data.comments.map((c) => (
-              <li key={c.id} className="space-y-1">
-                <p className="text-[13px] text-muted">
-                  {c.kind === "can" && <span className="mr-2 font-semibold text-marigold">가능해요</span>}
-                  {c.authorName} · {ago(c.at, now)}
-                </p>
-                <p className="whitespace-pre-wrap text-[15px]">{c.text}</p>
-              </li>
-            ))}
+            {data.comments
+              .filter((c) => !c.replyTo || !data.comments.some((p) => p.id === c.replyTo))
+              .map((c) => (
+                <li key={c.id} className="space-y-1">
+                  <CommentLine c={c} now={now} onReply={() => setReplyTo(c)} />
+                  {data.comments.some((r) => r.replyTo === c.id) && (
+                    <ul className="mt-2 space-y-2 border-l border-line pl-3">
+                      {data.comments
+                        .filter((r) => r.replyTo === c.id)
+                        .map((r) => (
+                          <li key={r.id} className="space-y-1">
+                            <CommentLine c={r} now={now} onReply={() => setReplyTo(c)} />
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
           </ul>
 
           <div className="space-y-2">
-            {post.kind === "call" && !post.own && (
+            {replyTo && (
+              <p className="flex items-center gap-2 text-[13px] text-marigold">
+                <span className="min-w-0 flex-1 truncate">
+                  {replyTo.authorName} · {replyTo.text}
+                </span>
+                <button aria-label="답글 그만" onClick={() => setReplyTo(null)}>
+                  <Icon.close className="h-4 w-4" />
+                </button>
+              </p>
+            )}
+            {post.kind === "call" && !post.own && !replyTo && (
               <div className="flex gap-2">
                 <Chip on={can} onClick={() => setCan(true)}>
                   가능해요
@@ -389,12 +426,13 @@ function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; ca
               disabled={busy || !text.trim()}
               onClick={() =>
                 run(async () => {
-                  await ideasApi.comment(post.id, text, can);
+                  await ideasApi.comment(post.id, text, can && !replyTo, replyTo?.id);
                   setText("");
+                  setReplyTo(null);
                 })
               }
             >
-              {can ? "가능해요 보내기" : "댓글 달기"}
+              {replyTo ? "답글 달기" : can ? "가능해요 보내기" : "댓글 달기"}
             </Button>
           </div>
 

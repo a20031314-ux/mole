@@ -151,8 +151,11 @@ export async function listComments(id: string): Promise<IdeaComment[]> {
   return (await kvGetJson<IdeaComment[]>(commentsKey(id))) ?? [];
 }
 
-/** 댓글(note) 또는 가능해요 응답(can — 사람 찾기 글만, 한 사람 한 번). 첫 응답이면 걸린 시간을 남긴다. */
-export async function addComment(id: string, account: string, input: { text: unknown; can: unknown }, now = Date.now()): Promise<Clean<{ post: IdeaPost; comment: IdeaComment; firstAnswer: boolean }>> {
+/**
+ * 댓글(note) 또는 가능해요 응답(can — 사람 찾기 글만, 한 사람 한 번). 첫 응답이면 걸린 시간을 남긴다.
+ * replyTo = 답글(한 단계: 답글에 단 답글은 그 원댓글 밑으로 모은다). 답글은 가능해요가 될 수 없다.
+ */
+export async function addComment(id: string, account: string, input: { text: unknown; can: unknown; replyTo?: unknown }, now = Date.now()): Promise<Clean<{ post: IdeaPost; comment: IdeaComment; firstAnswer: boolean; parent: IdeaComment | null }>> {
   const post = await readPost(id);
   if (!post || post.hidden) return { ok: false, error: "NOT_FOUND" };
   const can = input.can === true;
@@ -162,7 +165,14 @@ export async function addComment(id: string, account: string, input: { text: unk
   if (!text) return { ok: false, error: "EMPTY_TEXT" };
   const comments = await listComments(id);
   if (can && comments.some((c) => c.kind === "can" && c.author === account)) return { ok: false, error: "ALREADY_ANSWERED" };
-  const comment: IdeaComment = { id: newId(), author: account, text, kind: can ? "can" : "note", at: now };
+  let parent: IdeaComment | null = null;
+  if (typeof input.replyTo === "string" && input.replyTo) {
+    const target = comments.find((c) => c.id === input.replyTo);
+    if (!target) return { ok: false, error: "NOT_FOUND" };
+    parent = target.replyTo ? (comments.find((c) => c.id === target.replyTo) ?? target) : target;
+  }
+  if (parent && can) return { ok: false, error: "NOT_CALL" };
+  const comment: IdeaComment = { id: newId(), author: account, text, kind: can ? "can" : "note", at: now, ...(parent ? { replyTo: parent.id } : {}) };
   await kvSetJson(commentsKey(id), [...comments, comment].slice(-300));
   const firstAnswer = can && post.answers === 0;
   const next: IdeaPost = {
@@ -172,7 +182,7 @@ export async function addComment(id: string, account: string, input: { text: unk
     firstAnswerMs: firstAnswer ? now - post.at : post.firstAnswerMs,
   };
   await writePost(next);
-  return { ok: true, value: { post: next, comment, firstAnswer } };
+  return { ok: true, value: { post: next, comment, firstAnswer, parent } };
 }
 
 // ── 차단 ──

@@ -252,4 +252,8 @@ for who, pick, why in [("id_m04", 0, "카드 열자마자 보여서 좋아요"),
     canon = sorted(rnd["candidates"], key=lambda c: c["label"] != "카드 위에 데모 버튼")
     ideas("round.vote", tok[who], id=oid, cand=canon[pick]["id"], reason=why)
 
+# 데모 가게로 표시(앱 위 "데모 · 가상 데이터" 띠) + 가상 사용자 대본 시작(이름 뒤 (가상), 사람 글에 1~10분 뒤 반응).
+must(call("/api/ops", {"action": "update", "id": T, "demo": True}, ops=True), "데모 가게")
+ideas("demo.start", owner)
+
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

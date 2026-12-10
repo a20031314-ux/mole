@@ -61,6 +61,9 @@ import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBra
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
+import { botAccounts, onHumanComment, onHumanMeetSay, onHumanPost, startScript } from "@/lib/server/demoBots";
+import { runDueLater } from "@/lib/server/demoBotsLater";
+import { BOT_LABEL } from "@/lib/ideas/bots";
 import { ROUND_RULES, countVotes, orderFor, untried, type Round } from "@/lib/ideas/round";
 import { closeRoundNow, decide, extendRound, listPastRounds, openRound, readRound, tryCandidate, voteRound } from "@/lib/server/roundStore";
 import {
@@ -125,6 +128,8 @@ export const dynamic = "force-dynamic";
  *   req.take { id, reqId }                         맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)
  *   req.brief { id, reqId }        → { text }      작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다
  *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }] }  AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge
+ * 데모 가게(settings.app.demo) 가상 사용자(lib/server/demoBots.ts) — 이름 뒤 (가상), 사람 글·댓글·회의 채팅에 1~10분 뒤 반응
+ *   demo.start {}                  → { lines }  대본을 처음부터(가게 관리자)
  * 공개회의실(가게 회원 누구나 보고 글, 진행자 = 카드 멤버)
  *   meet.get { id, since, records? } → { meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }  3초마다
  *   meet.open { id, title, streamUrl? }   회의 열기(멤버) — 멤버·써보고 싶어요 명단에 알림
@@ -159,8 +164,9 @@ const statusOf = (error: string) =>
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
-  const rows = await readAccounts(unique);
-  return new Map(unique.map((id, i) => [id, rows[i]?.profile.nickname || rows[i]?.username || "알 수 없음"]));
+  const [rows, bots] = await Promise.all([readAccounts(unique), botAccounts()]);
+  // 데모 가상 사용자는 어디서든 이름 뒤에 (가상) — 실제 사람으로 보이지 않게.
+  return new Map(unique.map((id, i) => [id, `${rows[i]?.profile.nickname || rows[i]?.username || "알 수 없음"}${bots.has(id) ? BOT_LABEL : ""}`]));
 }
 
 /** 앱에 보낼 글: 반응은 수와 내가 눌렀는지만, 신고자는 빼고. */
@@ -316,6 +322,14 @@ async function handlePOST(request: NextRequest) {
     const tenant = await readTenant(tenantId);
     return Boolean(tenant && can(await tenantRole(tenant, me), "ideas"));
   };
+  // 데모 가게면 응답을 보낸 뒤 때가 된 가상 사용자 대본·반응을 처리한다.
+  runDueLater();
+  const quietly = (work: Promise<unknown>) => work.catch((error) => console.error("[demoBots]", error));
+
+  if (action === "demo.start") {
+    if (!(await moderator())) return bad(request, "NOT_OWNER", 403);
+    return jsonWithCors(request, await startScript(now));
+  }
 
   if (action === "home") {
     const kind = body.kind === "idea" || body.kind === "call" ? body.kind : undefined;
@@ -330,6 +344,7 @@ async function handlePOST(request: NextRequest) {
     const result = await createPost(me, body, now);
     if (!result.ok) return bad(request, result.error, statusOf(result.error));
     const post = result.value;
+    await quietly(onHumanPost(post, now));
     if (post.kind === "call") {
       const targets = await pickCallTargets(post, now);
       notifyLater(targets, { body: `${post.text.slice(0, 60)} · #${post.tags.join(" #")}`, tag: `ideas-call-${post.id}` }, me);
@@ -359,11 +374,12 @@ async function handlePOST(request: NextRequest) {
   }
 
   if (action === "comment") {
-    const result = await addComment(str(body.id), me, { text: body.text, can: body.can }, now);
+    const result = await addComment(str(body.id), me, { text: body.text, can: body.can, replyTo: body.replyTo }, now);
     if (!result.ok) return bad(request, result.error, statusOf(result.error));
-    const { post, comment } = result.value;
+    const { post, comment, parent } = result.value;
+    await quietly(onHumanComment(post, comment, parent, now));
     const names = await namesOf([post.author, me]);
-    notifyLater([post.author], { body: `${comment.kind === "can" ? "가능해요" : "댓글"} · ${names.get(me)} · ${comment.text.slice(0, 50)}`, tag: `ideas-c-${post.id}` }, me);
+    notifyLater([...new Set([post.author, ...(parent ? [parent.author] : [])])], { body: `${comment.kind === "can" ? "가능해요" : parent ? "답글" : "댓글"} · ${names.get(me)} · ${comment.text.slice(0, 50)}`, tag: `ideas-c-${post.id}` }, me);
     return jsonWithCors(request, { post: postView(post, me, names) });
   }
 
@@ -571,6 +587,7 @@ async function handlePOST(request: NextRequest) {
     }
     if (action === "meet.say") {
       const result = await sayInMeeting(card.id, me, { text: body.text, kind: body.kind }, isHost, now);
+      if (result.ok) await quietly(onHumanMeetSay(card.id, me, now));
       return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
     }
     if (!isHost) return bad(request, "NOT_MEMBER", 403);
