@@ -121,7 +121,7 @@ export function HandleStep({
         <div className="flex items-center rounded-2xl border border-line bg-surface px-4 focus-within:border-marigold">
           <span className="text-[17px] text-muted">@</span>
           <input
-            className="w-full bg-transparent px-1 py-3 text-[17px] text-ink focus:outline-none"
+            className="w-full bg-transparent px-1 py-3 text-[17px] text-ink focus:outline-none focus-visible:outline-none"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
