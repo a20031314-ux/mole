@@ -7,21 +7,24 @@
  */
 export const brand = {
   /** 앱 이름(홈 화면·스토어·창 제목). */
-  name: "dating-app",
+  name: "mole",
   /** 검색·공유 미리보기 설명. */
-  description: "서로 좋아요를 누르면 대화가 열리는 데이팅 앱",
+  description: "대학생 프로젝트 — 아이디어로 사람을 모으고, 데모를 같이 써 보고 고친다",
   /** 안드로이드·iOS 앱 id. 첫 업로드 전에 정한다. */
-  appId: "com.a20031314.datingapp",
+  appId: "com.a20031314.mole",
   /** 휴대폰 상단 막대 색 — src/brand.css의 --night와 같게. */
-  themeColor: "#1c1622",
+  themeColor: "#15110E",
   /** 로그인 첫 화면 큰 글(줄마다 하나). */
-  headline: ["오늘 밤,", "누군가와", "이야기해요"],
+  headline: ["mole"],
   /** 켤 기능. 끄면 그 탭이 사라진다(서버 API는 그대로). */
   features: {
-    /** 추천·받은 좋아요·매칭(1:1 대화는 매칭된 사람만). */
-    dating: true,
-    /** 지역 모임(모집글·신청·승인·단체방). */
-    meet: true,
+    /** 아이디어·사람 찾기·프로젝트 방(요청·회의·후보 고르기). */
+    ideas: true,
+    /** 공동창업 프로젝트(선구매·지분·실적) — 웹에서만. pay가 필요. */
+    venture: true,
+    pay: true,
+    dating: false,
+    meet: false,
   },
 } as const;
 

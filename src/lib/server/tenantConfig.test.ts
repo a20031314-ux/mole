@@ -35,7 +35,7 @@ test("가게 설정이 없으면 brand.config 그대로, 있으면 그 칸만 �
   assert.equal(club.description, brand.description);
   assert.deepEqual(club.colors, { marigold: "#22aa66" });
   assert.equal(club.modules.dating, false);
-  assert.equal(club.modules.meet, true);
+  assert.equal(club.modules.meet, (brand.features as Record<string, boolean>).meet ?? false, "가게가 안 건드린 모듈은 brand.config 값");
   // 관리자 목록은 화면으로 나가지 않는다.
   assert.ok(!JSON.stringify(club).includes("secret-owner"));
 });

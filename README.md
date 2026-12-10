@@ -1,4 +1,22 @@
-# appgongbang-engine
+# mole
+
+대학생 프로젝트 플랫폼. 아이디어로 사람을 모으고(사람 찾기·역할 자리), 프로젝트 방에서 요청·공개회의·후보 고르기(데모를 직접 써 보고 고름)로 같이 고친다. 자금(선구매·지분)은 웹에서만.
+
+이 저장소는 앱공방 엔진(`a20031314-ux/appgongbang-engine`)을 바탕으로 한 **mole 앱 저장소**다.
+- mole만의 것: 이름·앱 id·문구·켤 기능(`brand.config.ts`), 색(`src/brand.css`), mole 데모 씨앗(`scripts/ideas-demo-seed.py`·`scripts/ideas_demo_art.py`).
+- 범용 기능(모듈·코어)은 **엔진에서 먼저 고치고** 여기로 가져온다 — 다른 앱도 같은 모듈을 켤 수 있게.
+  ```
+  git fetch engine
+  git merge engine/main        # 엔진 변경 가져오기(충돌은 보통 brand.config.ts·brand.css — mole 값 유지)
+  ```
+- 데모 앱 안의 가상 사용자는 엔진 모듈 `agents`(아래 "데모 가상 사용자"). mole 가게 자체에서는 켜지 않는다.
+
+배포: 아직 없음. Vercel 새 프로젝트로 이 저장소를 연결하고 Upstash Redis·`AUTH_SECRET`·`CRON_SECRET`·`OPS_KEY`·`APP_NAME=mole`을 넣는다(키 목록 `docs/KEYS.md`). `brand.config.ts`가 mole이라 기본 가게(main)가 곧 mole — `NEXT_PUBLIC_TENANT`는 필요 없다. `appId`(`com.a20031314.mole`)는 스토어에 한 번 올리면 못 바꾼다.
+
+아래는 엔진 설명 그대로다.
+
+## 엔진 설명 (appgongbang-engine)
+
 
 앱공방의 앱 엔진입니다. **기능 모듈을 켜고 꺼서 고객 이름의 앱을 만드는 엔진**이고, 업종(학원·체대입시·헬스장·동호회·회원 연결 등)은 모듈 조합의 출발점일 뿐입니다. 서버 하나에서 가게(테넌트)별로 돌리고, 가게마다 업종(`src/lib/industry.ts`)과 모듈(`src/lib/modules.ts`)을 켜고 끕니다. 영어앱에서 더 옮길 수 있는 모듈 후보는 [docs/MODULE-CANDIDATES.md](docs/MODULE-CANDIDATES.md). 판매·소개 사이트는 별도 저장소 `software-market`(https://apps.languagebank.net).
 
