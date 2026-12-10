@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { StructureScreenView } from "@/lib/ideas/room";
-import { actionIndex, actionName, featureName } from "@/lib/ideas/structureView";
+import { actionIndex, actionName, featureName, partTree } from "@/lib/ideas/structureView";
 import { MapBar, NodeBar, OwnerDot, imageSrc, screenNode, type MapCtx } from "./common";
 
 /**
- * 화면 구조도: 앱 지도(화면 캡처) → 화면(캡처 크게 + 구역) → 요소(그 구역이 부르는 동작) → 기능 구조도로.
+ * 화면 구조도: 앱 지도(화면 캡처) → 화면(캡처 크게 + 구역 트리) → 요소(그 구역이 부르는 동작) → 기능 구조도로.
+ * 구역은 품은 구역 밑에 들여 쓰고, 따로 열리는 하위 화면은 "화면" 표시. 구역을 누르면 그 구역의 요소가 펼쳐진다.
  * focus = "screen.<화면>"이면 그 화면을 열고 시작.
  * 화면 그림을 누르면 데모가 그 탭으로 열린다(데모가 있고 화면에 open이 있을 때). 이름을 누르면 화면 안 구역.
  */
@@ -17,6 +18,7 @@ export function ScreenMap({ ctx, focus }: { ctx: MapCtx; focus: string | null })
   const index = actionIndex(features);
   const [openId, setOpenId] = useState<string | null>(focus?.startsWith("screen.") ? focus.slice(7) : null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   const [mineOnly, setMineOnly] = useState(false);
   const open = screens.find((s) => s.id === openId) ?? null;
   const mine = (s: StructureScreenView) => view.room.owners[screenNode(s.id)] === view.me;
@@ -68,20 +70,25 @@ export function ScreenMap({ ctx, focus }: { ctx: MapCtx; focus: string | null })
           <div className="flex min-w-0 flex-1 flex-col">
             <h3 className="truncate text-[18px] font-semibold">{open.label}</h3>
             <p className="mt-1 text-[12px] text-muted">
-              구역 {open.parts.length} · 요소 {open.parts.reduce((n, p) => n + p.actions.length, 0)}
+              구역 {open.parts.length}
+              {open.parts.some((p) => p.kind === "screen") && ` · 하위 화면 ${open.parts.filter((p) => p.kind === "screen").length}`} · 요소 {open.parts.reduce((n, p) => n + p.actions.length, 0)}
             </p>
           </div>
         </div>
         <NodeBar ctx={ctx} nodeRef={screenRef} jump={[...(ctx.demo && open.open ? [{ label: "데모로 열기", onClick: () => ctx.demo?.(open) }] : []), { label: "전체에서 보기", onClick: () => ctx.go("whole", `screen:${open.id}`) }]} />
       </section>
 
-      {open.parts.map((part) => (
-        <section key={part.id} className="space-y-2">
-          <h4 className="flex items-center gap-2 text-[13px] text-muted">
-            <span className="text-ink">{part.label}</span>
-            <span>{part.actions.length}</span>
+      {partTree(open.parts).map(({ part, depth }) => (
+        <section key={part.id} className={`space-y-2 ${depth > 0 ? "border-l border-line pl-3" : ""}`} style={{ marginLeft: Math.max(0, depth - 1) * 14 }}>
+          <h4>
+            <button aria-expanded={shown === part.id} className="flex min-h-11 w-full items-center gap-2 text-left text-[14px] text-muted" onClick={() => setShown(shown === part.id ? null : part.id)}>
+              {part.kind === "screen" && <span className="shrink-0 rounded-full border border-marigold/60 px-2 py-0.5 text-[11px] text-marigold">화면</span>}
+              <span className={`min-w-0 truncate ${part.kind === "screen" || depth === 0 ? "font-semibold text-ink" : "text-ink"}`}>{part.label}</span>
+              <span className="shrink-0 text-[12px]">{part.actions.length}</span>
+              <span className={`ml-auto shrink-0 ${shown === part.id ? "rotate-90" : ""}`}>›</span>
+            </button>
           </h4>
-          {part.actions.length === 0 ? (
+          {shown !== part.id ? null : part.actions.length === 0 ? (
             <p className="ml-2 border-l-2 border-line pl-4 text-[13px] text-muted">표시만</p>
           ) : (
             <ul className="ml-2 space-y-2 border-l-2 border-line pl-4">
