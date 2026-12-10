@@ -2,43 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { agentsApi, type AgentStatusView } from "@/lib/agents/client";
-import { AGENT_LIMITS, type Persona } from "@/lib/agents/rules";
+import { AGENT_LIMITS } from "@/lib/agents/rules";
 import { Button, ErrorLine, inputClass } from "../ui";
 import { Section } from "./parts";
 
 /**
- * 데모 가상 사용자(agents 모듈) — 가게 주인 화면. 페르소나(이름 · 관심 태그 · 말투)와 대본(JSON)을 저장하고, 시작·멈춤.
- * 움직이는 조건: 모듈 켬 + 데모 가게(운영자가 켬). 상태 줄에 지금 움직이는지와 멈춘 까닭을 보인다.
+ * 데모 AI 사용자(agents 모듈) — 가게 주인 화면. 몇 명인지 넣고 켜기·끄기만.
+ * 켜면 이름만 있는 AI 사용자 N명(화면에 이름 뒤 "(AI)")이 사람의 글·댓글에 반응한다. 프로필·대본은 없어도 된다(고급 설정은 /api/agents).
+ * 움직이는 조건: 모듈 켬 + 데모 가게(운영자가 켬) + 여기서 켬. 데모 가게가 아니면 상태 줄에 그렇게 보인다.
  */
-
-type Row = { key: string; nickname: string; tags: string; tone: string };
-const toRows = (personas: Persona[]): Row[] => personas.map((p) => ({ key: p.key, nickname: p.nickname, tags: p.tags.join(", "), tone: p.tone }));
-const toPersonas = (rows: Row[]): Persona[] =>
-  rows.filter((r) => r.nickname.trim()).map((r, i) => ({ key: r.key || `p${i + 1}`, nickname: r.nickname, tags: r.tags.split(/[,\s]+/).filter(Boolean), tone: r.tone }));
-const BOARD_LABEL: Record<string, string> = { ideas: "아이디어 글·댓글", club: "게시판" };
-
 export function AgentsAdmin() {
   const [status, setStatus] = useState<AgentStatusView | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [script, setScript] = useState("");
+  const [count, setCount] = useState<number>(AGENT_LIMITS.defaultPool);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   const apply = (next: AgentStatusView) => {
     setStatus(next);
-    setRows(toRows(next.personas));
-    setScript(next.script.length ? JSON.stringify(next.script, null, 1) : "");
+    if (next.personas.length > 0) setCount(next.personas.length);
   };
 
   useEffect(() => {
     agentsApi.status().then((r) => apply(r.status), setError);
   }, []);
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<{ status: AgentStatusView }>) {
     setBusy(true);
     setError(null);
     try {
-      await work();
+      apply((await work()).status);
     } catch (caught) {
       setError(caught);
     } finally {
@@ -47,96 +39,42 @@ export function AgentsAdmin() {
   }
 
   if (!status) return <ErrorLine error={error} />;
-  const state = status.active ? "움직이는 중" : !status.moduleOn ? "모듈 꺼짐" : "멈춤 · 데모 가게가 아님";
-  let parsed: unknown = null;
-  try {
-    parsed = script.trim() ? JSON.parse(script) : [];
-  } catch {
-    parsed = null;
-  }
+  const on = status.enabled;
+  const line = !status.demo
+    ? "멈춤 · 데모 가게가 아님"
+    : on
+      ? `켜짐 · ${status.personas.length}명 · 오늘 반응 ${status.reactsToday} · 댓글 ${status.today}`
+      : "꺼짐";
+  const valid = Number.isInteger(count) && count >= 1 && count <= AGENT_LIMITS.personas;
 
   return (
-    <div className="space-y-5">
-      <Section title="가상 사용자">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[14px]">
-          <dt className="text-muted">상태</dt>
-          <dd className={status.active ? "text-marigold" : ""}>{state}</dd>
-          <dt className="text-muted">AI 글</dt>
-          <dd>{status.aiReady ? "켜짐" : "꺼짐 · 대본과 반응만"}</dd>
-          <dt className="text-muted">게시판</dt>
-          <dd>{status.boards.map((b) => BOARD_LABEL[b]).join(" · ") || "없음"}</dd>
-          <dt className="text-muted">대본</dt>
-          <dd>{status.run ? `${Math.min(status.run.next, status.script.length)}/${status.script.length}줄` : `${status.script.length}줄 · 시작 전`}</dd>
-          <dt className="text-muted">오늘 쓴 글</dt>
-          <dd>
-            {status.today}/{AGENT_LIMITS.perDay}
-          </dd>
-          <dt className="text-muted">기다리는 반응</dt>
-          <dd>{status.queue}</dd>
-        </dl>
-        <div className="flex gap-2">
-          <Button className="h-11 flex-1" disabled={busy || status.personas.length === 0} onClick={() => run(async () => apply((await agentsApi.start()).status))}>
-            대본 처음부터
-          </Button>
-          <Button tone="quiet" className="h-11 flex-1" disabled={busy} onClick={() => run(async () => apply((await agentsApi.stop()).status))}>
-            멈춤
-          </Button>
-        </div>
-      </Section>
-
-      <Section title={`페르소나 ${rows.length}/${AGENT_LIMITS.personas}`}>
-        <ul className="space-y-3">
-          {rows.map((r, i) => (
-            <li key={i} className="space-y-2 rounded-xl border border-line p-3">
-              <div className="flex gap-2">
-                <input className={`${inputClass} flex-1`} value={r.nickname} maxLength={AGENT_LIMITS.nickname} placeholder="김가온 · 경영" onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, nickname: e.target.value } : y)))} />
-                <Button tone="quiet" className="h-12 px-4" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>
-                  빼기
-                </Button>
-              </div>
-              <input className={inputClass} value={r.tags} placeholder="마케팅, 기획" onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, tags: e.target.value } : y)))} />
-              <input className={inputClass} value={r.tone} maxLength={AGENT_LIMITS.tone} placeholder="현실적인 질문을 잘 던지는 존댓말" onChange={(e) => setRows((x) => x.map((y, j) => (j === i ? { ...y, tone: e.target.value } : y)))} />
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          {rows.length < AGENT_LIMITS.personas && (
-            <Button tone="quiet" className="h-10" onClick={() => setRows((x) => [...x, { key: "", nickname: "", tags: "", tone: "" }])}>
-              더하기
-            </Button>
-          )}
-          {status.aiReady && (
-            <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(async () => setRows(toRows((await agentsApi.draftPersonas()).personas)))}>
-              AI 초안
-            </Button>
-          )}
-          <Button className="ml-auto h-10" disabled={busy} onClick={() => run(async () => apply((await agentsApi.savePersonas(toPersonas(rows))).status))}>
-            저장
-          </Button>
-        </div>
-      </Section>
-
-      <Section title={`대본${Array.isArray(parsed) ? ` ${parsed.length}줄` : ""}`}>
-        <textarea
-          className={`${inputClass} min-h-72 py-3 font-mono text-[12px] leading-relaxed`}
-          value={script}
-          spellCheck={false}
-          onChange={(e) => setScript(e.target.value)}
-          placeholder={'[{"after":0,"persona":"p1","kind":"post","board":"ideas","ref":"a","text":"…"}]'}
+    <Section title="AI 사용자">
+      <p className={`text-[15px] ${status.active ? "text-marigold" : "text-muted"}`}>{line}</p>
+      <div className="flex items-center gap-2">
+        <input
+          aria-label="몇 명"
+          className={inputClass}
+          style={{ width: 112, flex: "none" }}
+          type="number"
+          min={1}
+          max={AGENT_LIMITS.personas}
+          value={Number.isNaN(count) ? "" : count}
+          onChange={(e) => setCount(e.target.valueAsNumber)}
         />
-        {parsed === null && <p className="text-[13px] text-marigold">JSON 모양이 아니에요</p>}
-        <div className="flex flex-wrap gap-2">
-          {status.aiReady && (
-            <Button tone="quiet" className="h-10" disabled={busy || status.personas.length === 0} onClick={() => run(async () => setScript(JSON.stringify((await agentsApi.draftScript()).script, null, 1)))}>
-              AI 초안
-            </Button>
-          )}
-          <Button className="ml-auto h-10" disabled={busy || parsed === null} onClick={() => run(async () => apply((await agentsApi.saveScript(parsed)).status))}>
-            저장
+        <span className="text-[15px]">명</span>
+        {(!on || count !== status.personas.length) && (
+          <Button className="ml-auto h-12 whitespace-nowrap px-6" disabled={busy || !valid} onClick={() => run(() => agentsApi.enable(count))}>
+            {on ? "인원 바꾸기" : "켜기"}
           </Button>
-        </div>
-      </Section>
+        )}
+        {on && (
+          <Button tone="quiet" className={`h-12 whitespace-nowrap px-6 ${count === status.personas.length ? "ml-auto" : ""}`} disabled={busy} onClick={() => run(() => agentsApi.disable())}>
+            끄기
+          </Button>
+        )}
+      </div>
+      {!status.aiReady && on && <p className="text-[13px] text-muted">AI 키 없음 · 반응만</p>}
       <ErrorLine error={error} />
-    </div>
+    </Section>
   );
 }

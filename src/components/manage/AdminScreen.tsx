@@ -311,7 +311,7 @@ const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
   { id: "book", label: "예약", area: "book.desk", module: "book" },
   { id: "pay", label: "청구", area: "pay", module: "pay" },
   { id: "venture", label: "프로젝트", area: "venture", module: "venture" },
-  { id: "agents", label: "가상 사용자", area: "agents", module: "agents" },
+  { id: "agents", label: "AI 사용자", area: "agents", module: "agents" },
   { id: "brand", label: "가게 꾸미기", area: "brand" },
   { id: "people", label: "회원", area: "members" },
   { id: "staff", label: "직원", area: "staff" },

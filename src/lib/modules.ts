@@ -100,8 +100,8 @@ export const MODULES: readonly ModuleDef[] = [
   },
   {
     id: "agents",
-    label: "데모 가상 사용자",
-    summary: "데모 앱 안에서 실제 사용자처럼 글·댓글·답글·반응(이름 뒤 (가상)). 데모 가게에서만 돈다",
+    label: "데모 AI 사용자",
+    summary: "데모 앱에 AI 사용자 N명 — 사람의 글·댓글에 반응·댓글(이름 뒤 (AI)). 데모 가게에서만 돈다",
     billing: "monthly",
     keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
   },

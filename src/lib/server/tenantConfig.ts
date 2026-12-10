@@ -20,6 +20,8 @@ export type PublicTenantConfig = {
   kind: IndustryId;
   /** 데모 가게(운영자가 켬) — 앱 위에 "데모 · 가상 데이터" 띠, 아이디어 모듈의 가상 사용자가 움직인다. */
   demo: boolean;
+  /** 아이디어 모듈: 프로젝트 분류(앱·웹/가게·공간/물건/행사/기타) 칩을 보일지 — 기본 끔(프로젝트가 많아지면 운영자가 켬). */
+  ideasCategories: boolean;
 };
 
 export function publicConfigOf(id: string, record: TenantRecord | null): PublicTenantConfig {
@@ -36,6 +38,7 @@ export function publicConfigOf(id: string, record: TenantRecord | null): PublicT
     iconAt: record?.iconAt ?? null,
     kind: id === "main" && !record?.settings?.app?.kind ? "default" : industryOf(record?.settings?.app?.kind, modules).id,
     demo: record?.settings?.app?.demo === true,
+    ideasCategories: record?.settings?.ideas?.categories === true,
   };
 }
 
