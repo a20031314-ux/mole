@@ -37,6 +37,54 @@ export function isPasswordOk(value: unknown): value is string {
   return typeof value === "string" && value.length >= PASSWORD_MIN && value.length <= PASSWORD_MAX;
 }
 
+/** 프로필 아이디(@핸들): 영문 소문자·숫자·_·. 3~20자, 첫 글자는 영문·숫자, 끝은 . 아님. 프로필 주소 /@핸들. 로그인 아이디(username)와 따로. */
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 20;
+/** 주소·화면 이름과 겹치거나 사칭에 쓰일 핸들. */
+const RESERVED_HANDLES = new Set([
+  "admin", "administrator", "api", "app", "apps", "ops", "root", "support", "help", "official", "staff", "system",
+  "login", "logout", "signup", "settings", "account", "me", "u", "install", "pay", "checkin", "www", "mail",
+]);
+
+export function normalizeHandle(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const handle = value.trim().replace(/^@/, "").toLowerCase();
+  if (handle.length < HANDLE_MIN || handle.length > HANDLE_MAX) return null;
+  if (!/^[a-z0-9][a-z0-9_.]*$/.test(handle) || handle.endsWith(".") || handle.includes("..")) return null;
+  return handle;
+}
+
+export function isReservedHandle(handle: string): boolean {
+  return RESERVED_HANDLES.has(handle.replace(/[_.]/g, ""));
+}
+
+/** 바깥 로그인(웹에서 주소를 옮겨 다녀오는 방식). Google은 앱·웹 모두 ID 토큰 방식이라 따로(google). */
+export const OAUTH_PROVIDERS = ["apple", "kakao", "github"] as const;
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+export function isOAuthProvider(value: unknown): value is OAuthProvider {
+  return typeof value === "string" && (OAUTH_PROVIDERS as readonly string[]).includes(value);
+}
+
+/** 복구 코드: 헷갈리는 글자(0·O·1·I)를 뺀 32글자에서 12자(60비트), 4자씩 띄어 보인다. */
+export const RECOVERY_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const RECOVERY_LENGTH = 12;
+
+/** 띄어쓰기·하이픈·소문자를 받아 12자로. 아니면 null. */
+export function normalizeRecoveryCode(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const code = value.toUpperCase().replace(/[\s-]/g, "");
+  if (code.length !== RECOVERY_LENGTH) return null;
+  for (const ch of code) if (!RECOVERY_ALPHABET.includes(ch)) return null;
+  return code;
+}
+
+export function formatRecoveryCode(code: string): string {
+  return code.match(/.{1,4}/g)?.join(" ") ?? code;
+}
+
+export type PasskeyInfo = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+
 export type AccountProfile = {
   nickname: string;
   bio: string;
@@ -60,6 +108,14 @@ export type PublicAccount = {
   google: boolean;
   /** 아이디·비밀번호로 로그인하는 계정이면 그 아이디. */
   username: string | null;
+  /** 프로필 아이디(@핸들). 아직 안 정했으면 null. 예전 서버 응답에는 없을 수 있다. */
+  handle?: string | null;
+  /** 이어 둔 바깥 로그인(예비 로그인) — 보여 줄 이름(GitHub 아이디 등) 또는 빈 문자열. */
+  links?: Partial<Record<OAuthProvider, string>>;
+  /** 등록한 패스키 수. */
+  passkeys?: number;
+  /** 복구 코드를 만든 시각. 없으면 null. */
+  recoveryAt?: string | null;
   profile: AccountProfile;
 };
 
@@ -72,7 +128,14 @@ export type AuthConfig = {
   email: boolean;
   /** 아이디·비밀번호 로그인. 외부 설정이 필요 없어 서버가 켜져 있으면 늘 true. */
   password: boolean;
+  /** 패스키(지문·얼굴·패턴·PIN). 서버가 켜져 있으면 true — 기기가 되는지는 앱이 따로 본다. 예전 서버 응답에는 없을 수 있다. */
+  passkey?: boolean;
+  /** 웹 주소를 오가는 바깥 로그인 중 켠 것(키가 있는 것만). */
+  oauth?: OAuthProvider[];
 };
+
+/** 바깥 로그인에서 돌아온 결과 — 화면이 한 번 읽는다. */
+export type OAuthReturn = { kind: "error"; code: string } | { kind: "linked"; provider: OAuthProvider };
 
 /** 글자 수는 화면에 보이는 글자(자소 묶음)로 센다 — 이모지·한글 조합이 한 글자. */
 export function visibleLength(text: string): number {

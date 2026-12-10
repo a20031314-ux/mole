@@ -1,0 +1,7 @@
+import { withVault } from "@community/core/server/vaultRoute.ts";
+import { OPTIONS, POST as handlePOST } from "@community/core/routes/account/passkey.ts";
+
+export const dynamic = "force-dynamic";
+/** 키 시트로 넣은 키(PASSKEY_RP_ID 등)를 읽게 감쌈. */
+export const { POST } = withVault({ POST: handlePOST });
+export { OPTIONS };

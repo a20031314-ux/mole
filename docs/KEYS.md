@@ -24,8 +24,17 @@
 | `GOOGLE_WEB_CLIENT_ID` | 직접 발급(공개) | 기능 | 기본 | 키 시트·환경 변수 | Google 로그인(웹 애플리케이션 OAuth 클라이언트 id, 쉼표로 여러 개) | Google 로그인 버튼이 안 보임 | [Google Cloud 콘솔 → API 및 서비스 → 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션)](https://console.cloud.google.com/apis/credentials) · `…apps.googleusercontent.com` · 비용: 무료 |
 | `RESEND_API_KEY` | 직접 발급(비밀) | 기능 | 기본 | 키 시트·환경 변수 | 이메일 코드 로그인 메일 발송(Resend) | 이메일 로그인 불가 | [Resend → API Keys → Create(보내기 권한만)](https://resend.com/api-keys) · `re_…` · 권한: Sending access(보내기만) · 비용: Resend 요금제(무료 한도 있음) — 구매자 계정 · 넣을 때 확인(resend) |
 | `AUTH_EMAIL_FROM` | 설정값 | 기능 | 기본 | 키 시트·환경 변수 | 로그인 메일 보내는 주소(Resend에서 인증한 도메인) | 이메일 로그인 불가 | Resend → Domains에서 도메인 인증 후 그 도메인 주소 · `이름 <no-reply@도메인>` |
+| `PASSKEY_RP_ID` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 패스키가 묶일 도메인(예: mole.app). 하위 도메인(가게 주소)끼리 패스키를 나누려면 뿌리 도메인 | 요청이 들어온 호스트 — 도메인을 바꾸면 그전 패스키는 못 씀 | 한 번 정하면 바꾸지 않는다(바꾸면 등록된 패스키가 모두 안 맞음) |
+| `PASSKEY_ORIGINS` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 패스키를 받을 다른 웹 주소(쉼표로 여러 개, https://…) | RP ID 안의 https 주소만 |  |
+| `ANDROID_CERT_SHA256` | 직접 발급(공개) | 선택 | 기본 | 키 시트·환경 변수 | 안드로이드 앱 서명 인증서 SHA-256 지문(쉼표로 여러 개) — 앱에서 패스키, /.well-known/assetlinks.json | 안드로이드 앱 안에서 패스키가 안 됨(웹은 됨) | [Play Console → 앱 → 테스트 및 출시 → 앱 무결성 → 앱 서명 키 인증서의 SHA-256(업로드 키 것도 넣으면 직접 설치한 APK도 됨)](https://play.google.com/console) · `AB:CD:…(32바이트)` · 비용: 무료 |
+| `APPLE_CLIENT_ID` | 직접 발급(공개) | 기능 | 기본 | 키 시트·환경 변수 | Apple로 로그인(웹) — Services ID(예: com.회사.앱.web) | Apple 버튼이 안 보임 | [Apple Developer → Certificates, Identifiers & Profiles → Identifiers → + → Services IDs → Sign in with Apple 켜고 Configure에 도메인·Return URL(<사이트>/api/account/oauth/apple)](https://developer.apple.com/account/resources/identifiers/list/serviceId) · `com.….web` · 비용: Apple Developer 멤버십(연 99달러)에 포함 · id_token만 확인하므로 비밀 키(.p8)는 필요 없다 |
+| `KAKAO_REST_API_KEY` | 직접 발급(공개) | 기능 | 기본 | 키 시트·환경 변수 | 카카오 로그인(웹) — 앱 키의 REST API 키 | 카카오 버튼이 안 보임 | [카카오 디벨로퍼스 → 내 애플리케이션 → 앱 추가 → 앱 키의 REST API 키. 카카오 로그인 켜기 + Redirect URI(<사이트>/api/account/oauth/kakao) + 플랫폼 Web 사이트 도메인](https://developers.kakao.com/console/app) · `32자 영숫자` · 비용: 무료 |
+| `KAKAO_CLIENT_SECRET` | 직접 발급(비밀) | 선택 | 기본 | 키 시트·환경 변수 | 카카오 로그인 Client Secret(콘솔에서 켰을 때만) | Client Secret을 켜지 않았으면 필요 없음 | 카카오 디벨로퍼스 → 앱 → 카카오 로그인 → 보안 → Client Secret 코드 생성·활성화 |
+| `GITHUB_CLIENT_ID` | 직접 발급(공개) | 선택 | 기본 | 키 시트·환경 변수 | GitHub 연결(예비 로그인) — OAuth App Client ID | GitHub 연결이 안 보임 | [GitHub → Settings → Developer settings → OAuth Apps → New OAuth App. Authorization callback URL = <사이트>/api/account/oauth/github](https://github.com/settings/developers) · `Ov23…` · 비용: 무료 |
+| `GITHUB_CLIENT_SECRET` | 직접 발급(비밀) | 선택 | 기본 | 키 시트·환경 변수 | 위 OAuth App의 Client Secret | GitHub 연결이 안 보임 | 같은 OAuth App → Generate a new client secret |
 | `AUTH_EMAIL_LOG_ONLY` | 로컬 확인 전용 | 선택 | 기본 | 환경 변수 | 1이면 메일을 보내지 않고 서버 로그에 코드 출력 | 메일로 보냄 |  |
 | `APP_NAME` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 메일 제목의 앱 이름(brand.config.ts의 name과 같게) | 기본 이름으로 나감 |  |
+| `APPLE_TEAM_ID` | 직접 발급(공개) | 선택 | 기본 | 환경 변수 | iOS 앱에서 패스키(/.well-known/apple-app-site-association의 팀 id + brand.appId) | iOS 앱 안에서 패스키가 안 됨(웹은 됨) | [Apple Developer → Membership details → Team ID](https://developer.apple.com/account) · `영대문자·숫자 10자` · 비용: 무료 |
 | `GUEST_LOGIN` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 끄기(손님 모드): 1이면 로그인 화면 없이 기기마다 손님 계정을 자동으로, 0이면 로그인 — 비우면 brand.config.ts guestLogin | brand.config.ts의 guestLogin 값 |  |
 
 ## 본인인증
