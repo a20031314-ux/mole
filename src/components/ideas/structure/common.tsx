@@ -20,6 +20,8 @@ export type MapCtx = {
   go: (section: MapSection, focus: string | null) => void;
   /** 이 대상을 붙여 고치자고 말한다(대화로). */
   ask: (ref: RoomRef) => void;
+  /** 데모를 이 화면(탭)으로 연다. 데모가 없거나 화면에 열 주소가 없으면 null. */
+  demo: ((screen: { open: string; label: string }) => void) | null;
 };
 
 export const screenNode = (id: string) => `screen.${id}`;
