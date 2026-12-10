@@ -20,6 +20,12 @@ export const APP_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
+    name: "GUEST_LOGIN", kind: "setting", need: "optional", group: "로그인", service: "",
+    purpose: "로그인 끄기(손님 모드): 1이면 로그인 화면 없이 기기마다 손님 계정을 자동으로, 0이면 로그인 — 비우면 brand.config.ts guestLogin",
+    without: "brand.config.ts의 guestLogin 값",
+    storeIn: "vault",
+  },
+  {
     name: "IDEAS_AI_MODEL", kind: "setting", need: "optional", group: "학습 AI", service: "Anthropic",
     purpose: "아이디어 모듈 글 정리(요청 묶음·회의 초안·요약)에 쓰는 모델", without: "claude-haiku-5-5",
     storeIn: "vault",

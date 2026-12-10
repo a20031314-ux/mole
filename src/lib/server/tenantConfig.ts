@@ -4,6 +4,7 @@ import { readTenant, type TenantRecord } from "@community/core/server/tenantStor
 import { brand } from "../../../brand.config.ts";
 import { MODULE_DEFAULTS, MODULES } from "../modules.ts";
 import { industryOf, type IndustryId } from "../industry.ts";
+import { guestLoginOn } from "./guest.ts";
 
 /** 화면이 받는 가게 설정 — 앱 기본값(brand.config.ts) 위에 가게 설정을 덮은 것. 관리자 목록 같은 내부 값은 빠진다. */
 export type PublicTenantConfig = {
@@ -22,6 +23,8 @@ export type PublicTenantConfig = {
   demo: boolean;
   /** 아이디어 모듈: 프로젝트 분류(앱·웹/가게·공간/물건/행사/기타) 칩을 보일지 — 기본 끔(프로젝트가 많아지면 운영자가 켬). */
   ideasCategories: boolean;
+  /** 로그인 끔(손님 모드) — 앱이 로그인 화면 대신 손님 계정을 만든다(lib/server/guest.ts). */
+  guest: boolean;
 };
 
 export function publicConfigOf(id: string, record: TenantRecord | null): PublicTenantConfig {
@@ -39,6 +42,7 @@ export function publicConfigOf(id: string, record: TenantRecord | null): PublicT
     kind: id === "main" && !record?.settings?.app?.kind ? "default" : industryOf(record?.settings?.app?.kind, modules).id,
     demo: record?.settings?.app?.demo === true,
     ideasCategories: record?.settings?.ideas?.categories === true,
+    guest: guestLoginOn(),
   };
 }
 
