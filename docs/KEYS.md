@@ -26,6 +26,7 @@
 | `AUTH_EMAIL_FROM` | 설정값 | 기능 | 기본 | 키 시트·환경 변수 | 로그인 메일 보내는 주소(Resend에서 인증한 도메인) | 이메일 로그인 불가 | Resend → Domains에서 도메인 인증 후 그 도메인 주소 · `이름 <no-reply@도메인>` |
 | `AUTH_EMAIL_LOG_ONLY` | 로컬 확인 전용 | 선택 | 기본 | 환경 변수 | 1이면 메일을 보내지 않고 서버 로그에 코드 출력 | 메일로 보냄 |  |
 | `APP_NAME` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 메일 제목의 앱 이름(brand.config.ts의 name과 같게) | 기본 이름으로 나감 |  |
+| `GUEST_LOGIN` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 끄기(손님 모드): 1이면 로그인 화면 없이 기기마다 손님 계정을 자동으로, 0이면 로그인 — 비우면 brand.config.ts guestLogin | brand.config.ts의 guestLogin 값 |  |
 
 ## 본인인증
 
