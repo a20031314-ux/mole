@@ -8,6 +8,8 @@
  * - 공개: 멤버가 아니어도 타임라인과 "써보고 싶어요" 대기 명단을 본다
  */
 
+import { emptySetup, type RoomSetup } from "./setup.ts";
+
 export type TaskStatus = "todo" | "doing" | "done";
 export const TASK_STATUSES: readonly TaskStatus[] = ["todo", "doing", "done"];
 
@@ -78,6 +80,8 @@ export type Room = {
   demoUrl: string;
   /** 웹 둘러보기(/w)에 공개 — 카드 만든 사람이 켠다. 공개해도 사람 이름은 내보내지 않는다. */
   web: boolean;
+  /** 시작 단계(편집 환경 → 저장소 → 데모 → 구조도) — setup.ts. */
+  setup: RoomSetup;
 };
 
 export const ROOM_LIMITS = {
@@ -98,7 +102,7 @@ export const ROOM_LIMITS = {
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function emptyRoom(cardId: string, secret: string): Room {
-  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "", web: false };
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "", web: false, setup: emptySetup() };
 }
 
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -247,6 +251,8 @@ export type StructureScreenView = {
   feature: string | null;
   /** 구조도 원본 옆 상대 경로(structure/screens/<id>.png). "" = 캡처 없음. */
   image: string;
+  /** 데모에서 이 화면을 여는 쿼리(`?tab=ideas`). 데모 주소에 덧붙인다. "" = 못 엶. */
+  open: string;
   parts: { id: string; label: string; path: string; actions: string[] }[];
 };
 
@@ -269,7 +275,8 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
       const actions = (Array.isArray(q.actions) ? q.actions.slice(0, 40) : []).filter((a): a is string => typeof a === "string" && idOk(a));
       return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
     });
-    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", parts }];
+    const open = s(r.open, 120);
+    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*$/.test(open) ? open : "", parts }];
   });
 }
 

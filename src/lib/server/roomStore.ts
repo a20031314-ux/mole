@@ -26,6 +26,7 @@ import {
   type TaskStatus,
   type TimelineEntry,
 } from "../ideas/room.ts";
+import { cleanSetupPatch, isProductionDeploy } from "../ideas/setup.ts";
 
 /**
  * 프로젝트 방 저장소 — 가게마다 따로(TENANT_SCOPED "ideas").
@@ -174,7 +175,10 @@ export function setGithubLogin(cardId: string, account: string, login: unknown) 
 export function setRepo(cardId: string, repo: unknown) {
   return update(cardId, (room) => {
     const cleaned = cleanRepo(repo);
-    return cleaned.ok ? { ok: true, value: { ...room, repo: cleaned.value } } : cleaned;
+    if (!cleaned.ok) return cleaned;
+    // 저장소를 바꾸면 웹훅 연결 확인을 다시 받는다.
+    const same = cleaned.value.toLowerCase() === room.repo.toLowerCase();
+    return { ok: true, value: { ...room, repo: cleaned.value, setup: same ? room.setup : { ...room.setup, hookAt: 0 } } };
   });
 }
 
@@ -209,19 +213,27 @@ type PullRequestEvent = {
 };
 type DeploymentStatusEvent = {
   repository?: { full_name?: string };
-  deployment_status?: { state?: string; environment_url?: string; target_url?: string };
-  deployment?: { ref?: string };
+  deployment_status?: { state?: string; environment_url?: string; target_url?: string; environment?: string };
+  deployment?: { ref?: string; environment?: string; production_environment?: boolean };
 };
 
 /**
  * 웹훅 하나 반영. 저장소가 방에 적힌 것과 다르면 무시.
  * - pull_request: 열림·고침 → PR 목록, 브랜치 t/<id6>…면 그 할 일에 PR을 붙이고 진행 중으로. 합쳐짐 → 할 일 끝냄 + 타임라인(GitHub 아이디로 멤버를 찾음)
- * - deployment_status(success): 그 브랜치 PR의 미리보기 주소
+ * - deployment_status(success): 그 브랜치 PR의 미리보기 주소. 운영(Production) 배포이고 데모 주소가 비었으면 데모 주소로
+ * - ping 포함 어떤 이벤트든 처음 받으면 시작 단계 ②(저장소 연결) 확인 시각(setup.hookAt)
  */
 export async function applyGithubEvent(cardId: string, event: string, body: unknown, now = Date.now()): Promise<{ applied: boolean }> {
-  const room = await readRoom(cardId);
+  const stored = await readRoom(cardId);
   const repoName = (body as { repository?: { full_name?: string } })?.repository?.full_name ?? "";
-  if (!room.repo || repoName.toLowerCase() !== room.repo.toLowerCase()) return { applied: false };
+  if (!stored.repo || repoName.toLowerCase() !== stored.repo.toLowerCase()) return { applied: false };
+  // 시작 단계 ② 자동 확인: 그 저장소의 이벤트(ping 포함)를 처음 받은 시각.
+  const room: Room = stored.setup.hookAt ? stored : { ...stored, setup: { ...stored.setup, hookAt: now } };
+
+  if (event === "ping") {
+    if (room !== stored) await writeRoom(room);
+    return { applied: room !== stored };
+  }
 
   if (event === "pull_request") {
     const { action, pull_request: pr } = body as PullRequestEvent;
@@ -259,10 +271,17 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
   if (event === "deployment_status") {
     const { deployment_status: status, deployment } = body as DeploymentStatusEvent;
     const url = status?.environment_url || status?.target_url || "";
-    if (status?.state !== "success" || !/^https?:\/\//.test(url) || !deployment?.ref) return { applied: false };
+    if (status?.state !== "success" || !/^https?:\/\//.test(url) || !deployment?.ref) {
+      if (room !== stored) await writeRoom(room);
+      return { applied: false };
+    }
     const ref = deployment.ref;
+    // 시작 단계 ③ 자동 확인: 데모 주소가 비어 있으면 첫 운영 배포 주소로.
+    const prod = !room.demoUrl && url.startsWith("https://") && isProductionDeploy(deployment, status.environment) ? cleanDemoUrl(url) : null;
+    const demoUrl = prod?.ok ? prod.value : room.demoUrl;
     const next: Room = {
       ...room,
+      demoUrl,
       prs: room.prs.map((p) => (p.branch === ref ? { ...p, preview: url } : p)),
       tasks: room.tasks.map((t) => (t.pr && room.prs.some((p) => p.number === t.pr!.number && p.branch === ref) ? { ...t, pr: { ...t.pr, preview: url } } : t)),
     };
@@ -270,7 +289,13 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
     return { applied: true };
   }
 
+  if (room !== stored) await writeRoom(room);
   return { applied: false };
+}
+
+/** 시작 단계 설정(에이전트·모델·접기). 모르는 값은 무시. */
+export function setSetup(cardId: string, input: Record<string, unknown>) {
+  return update(cardId, (room) => ({ ok: true, value: { ...room, setup: { ...room.setup, ...cleanSetupPatch(input) } } }));
 }
 
 // ── 구조도 ──

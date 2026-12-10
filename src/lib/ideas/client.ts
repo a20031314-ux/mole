@@ -5,6 +5,7 @@ import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaCo
 import type { RequestKind, RequestStatus } from "./requests";
 import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
+import type { RoomSetup, SetupAgent, SetupModel } from "./setup";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
@@ -95,6 +96,7 @@ export type RoomView = {
     owners: Record<string, string>;
     demoUrl: string;
     web: boolean;
+    setup: RoomSetup;
   };
   members: RoomMember[];
   structure: StructureData | null;
@@ -205,6 +207,7 @@ export const roomApi = {
   messages: (id: string, since: number) => call<{ messages: RoomMessageView[] }>("room.messages", { id, since }),
   say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
   demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
+  setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
   web: (id: string, on: boolean) => call<{ ok: true }>("room.web", { id, on }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
   updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),

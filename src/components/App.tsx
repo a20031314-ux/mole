@@ -26,6 +26,7 @@ import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant }
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
+import { useWide } from "@/lib/wide";
 
 type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 
@@ -61,7 +62,7 @@ function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryI
 /**
  * 앱 틀: 로그인(손님 모드면 로그인 화면 없이 손님 계정을 바로 만듦) → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
  * 프로필: 데이팅·모임이 켜진 가게는 성별·나이·지역·사진, 아니면 이름만(lib/modules.ts needsDatingProfile).
- * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다.
+ * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다. 처음 탭만 주소 `?tab=`로 고를 수 있다.
  */
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
@@ -72,7 +73,8 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
-  const [picked, setTab] = useState<Tab | null>(null);
+  // `/?tab=<탭 id>`로 열면 그 탭부터(구조도에서 화면을 눌러 데모를 그 탭으로 열 때). 없는 탭이면 무시.
+  const [picked, setTab] = useState<Tab | null>(() => (typeof window === "undefined" ? null : (new URLSearchParams(window.location.search).get("tab") as Tab | null)));
   // 웹 공개 페이지에서 "자리 잡기"로 왔으면(`/?card=`) 아이디어 탭부터 — 카드는 아이디어 탭이 연다.
   const [cardLink] = useState(() => (typeof window === "undefined" ? null : rememberCardFromUrl()));
   useEffect(() => clearCardFromUrl(), []);
@@ -81,6 +83,7 @@ export function App() {
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  const wide = useWide();
 
   useEffect(() => {
     void loadTenantConfig();
@@ -158,8 +161,36 @@ export function App() {
   // 본인인증은 데이팅(추천·좋아요)에만 건다.
   const locked = dating && verify?.required && verify.state !== "verified";
 
+  // 하단 탭(휴대폰·앱) / 왼쪽 아이콘 막대(PC 넓은 화면). 같은 탭, 같은 순서, 아이콘만.
+  const nav = (
+    <nav
+      style={wide ? undefined : { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+      className={wide ? "flex w-[72px] shrink-0 flex-col items-center gap-2 border-r border-line py-5" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
+      aria-label="탭"
+    >
+      {TABS.map((t) => {
+        const on = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            aria-label={t.label}
+            title={t.label}
+            aria-current={on ? "page" : undefined}
+            onClick={() => setTab(t.id)}
+            className={`flex justify-center ${wide ? `h-12 w-12 items-center rounded-xl ${on ? "bg-surface" : ""}` : "py-2"} ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
+          >
+            {t.icon(on)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
+    <div className={wide ? "flex h-dvh w-full" : "mx-auto flex h-dvh w-full max-w-md flex-col"}>
+      {wide && nav}
+      {/* 넓은 화면: 탭 내용은 가운데 읽기 좋은 폭(프로젝트 방처럼 넓게 쓰는 화면은 스스로 넓힌다). */}
+      <div className={wide ? "mx-auto flex h-dvh min-w-0 max-w-2xl flex-1 flex-col" : "contents"}>
       {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
       <header className={`flex items-baseline justify-between px-5 pb-3 ${tenant.config.demo ? "pt-3" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
         <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
@@ -187,23 +218,9 @@ export function App() {
         </>
       )}
 
-      <nav style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2" aria-label="탭">
-        {TABS.map((t) => {
-          const on = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              aria-label={t.label}
-              title={t.label}
-              aria-current={on ? "page" : undefined}
-              onClick={() => setTab(t.id)}
-              className={`flex justify-center py-2 ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
-            >
-              {t.icon(on)}
-            </button>
-          );
-        })}
-      </nav>
+      </div>
+
+      {!wide && nav}
 
       {chat && (
         <ChatRoom
