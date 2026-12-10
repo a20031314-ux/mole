@@ -108,6 +108,8 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
   const [picked, setSection] = useState<Section | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
+  // 구조도에서 누른 화면 — 데모를 그 탭으로 연다.
+  const [demoScreen, setDemoScreen] = useState<{ open: string; label: string } | null>(null);
   const [asking, setAsking] = useState<RoomRef | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
@@ -174,12 +176,17 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   }
 
   const go = (next: Section, target: string | null) => {
+    if (next !== "demo") setDemoScreen(null);
     setSection(next);
     setFocus(target);
     const g = groupOf(next);
     if (g) setLastSub((x) => ({ ...x, [g]: next }));
   };
-  const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking } : null;
+  const openDemo = (screen: { open: string; label: string }) => {
+    setDemoScreen(screen);
+    go("demo", null);
+  };
+  const ctx: MapCtx | null = view ? { view, busy, run, go, ask: setAsking, demo: view.room.demoUrl ? openDemo : null } : null;
   const openRef = (ref: RoomRef) => {
     if (ref.kind === "screen") go("screens", ref.id);
     else go("features", ref.id);
@@ -238,7 +245,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
         <ErrorLine error={error} />
       </div>
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
-      {view && section === "demo" && <DemoPane view={view} busy={busy} run={run} />}
+      {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
       {view && section === "round" && (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
           <RoundPane cardId={id} />
