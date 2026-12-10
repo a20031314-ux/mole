@@ -63,3 +63,10 @@ test("데모에서 화면 열기 주소: 가게 쿼리는 두고 탭만 덮어�
   assert.equal(demoAddress("https://a.app/x", ""), "https://a.app/x");
   assert.equal(demoAddress("이상한 주소", "?tab=me"), "이상한 주소");
 });
+
+test("구역 트리: 부모 밑에 자식, 깊이 우선", async () => {
+  const { partTree } = await import("./structureView.ts");
+  const p = (id: string, parent: string | null) => ({ id, label: id, path: "", actions: [], parent, kind: "part" as const });
+  const tree = partTree([p("a", null), p("b", "a"), p("c", "a"), p("d", "b")]);
+  assert.deepEqual(tree.map((t) => `${t.part.id}${t.depth}`), ["a0", "b1", "d2", "c1"]);
+});

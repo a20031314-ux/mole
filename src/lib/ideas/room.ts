@@ -253,10 +253,11 @@ export type StructureScreenView = {
   image: string;
   /** 데모에서 이 화면을 여는 쿼리(`?tab=ideas`). 데모 주소에 덧붙인다. "" = 못 엶. */
   open: string;
-  parts: { id: string; label: string; path: string; actions: string[] }[];
+  /** 화면 안 구역 트리. parent = 품은 구역 id(null = 맨 위), kind "screen" = 따로 열리는 하위 화면. 부모가 자식보다 앞. */
+  parts: { id: string; label: string; path: string; actions: string[]; parent: string | null; kind: "screen" | "part" }[];
 };
 
-/** 가져온 구조 JSON의 screens(화면 20개·구역 12개·구역당 동작 40개까지). 없으면 빈 배열. */
+/** 가져온 구조 JSON의 screens(화면 20개·구역 40개·구역당 동작 40개까지). 없으면 빈 배열. parent가 앞에 없는 구역은 맨 위로. */
 export function cleanScreens(value: unknown): StructureScreenView[] {
   const screens = (value as { screens?: unknown })?.screens;
   if (!Array.isArray(screens)) return [];
@@ -268,12 +269,15 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
     if (!idOk(id)) return [];
     const feature = typeof r.feature === "string" && idOk(r.feature) ? r.feature : null;
     const image = s(r.image, 120);
-    const parts = (Array.isArray(r.parts) ? r.parts.slice(0, 12) : []).flatMap((p) => {
+    const seenParts = new Set<string>();
+    const parts = (Array.isArray(r.parts) ? r.parts.slice(0, 40) : []).flatMap((p) => {
       const q = p as Record<string, unknown>;
       const pid = s(q.id, 80);
-      if (!idOk(pid)) return [];
+      if (!idOk(pid) || seenParts.has(pid)) return [];
+      seenParts.add(pid);
       const actions = (Array.isArray(q.actions) ? q.actions.slice(0, 40) : []).filter((a): a is string => typeof a === "string" && idOk(a));
-      return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
+      const parent = typeof q.parent === "string" && seenParts.has(q.parent) && q.parent !== pid ? q.parent : null;
+      return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions, parent, kind: q.kind === "screen" ? ("screen" as const) : ("part" as const) }];
     });
     const open = s(r.open, 120);
     return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*$/.test(open) ? open : "", parts }];
