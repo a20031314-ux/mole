@@ -15,12 +15,15 @@ import { Book } from "./Book";
 import { Venture } from "./Venture";
 import { Ideas } from "./Ideas";
 import { PENDING_CHECKIN } from "./CheckinScreen";
+import { clearCardFromUrl, rememberCardFromUrl } from "@/lib/ideas/pending";
+import { Capacitor } from "@capacitor/core";
 import { MyPage } from "./MyPage";
 import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
 import { ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
-import { needsDatingProfile, type ModuleId } from "@/lib/modules";
+import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
+import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
 
 type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
@@ -39,11 +42,13 @@ const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode
 ];
 
 /**
- * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant).
+ * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant). 앱에서는 웹 전용 모듈 탭 빼고.
  * 동호회가 켜져 있으면 홈 탭 제목은 가게 이름, 모임 탭은 "일정"(동호회의 정기 모임).
  */
 function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryId) {
-  const shown = ALL_TABS.filter((t) => !t.feature || modules[t.feature]);
+  // 앱(네이티브)에서는 웹 전용 모듈(자금 등) 탭을 숨긴다 — lib/modules.ts webOnly.
+  const native = Capacitor.isNativePlatform();
+  const shown = ALL_TABS.filter((t) => !t.feature || (modules[t.feature] && !(native && isWebOnly(MODULES, t.feature))));
   return orderBy(shown, (t) => t.id, INDUSTRIES[kind].appTabs).map((t) => {
     if (!modules.club) return t;
     if (t.id === "club") return { ...t, label: name };
@@ -67,7 +72,11 @@ export function App() {
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
   const [picked, setTab] = useState<Tab | null>(null);
-  const tab: Tab = picked && TABS.some((t) => t.id === picked) ? picked : TABS[0].id;
+  // 웹 공개 페이지에서 "자리 잡기"로 왔으면(`/?card=`) 아이디어 탭부터 — 카드는 아이디어 탭이 연다.
+  const [cardLink] = useState(() => (typeof window === "undefined" ? null : rememberCardFromUrl()));
+  useEffect(() => clearCardFromUrl(), []);
+  const first: Tab = cardLink && TABS.some((t) => t.id === "ideas") ? "ideas" : TABS[0].id;
+  const tab: Tab = picked && TABS.some((t) => t.id === picked) ? picked : first;
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);

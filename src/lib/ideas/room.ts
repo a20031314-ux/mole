@@ -76,6 +76,8 @@ export type Room = {
   owners: Record<string, string>;
   /** 데모 주소: "self"(이 서비스) 또는 https 주소. "" = 없음. */
   demoUrl: string;
+  /** 웹 둘러보기(/w)에 공개 — 카드 만든 사람이 켠다. 공개해도 사람 이름은 내보내지 않는다. */
+  web: boolean;
 };
 
 export const ROOM_LIMITS = {
@@ -96,7 +98,7 @@ export const ROOM_LIMITS = {
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function emptyRoom(cardId: string, secret: string): Room {
-  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "" };
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "", web: false };
 }
 
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");

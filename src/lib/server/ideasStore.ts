@@ -227,6 +227,11 @@ export async function readCard(id: string): Promise<IdeaCard | null> {
 
 const writeCard = (card: IdeaCard) => kvSetJson(cardKey(card.id), card);
 
+/** 여러 카드(없는 건 null, 순서 그대로). */
+export async function readCards(ids: string[]): Promise<(IdeaCard | null)[]> {
+  return kvGetJsonMany<IdeaCard>(ids.map(cardKey));
+}
+
 export async function listCards(): Promise<IdeaCard[]> {
   const ids = (await kvZRevRange(CARDS, 0, 99)).map((row) => row.member);
   return (await kvGetJsonMany<IdeaCard>(ids.map(cardKey))).filter((c): c is IdeaCard => c !== null);

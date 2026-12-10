@@ -86,6 +86,7 @@ export type RoomView = {
     structureUrl: string;
     owners: Record<string, string>;
     demoUrl: string;
+    web: boolean;
   };
   members: RoomMember[];
   structure: StructureData | null;
@@ -106,6 +107,7 @@ export const roomApi = {
   messages: (id: string, since: number) => call<{ messages: RoomMessageView[] }>("room.messages", { id, since }),
   say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
   demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
+  web: (id: string, on: boolean) => call<{ ok: true }>("room.web", { id, on }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
   updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),
   removeTask: (id: string, taskId: string) => call<{ ok: true }>("room.task.remove", { id, taskId }),

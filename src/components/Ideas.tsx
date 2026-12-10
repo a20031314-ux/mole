@@ -5,6 +5,7 @@ import { ideasApi, type CardView, type CommentView, type IdeasHome, type PostVie
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
 import { PublicScreen, RoomScreen } from "./ideas/Room";
+import { takePendingCard } from "@/lib/ideas/pending";
 
 /**
  * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
@@ -48,7 +49,11 @@ export function Ideas() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(undefined);
-  const [opened, setOpened] = useState<{ id: string; room: boolean } | null>(null);
+  // 웹 공개 페이지의 "자리 잡기"로 왔으면 그 카드부터(lib/ideas/pending.ts).
+  const [opened, setOpened] = useState<{ id: string; room: boolean } | null>(() => {
+    const id = typeof window === "undefined" ? null : takePendingCard();
+    return id ? { id, room: false } : null;
+  });
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -163,7 +168,7 @@ export function Ideas() {
         />
       )}
       {opened?.room && <RoomScreen id={opened.id} onClose={() => setOpened(null)} />}
-      {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} />}
+      {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
       {cardFrom !== undefined && (
         <CardForm
           key={cardFrom?.id ?? "new"}

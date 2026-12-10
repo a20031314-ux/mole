@@ -39,3 +39,10 @@ test("가게 설정이 없으면 brand.config 그대로, 있으면 그 칸만 �
   // 관리자 목록은 화면으로 나가지 않는다.
   assert.ok(!JSON.stringify(club).includes("secret-owner"));
 });
+
+test("웹 전용 모듈: 자금(venture)만 앱에서 숨김 — 가게 설정의 켜짐은 그대로", async () => {
+  const { isWebOnly } = await import("@community/core/modules.ts");
+  const { MODULES } = await import("../modules.ts");
+  assert.deepEqual(MODULES.filter((m) => isWebOnly(MODULES, m.id)).map((m) => m.id), ["venture"]);
+  assert.equal(isWebOnly(MODULES, "없는 모듈"), false);
+});

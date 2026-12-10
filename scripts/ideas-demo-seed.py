@@ -161,6 +161,12 @@ ideas("room.owner", tok["id_m05"], id=oid, nodeId="club", on=True)
 ideas("room.owner", tok["id_m05"], id=oid, nodeId="screen.club", on=True)
 ideas("room.owner", tok["id_m03"], id=oid, nodeId="screen.ideas", on=True)
 ideas("room.demo", tok["id_m04"], id=oid, url="self")
+
+# 웹 둘러보기(/w)에 공개 — 카드 만든 사람이 켠다.
+campus = ideas("card.start", tok["id_m02"], title="우리 학교 커뮤니티 앱", problem="학과 공지·시간표 공유·빈 강의실 찾기를 한 앱에서. 학교 메일로 인증한 학생만.", roles=[{"name": "기획", "need": 1}, {"name": "개발", "need": 2}, {"name": "디자인", "need": 1}], joinAs=0)["card"]
+ideas("room.web", tok["id_m04"], id=oid, on=True)
+ideas("room.web", tok["id_m01"], id=cid, on=True)
+ideas("room.web", tok["id_m02"], id=campus["id"], on=True)
 ideas("room.say", tok["id_m05"], id=oid, text="첫 화면 참여하기 버튼이 너무 커요. 카드 안으로 줄일게요.", ref={"kind": "screen", "id": "screen.club", "label": "홈"})
 ideas("room.say", tok["id_m03"], id=oid, text="프로젝트 만들 때 역할 자리를 4개까지만 받는 게 어때요?", ref={"kind": "action", "id": "ideas.card.start", "label": "프로젝트 만들어볼게요"})
 

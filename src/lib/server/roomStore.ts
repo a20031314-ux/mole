@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { kvGetJson, kvSetJson } from "@community/core/server/kv.ts";
+import { kvGetJson, kvGetJsonMany, kvSetJson, kvZAdd, kvZRem, kvZRevRange } from "@community/core/server/kv.ts";
 import {
   ROOM_LIMITS,
   TASK_STATUSES,
@@ -33,6 +33,7 @@ import {
  *   ideas:v1:room:<카드>   방(할 일·결정·링크·영역 경로·GitHub 아이디·저장소·웹훅 비밀 값·PR·타임라인·대기 명단)
  *   ideas:v1:msgs:<카드>   대화[](최근 500개)
  *   ideas:v1:struct:<카드> 가져온 구조도 { at, features, screens } (원본 주소는 방의 structureUrl)
+ *   ideas:v1:web           웹에 공개한 카드(정렬 집합, 점수 = 켠 시각)
  *
  * 방은 처음 읽을 때 만든다(웹훅 비밀 값도 그때).
  */
@@ -276,6 +277,26 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
 
 const structKey = (cardId: string) => `ideas:v1:struct:${cardId}`;
 export type CachedStructure = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
+
+const WEB = "ideas:v1:web";
+
+/** 웹 둘러보기에 공개·내리기. */
+export async function setWeb(cardId: string, on: boolean, now = Date.now()): Promise<Clean<Room>> {
+  const result = await update(cardId, (room) => ({ ok: true, value: { ...room, web: on } }));
+  if (result.ok) await (on ? kvZAdd(WEB, now, cardId) : kvZRem(WEB, cardId));
+  return result;
+}
+
+/** 웹에 공개한 카드 id(최근 켠 순, 100개). 읽기만 — 방을 새로 만들지 않는다. */
+export async function webCardIds(): Promise<string[]> {
+  return (await kvZRevRange(WEB, 0, 99)).map((row) => row.member);
+}
+
+/** 방이 있으면 읽고, 없으면 null(공개 페이지용 — 읽다가 방을 만들지 않는다). */
+export async function peekRooms(cardIds: string[]): Promise<(Room | null)[]> {
+  const rows = await kvGetJsonMany<Room>(cardIds.map(roomKey));
+  return rows.map((room, i) => (room ? { ...emptyRoom(cardIds[i], room.secret), ...room } : null));
+}
 
 export function setDemoUrl(cardId: string, url: unknown) {
   return update(cardId, (room) => {

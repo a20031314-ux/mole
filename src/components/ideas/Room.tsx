@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import { Capacitor } from "@capacitor/core";
+import { apiUrl } from "@community/core/apiBase.ts";
+import { withTenantQuery } from "@community/core/tenantClient.ts";
+import { ideasApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
 import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { DemoPane } from "./structure/DemoPane";
@@ -13,12 +16,15 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 /**
  * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·구조도·GitHub·영역·CODEOWNERS).
  * 앞의 네 칸은 소프트웨어 프로젝트만 — 설정에서 구조도(코드에서 뽑은 structure.json)나 데모 주소를 연결한 방에만 보인다.
+ * 앱(네이티브)은 사람을 잇는 데 집중: 구조도 세 칸 대신 "작업실" 링크(웹에서 같은 방)를 둔다. 데모는 앱에서도.
  * 구조도에서 고른 대상은 "고치자"로 대화에 붙여 올린다(ref). 대화의 ref를 누르면 그 대상으로 돌아간다.
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
 type Section = "demo" | MapSection | "chat" | "tasks" | "log" | "setup";
 const SOFTWARE_ONLY: Section[] = ["demo", "screens", "features", "whole"];
+/** 웹 작업실에서만(앱에서는 웹 링크로). */
+const WEB_ONLY: Section[] = ["screens", "features", "whole"];
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "demo", label: "데모" },
   { id: "screens", label: "화면" },
@@ -34,7 +40,7 @@ const STATUS: { id: TaskStatus; label: string }[] = [
   { id: "doing", label: "진행 중" },
   { id: "done", label: "끝냄" },
 ];
-const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "합쳐짐", note: "소식" };
+const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
 
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -79,7 +85,9 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const [view, setView] = useState<RoomView | null>(null);
   // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
-  const section: Section = picked && (software || !SOFTWARE_ONLY.includes(picked)) ? picked : software ? "demo" : "chat";
+  const native = Capacitor.isNativePlatform();
+  const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s));
+  const section: Section = picked && allowed(picked) ? picked : software ? "demo" : "chat";
   const [messages, setMessages] = useState<RoomMessageView[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -143,8 +151,13 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   return (
     <Overlay title={view?.card.title ?? ""} onClose={onClose}>
       <nav className="flex items-center gap-2 overflow-x-auto px-4 pb-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
-        {SECTIONS.filter((s) => software || !SOFTWARE_ONLY.includes(s.id)).map((s) => (
+        {SECTIONS.filter((s) => allowed(s.id)).map((s) => (
           <span key={s.id} className="contents">
+            {s.id === "chat" && software && native && (
+              <a className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-[14px]" href={workshopLink(id)} target="_blank" rel="noreferrer">
+                작업실 ↗
+              </a>
+            )}
             {s.id === "chat" && software && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />}
             <Chip on={section === s.id} onClick={() => go(s.id, null)}>
               {s.label}
@@ -179,6 +192,13 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       )}
     </Overlay>
   );
+}
+
+/** 웹에서 같은 방(로그인 뒤 이 카드부터 — lib/ideas/pending.ts). */
+function workshopLink(cardId: string): string {
+  const url = new URL(withTenantQuery(apiUrl("/")), window.location.href);
+  url.searchParams.set("card", cardId);
+  return url.toString();
 }
 
 const REF_KIND: Record<RoomRef["kind"], string> = { screen: "화면", part: "구역", feature: "기능", action: "요소" };
@@ -347,7 +367,7 @@ function Tasks({ view, busy, run }: RunProps) {
                   {task.pr && (
                     <div className="flex gap-4 text-[13px]">
                       <a className="text-marigold" href={task.pr.url} target="_blank" rel="noreferrer">
-                        PR #{task.pr.number} · {task.pr.state === "merged" ? "합쳐짐" : task.pr.state === "open" ? "열림" : "닫힘"}
+                        PR #{task.pr.number} · {task.pr.state === "merged" ? "반영됨" : task.pr.state === "open" ? "열림" : "닫힘"}
                       </a>
                       {task.pr.preview && (
                         <a className="text-marigold" href={task.pr.preview} target="_blank" rel="noreferrer">
@@ -407,7 +427,7 @@ function Log({ view, busy, run }: RunProps) {
             <li key={m.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
               <span className="min-w-0 flex-1 truncate">{m.name}</span>
               <span className="text-muted">
-                합쳐짐 {m.merge} · 끝냄 {m.task} · 결정 {m.decision}
+                반영 {m.merge} · 끝냄 {m.task} · 결정 {m.decision}
               </span>
             </li>
           ))}
@@ -448,8 +468,38 @@ function Setup({ view, busy, run }: RunProps) {
   const [paths, setPaths] = useState<Record<string, string>>(Object.fromEntries(view.card.roles.map((r) => [r.id, (view.room.paths[r.id] ?? []).join("\n")])));
   const [structure, setStructure] = useState(view.room.structureUrl === "self" ? "" : view.room.structureUrl);
 
+  const webLink = typeof window === "undefined" ? "" : new URL(withTenantQuery(apiUrl(`/w/${id}`)), window.location.href).toString();
+  const creator = view.card.creator === view.me;
+
   return (
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-10">
+      <section className="space-y-2">
+        <h3 className="text-[13px] text-muted">웹 공개</h3>
+        {creator && (
+          <button
+            role="switch"
+            aria-checked={view.room.web}
+            className={`flex h-11 w-full items-center justify-between rounded-xl border px-4 text-[15px] ${view.room.web ? "border-marigold" : "border-line"}`}
+            disabled={busy}
+            onClick={() => run(() => roomApi.web(id, !view.room.web))}
+          >
+            <span>웹에 공개</span>
+            <span className={`h-6 w-10 rounded-full p-0.5 transition-colors ${view.room.web ? "bg-marigold" : "bg-line"}`}>
+              <span className={`block h-5 w-5 rounded-full bg-ink transition-transform ${view.room.web ? "translate-x-4" : ""}`} />
+            </span>
+          </button>
+        )}
+        {view.room.web ? (
+          <div className="flex items-center gap-3">
+            <a className="min-w-0 flex-1 truncate text-[13px] text-marigold" href={webLink} target="_blank" rel="noreferrer">
+              {webLink}
+            </a>
+            <Copy text={webLink} />
+          </div>
+        ) : (
+          !creator && <p className="text-[13px] text-muted">비공개</p>
+        )}
+      </section>
       <section className="space-y-2">
         <h3 className="text-[13px] text-muted">구조도</h3>
         {view.room.structureUrl ? (
@@ -573,7 +623,8 @@ function Setup({ view, busy, run }: RunProps) {
   );
 }
 
-export function PublicScreen({ id, onClose }: { id: string; onClose: () => void }) {
+/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 써보고 싶어요 · 빈 자리에 합류 → 방으로. */
+export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: () => void; onJoined: () => void }) {
   const [view, setView] = useState<PublicView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -601,6 +652,17 @@ export function PublicScreen({ id, onClose }: { id: string; onClose: () => void 
     }
   }
 
+  async function join(roleId: string) {
+    setBusy(true);
+    try {
+      await ideasApi.joinCard(id, roleId);
+      onJoined();
+    } catch (caught) {
+      setError(caught);
+      setBusy(false);
+    }
+  }
+
   const card = view?.card;
   return (
     <Overlay title={card?.title ?? ""} onClose={onClose}>
@@ -609,9 +671,15 @@ export function PublicScreen({ id, onClose }: { id: string; onClose: () => void 
         {card && view && (
           <>
             {card.problem && <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{card.problem}</p>}
-            <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 w-full" disabled={busy} onClick={wait}>
-              써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
-            </Button>
+            {card.joined ? (
+              <Button className="h-12 w-full" onClick={onJoined}>
+                방 열기
+              </Button>
+            ) : (
+              <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 w-full" disabled={busy} onClick={wait}>
+                써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
+              </Button>
+            )}
             <ul className="divide-y divide-line rounded-2xl border border-line">
               {card.roles.map((r) => (
                 <li key={r.id} className="flex items-center gap-3 px-4 py-3 text-[14px]">
@@ -620,6 +688,11 @@ export function PublicScreen({ id, onClose }: { id: string; onClose: () => void 
                   <span className="text-muted">
                     {r.members.length}/{r.need}
                   </span>
+                  {card.status === "forming" && !card.joined && r.members.length < r.need && (
+                    <button className="shrink-0 rounded-full bg-marigold px-3 py-1 text-[13px] font-semibold text-night" disabled={busy} onClick={() => join(r.id)}>
+                      합류
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -629,7 +702,7 @@ export function PublicScreen({ id, onClose }: { id: string; onClose: () => void 
                   <li key={c.account} className="flex items-center gap-3 px-4 py-3 text-[14px]">
                     <span className="min-w-0 flex-1 truncate">{c.name}</span>
                     <span className="text-muted">
-                      합쳐짐 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
+                      반영 {c.merge} · 끝냄 {c.task} · 결정 {c.decision}
                     </span>
                   </li>
                 ))}

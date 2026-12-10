@@ -40,6 +40,8 @@ const MOVED_FOR_BUILD = [
   { dir: "install", backup: "_capacitor_build_backup_install" },
   // 매장 QR 출석은 휴대폰 카메라 → 웹 주소로 열린다.
   { dir: "checkin", backup: "_capacitor_build_backup_checkin" },
+  // 웹 공개 페이지(둘러보기·프로젝트 페이지)는 서버에서 그려 검색·공유로 들어오는 창구 — 앱에는 없다.
+  { dir: "w", backup: "_capacitor_build_backup_w" },
   // 회원 결제는 웹에서(가게 명의 PG 결제 창) — 앱에서는 브라우저로 연다.
   { dir: "pay", backup: "_capacitor_build_backup_pay" },
 ].map(({ dir, backup }) => ({

@@ -1986,6 +1986,15 @@
           "admin": false
         },
         {
+          "id": "ideas.room.web",
+          "name": "room.web",
+          "label": "웹 둘러보기",
+          "args": "{ id, on }",
+          "result": "",
+          "note": "웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만",
+          "admin": false
+        },
+        {
           "id": "ideas.room.owner",
           "name": "room.owner",
           "label": "블록 맡기",
@@ -2065,7 +2074,7 @@
       "id": "venture",
       "label": "공동창업 프로젝트(선구매·지분·실적)",
       "summary": "목표·마감, 선구매 결제, 출자·실적·배당 기록, 내 지분 가치·수익률",
-      "description": "공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요.",
+      "description": "공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요. 웹에서만(webOnly — 앱 빌드에서는 탭이 없다).",
       "tabs": [
         {
           "id": "venture",
@@ -2289,6 +2298,8 @@
             "ideas.room.task.remove",
             "ideas.room.task.update",
             "ideas.room.decide",
+            "ideas.room.web",
+            "ideas.room.structure.url",
             "ideas.room.link.remove",
             "ideas.room.link.add",
             "ideas.room.github",
@@ -2296,7 +2307,8 @@
             "ideas.room.rotate",
             "ideas.room.paths",
             "ideas.public",
-            "ideas.wait"
+            "ideas.wait",
+            "ideas.card.join"
           ]
         },
         {

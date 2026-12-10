@@ -51,6 +51,7 @@ import {
   setRepo,
   setDemoUrl,
   setStructureUrl,
+  setWeb,
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
@@ -85,6 +86,7 @@ export const dynamic = "force-dynamic";
  *   room.structure.url { id, url }  구조도 원본("self" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
  *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
+ *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
  * 공개(가게 회원 누구나)
  *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions }
@@ -374,6 +376,10 @@ async function handlePOST(request: NextRequest) {
       return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     }
     if (action === "room.demo") return done(await setDemoUrl(card.id, body.url));
+    if (action === "room.web") {
+      if (card.creator !== me) return bad(request, "NOT_OWNER", 403);
+      return done(await setWeb(card.id, body.on === true, now));
+    }
     if (action === "room.structure.refresh") return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     if (action === "room.owner") {
       const nodeId = str(body.nodeId);
