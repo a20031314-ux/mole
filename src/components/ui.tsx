@@ -237,6 +237,8 @@ const MESSAGES: Record<string, string> = {
   NO_STRUCTURE: "구조도 주소를 먼저 넣어 주세요.",
   STRUCTURE_FETCH: "구조도를 가져오지 못했어요. 주소와 파일 모양을 확인해 주세요.",
   BAD_URL: "주소가 올바르지 않아요.",
+  BAD_MERGE: "다른 대표 요청 밑으로만 묶을 수 있어요.",
+  REQ_TAKEN: "이미 맡았거나 끝난 요청이에요.",
   VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
   SOLD_OUT: "다 팔렸어요.",
   BAD_GOAL: "목표 금액을 확인해 주세요.",

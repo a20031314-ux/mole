@@ -2017,7 +2017,7 @@
           "name": "public",
           "label": "공개 페이지",
           "args": "{ id }",
-          "result": "{ card, timeline(이름), waitlist(수), waiting, contributions }",
+          "result": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl }",
           "note": "",
           "admin": false
         },
@@ -2028,6 +2028,87 @@
           "args": "{ id }",
           "result": "",
           "note": "써보고 싶어요 대기 명단 넣기·빼기",
+          "admin": false
+        },
+        {
+          "id": "ideas.tried",
+          "name": "tried",
+          "label": "데모를 열었음",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "데모를 열었음(그 사람의 공감은 2로 센다)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.list",
+          "name": "req.list",
+          "label": "목록",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.add",
+          "name": "req.add",
+          "label": "하루 10개",
+          "args": "{ id, text, kind: change|bug, ref? }",
+          "result": "",
+          "note": "하루 10개",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.like",
+          "name": "req.like",
+          "label": "공감 켜고 끄기",
+          "args": "{ id, reqId }",
+          "result": "",
+          "note": "공감 켜고 끄기(내 요청 빼고)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.merge",
+          "name": "req.merge",
+          "label": "대표 요청 밑으로 묶기",
+          "args": "{ id, reqId, into }",
+          "result": "",
+          "note": "대표 요청 밑으로 묶기(into \"\" = 풀기) — 카드 만든 사람",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.pin",
+          "name": "req.pin",
+          "label": "req.pin",
+          "args": "{ id, reqId, on }",
+          "result": "",
+          "note": "— 카드 만든 사람(맡은 사람은 done)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.status",
+          "name": "req.status",
+          "label": "req.status",
+          "args": "{ id, reqId, status: open|taken|done|closed }",
+          "result": "",
+          "note": "— 카드 만든 사람(맡은 사람은 done)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.take",
+          "name": "req.take",
+          "label": "맡기",
+          "args": "{ id, reqId }",
+          "result": "",
+          "note": "맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.brief",
+          "name": "req.brief",
+          "label": "작업 요청서",
+          "args": "{ id, reqId }",
+          "result": "{ text }",
+          "note": "작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다",
           "admin": false
         }
       ],
@@ -2080,6 +2161,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/ProjectTile.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Requests.tsx"
         },
         {
           "kind": "screen",
@@ -2323,7 +2408,8 @@
             "ideas.room.paths",
             "ideas.public",
             "ideas.wait",
-            "ideas.card.join"
+            "ideas.card.join",
+            "ideas.tried"
           ]
         },
         {
@@ -2341,10 +2427,26 @@
           "actions": []
         },
         {
+          "id": "ideas.requests",
+          "label": "프로젝트 요청",
+          "path": "src/components/ideas/Requests.tsx",
+          "actions": [
+            "ideas.req.add",
+            "ideas.req.list",
+            "ideas.req.merge",
+            "ideas.req.brief",
+            "ideas.req.like",
+            "ideas.req.take",
+            "ideas.req.status",
+            "ideas.req.pin"
+          ]
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",
           "actions": [
+            "ideas.tried",
             "ideas.room.demo"
           ]
         },

@@ -2,6 +2,7 @@ import { postAction } from "@community/core/api.ts";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
+import type { RequestKind, RequestStatus } from "./requests";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
@@ -106,6 +107,38 @@ export type PublicView = {
   waitlist: number;
   waiting: boolean;
   contributions: { account: string; name: string; merge: number; task: number; decision: number }[];
+  demoUrl: string;
+};
+
+export type RequestView = {
+  id: string;
+  text: string;
+  kind: RequestKind;
+  ref: RoomRef | null;
+  at: number;
+  likes: number;
+  liked: boolean;
+  own: boolean;
+  pinned: boolean;
+  status: RequestStatus;
+  takerName: string | null;
+  mine: boolean;
+  children: { id: string; text: string; at: number; likes: number; liked: boolean; own: boolean }[];
+  people: number;
+  triedPeople: number;
+};
+export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean };
+
+export const requestApi = {
+  list: (id: string) => call<RequestsView>("req.list", { id }),
+  add: (id: string, input: { text: string; kind: RequestKind; ref?: RoomRef | null }) => call<RequestsView>("req.add", { id, ...input }),
+  like: (id: string, reqId: string) => call<RequestsView>("req.like", { id, reqId }),
+  merge: (id: string, reqId: string, into: string) => call<RequestsView>("req.merge", { id, reqId, into }),
+  pin: (id: string, reqId: string, on: boolean) => call<RequestsView>("req.pin", { id, reqId, on }),
+  status: (id: string, reqId: string, status: RequestStatus) => call<RequestsView>("req.status", { id, reqId, status }),
+  take: (id: string, reqId: string) => call<RequestsView>("req.take", { id, reqId }),
+  brief: (id: string, reqId: string) => call<{ text: string }>("req.brief", { id, reqId }),
+  tried: (id: string) => call<{ ok: true }>("tried", { id }),
 };
 
 export const roomApi = {

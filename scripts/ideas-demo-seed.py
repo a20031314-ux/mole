@@ -200,4 +200,26 @@ for who in ("id_m05", "id_m06", "id_m07"):
 ideas("room.say", tok["id_m05"], id=oid, text="첫 화면 참여하기 버튼이 너무 커요. 카드 안으로 줄일게요.", ref={"kind": "screen", "id": "screen.club", "label": "홈"})
 ideas("room.say", tok["id_m03"], id=oid, text="프로젝트 만들 때 역할 자리를 4개까지만 받는 게 어때요?", ref={"kind": "action", "id": "ideas.card.start", "label": "프로젝트 만들어볼게요"})
 
+# 요청 — 누구나 남기고 공감. 써 본 사람(tried)의 공감은 2로 센다. 비슷한 것은 대표 밑으로 묶는다.
+for who in ("id_m01", "id_m02", "id_m06", "id_m08"):
+    ideas("tried", tok[who], id=oid)
+req = lambda who, text, kind="change", ref=None: ideas("req.add", tok[who], id=oid, text=text, kind=kind, **({"ref": ref} if ref else {}))["requests"]
+find = lambda rs, text: next(r for r in rs if r["text"] == text)
+req("id_m01", "프로젝트 카드에서 바로 데모를 열 수 있으면 좋겠어요", ref={"kind": "screen", "id": "ideas", "label": "아이디어"})
+req("id_m06", "목록에서 데모 있는 프로젝트만 보고 싶어요")
+rs = req("id_m08", "카드 눌러야 데모가 보여서 불편해요")
+req("id_m02", "사진 올릴 때 앱이 멈춰요", kind="bug", ref={"kind": "action", "id": "ideas.card.look", "label": "카드 꾸미기"})
+rs = req("id_m06", "역할 자리 이름을 나중에 바꿀 수 있게 해 주세요", ref={"kind": "action", "id": "ideas.card.start", "label": "프로젝트 만들어볼게요"})
+rs = req("id_m02", "다크 모드 말고 밝은 화면도 있었으면")
+top = find(rs, "프로젝트 카드에서 바로 데모를 열 수 있으면 좋겠어요")
+ideas("req.merge", tok["id_m04"], id=oid, reqId=find(rs, "카드 눌러야 데모가 보여서 불편해요")["id"], into=top["id"])
+ideas("req.merge", tok["id_m04"], id=oid, reqId=find(rs, "목록에서 데모 있는 프로젝트만 보고 싶어요")["id"], into=top["id"])
+for who in ("id_m02", "id_m06", "id_m07", "id_m03"):
+    ideas("req.like", tok[who], id=oid, reqId=top["id"])
+role = find(rs, "역할 자리 이름을 나중에 바꿀 수 있게 해 주세요")
+for who in ("id_m01", "id_m05"):
+    ideas("req.like", tok[who], id=oid, reqId=role["id"])
+ideas("req.like", tok["id_m07"], id=oid, reqId=find(rs, "다크 모드 말고 밝은 화면도 있었으면")["id"])
+ideas("req.take", tok["id_m03"], id=oid, reqId=role["id"])
+
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

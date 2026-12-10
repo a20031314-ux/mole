@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { roomApi, type RoomView } from "@/lib/ideas/client";
+import { requestApi, roomApi, type RoomView } from "@/lib/ideas/client";
 import { Button, Icon, inputClass } from "../../ui";
 
 /**
  * 데모: 방 안에서 앱을 휴대폰 크기 창으로 띄워 같이 눌러 본다.
  * 주소는 "self"(이 서비스 — 지금 가게 그대로) 또는 https 주소(미리보기 배포 등). 서버는 그 주소를 가져오지 않는다.
+ * 데모를 띄우면 "써 본 사람"으로 남는다(요청 공감 무게).
  */
 export function DemoPane({ view, busy, run }: { view: RoomView; busy: boolean; run: (work: () => Promise<unknown>) => void }) {
   const saved = view.room.demoUrl;
@@ -15,6 +16,10 @@ export function DemoPane({ view, busy, run }: { view: RoomView; busy: boolean; r
   const [url, setUrl] = useState(saved === "self" ? "" : saved);
   const [reloadKey, setReloadKey] = useState(0);
   const src = saved === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : saved;
+  const cardId = view.card.id;
+  useEffect(() => {
+    if (src) requestApi.tried(cardId).catch(() => {});
+  }, [cardId, src]);
   const save = (next: string) => run(async () => {
     await roomApi.demo(view.card.id, next);
     setEditing(false);

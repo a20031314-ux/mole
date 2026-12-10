@@ -57,6 +57,8 @@ import {
   updateTask,
 } from "@/lib/server/roomStore";
 import { branchFor, codeownersText, contributionsOf, type Room } from "@/lib/ideas/room";
+import { briefText, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
+import { addRequest, likeRequest, listRequests, markTried, mergeRequest, pinRequest, readTried, setRequestStatus, takeRequest } from "@/lib/server/requestStore";
 
 export const dynamic = "force-dynamic";
 
@@ -92,8 +94,17 @@ export const dynamic = "force-dynamic";
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
  * 공개(가게 회원 누구나)
- *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions }
+ *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions, demoUrl }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
+ *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
+ * 요청(가게 회원 누구나 남기고 공감, 정리는 아래 권한) → 모두 { requests, canManage, canTake }
+ *   req.list { id }
+ *   req.add { id, text, kind: change|bug, ref? }   하루 10개
+ *   req.like { id, reqId }                         공감 켜고 끄기(내 요청 빼고)
+ *   req.merge { id, reqId, into }                  대표 요청 밑으로 묶기(into "" = 풀기) — 카드 만든 사람
+ *   req.pin { id, reqId, on } / req.status { id, reqId, status: open|taken|done|closed } — 카드 만든 사람(맡은 사람은 done)
+ *   req.take { id, reqId }                         맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)
+ *   req.brief { id, reqId }        → { text }      작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다
  * GitHub 웹훅은 /api/ideas/github?t=<가게>&card=<카드>(라우트 머리 주석).
  *
  * 가게 관리자·매니저(src/lib/roles.ts "ideas"): hide { id, hidden }
@@ -146,6 +157,28 @@ function cardView(card: IdeaCard, me: string, names: Map<string, string>, now: n
     creatorName: names.get(card.creator) ?? "알 수 없음",
     roles: card.roles.map((r) => ({ ...r, names: r.members.map((id) => names.get(id) ?? "알 수 없음"), mine: r.members.includes(me) })),
     joined: card.roles.some((r) => r.members.includes(me)),
+  };
+}
+
+/** 앱에 보낼 요청: 남긴 사람·공감한 사람 이름은 빼고 수와 내 것만. 맡은 사람은 이름(멤버). */
+function requestView(item: RankedRequest, me: string, names: Map<string, string>) {
+  const r = item.request;
+  return {
+    id: r.id,
+    text: r.text,
+    kind: r.kind,
+    ref: r.ref ?? null,
+    at: r.at,
+    likes: r.likes.length,
+    liked: r.likes.includes(me),
+    own: r.author === me,
+    pinned: r.pinned,
+    status: r.status,
+    takerName: r.taker ? (names.get(r.taker) ?? "알 수 없음") : null,
+    mine: r.taker === me,
+    children: item.children.map((c) => ({ id: c.id, text: c.text, at: c.at, likes: c.likes.length, liked: c.likes.includes(me), own: c.author === me })),
+    people: item.people,
+    triedPeople: item.triedPeople,
   };
 }
 
@@ -312,8 +345,70 @@ async function handlePOST(request: NextRequest) {
       timeline: room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? "알 수 없음") : null })).reverse(),
       waitlist: room.waitlist.length,
       waiting: room.waitlist.includes(me),
+      demoUrl: room.demoUrl,
       contributions: Object.entries(contributions).map(([account, c]) => ({ account, name: names.get(account) ?? "알 수 없음", ...c })),
     });
+  }
+
+  if (action === "tried") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    await markTried(card.id, me);
+    return jsonWithCors(request, { ok: true });
+  }
+
+  if (action.startsWith("req.")) {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    const members = cardMembers(card);
+    const canManage = card.creator === me;
+    const canTake = members.includes(me);
+    const reqId = str(body.reqId);
+    const ranked = async () => rankRequests(await listRequests(card.id), await readTried(card.id), now);
+    const reply = async () => {
+      const list = await ranked();
+      const names = await namesOf(list.flatMap((r) => (r.request.taker ? [r.request.taker] : [])));
+      return jsonWithCors(request, { requests: list.map((r) => requestView(r, me, names)), canManage, canTake });
+    };
+    const after = async (result: { ok: true } | { ok: false; error: string }) => (result.ok ? reply() : bad(request, result.error, statusOf(result.error)));
+
+    if (action === "req.list") return reply();
+    if (action === "req.add") return after(await addRequest(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, now));
+    if (action === "req.like") return after(await likeRequest(card.id, reqId, me));
+    if (action === "req.take") {
+      if (!canTake) return bad(request, "NOT_MEMBER", 403);
+      const target = (await listRequests(card.id)).find((r) => r.id === reqId);
+      if (!target) return bad(request, "NOT_FOUND", 404);
+      if (target.status !== "open") return bad(request, "REQ_TAKEN", 409);
+      const added = await addTask(card.id, { title: target.text.split("\n")[0], area: "", assignee: me }, now);
+      if (!added.ok) return bad(request, added.error, statusOf(added.error));
+      return after(await takeRequest(card.id, reqId, me, added.value.tasks.at(-1)!.id));
+    }
+    if (action === "req.brief") {
+      if (!canTake) return bad(request, "NOT_MEMBER", 403);
+      const item = (await ranked()).find((r) => r.request.id === reqId);
+      if (!item) return bad(request, "NOT_FOUND", 404);
+      const [room, structure] = await Promise.all([readRoom(card.id), readStructure(card.id)]);
+      const task = room.tasks.find((t) => t.id === item.request.taskId);
+      const text = briefText({
+        project: card.title,
+        repo: room.repo,
+        branch: task ? branchFor(task) : null,
+        ranked: item,
+        context: refContext(item.request.ref, structure ? { features: structure.features, screens: structure.screens ?? [] } : null),
+      });
+      return jsonWithCors(request, { text });
+    }
+    if (action === "req.status") {
+      const target = (await listRequests(card.id)).find((r) => r.id === reqId);
+      const takerDone = target?.taker === me && body.status === "done";
+      if (!canManage && !takerDone) return bad(request, "NOT_OWNER", 403);
+      return after(await setRequestStatus(card.id, reqId, body.status));
+    }
+    if (!canManage) return bad(request, "NOT_OWNER", 403);
+    if (action === "req.merge") return after(await mergeRequest(card.id, reqId, str(body.into)));
+    if (action === "req.pin") return after(await pinRequest(card.id, reqId, body.on !== false));
+    return bad(request, "UNKNOWN_ACTION");
   }
 
   if (action.startsWith("room.")) {

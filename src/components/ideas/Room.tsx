@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { ideasApi, lookSrc, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import { ideasApi, lookSrc, requestApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
 import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { CardLookEditor } from "./CardLookEditor";
 import { ProjectTile } from "./ProjectTile";
+import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
@@ -19,11 +20,12 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
  * 프로젝트 방(카드 멤버): 데모 · 화면 구조도 · 기능 구조도 · 전체 구조도 | 대화 · 할 일 · 기록(결정·타임라인·기여) · 설정(링크·구조도·GitHub·영역·CODEOWNERS).
  * 앞의 네 칸은 소프트웨어 프로젝트만 — 설정에서 구조도(코드에서 뽑은 structure.json)나 데모 주소를 연결한 방에만 보인다.
  * 앱(네이티브)은 사람을 잇는 데 집중: 구조도 세 칸 대신 "작업실" 링크(웹에서 같은 방)를 둔다. 데모는 앱에서도.
- * 구조도에서 고른 대상은 "고치자"로 대화에 붙여 올린다(ref). 대화의 ref를 누르면 그 대상으로 돌아간다.
+ * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
+ * 요청: 누구나 남기고 공감, 멤버가 맡아 작업 요청서를 자기 에이전트에 붙인다(Requests.tsx).
  * 공개 페이지(누구나): 역할 자리 · 타임라인 · 써보고 싶어요 · 기여.
  */
 
-type Section = "demo" | MapSection | "chat" | "tasks" | "log" | "setup";
+type Section = "demo" | MapSection | "chat" | "requests" | "tasks" | "log" | "setup";
 const SOFTWARE_ONLY: Section[] = ["demo", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = ["screens", "features", "whole"];
@@ -33,6 +35,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "features", label: "기능" },
   { id: "whole", label: "전체" },
   { id: "chat", label: "대화" },
+  { id: "requests", label: "요청" },
   { id: "tasks", label: "할 일" },
   { id: "log", label: "기록" },
   { id: "setup", label: "설정" },
@@ -94,6 +97,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  const [reqVersion, setReqVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
@@ -176,21 +180,27 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       {ctx && hasMap && section === "features" && <FeatureMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {ctx && hasMap && section === "whole" && <WholeMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
+      {view && section === "requests" && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+          <RequestList cardId={id} onRef={openRef} version={reqVersion} />
+        </div>
+      )}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
       {asking && (
-        <AskSheet
-          key={asking.id}
-          id={id}
-          target={asking}
-          onClose={() => setAsking(null)}
-          onSent={(sent) => {
-            setAsking(null);
-            setMessages((old) => [...old, ...sent.filter((m) => !old.some((o) => o.id === m.id))]);
-            go("chat", null);
-          }}
-        />
+        <Sheet open onClose={() => setAsking(null)}>
+          <RequestForm
+            key={asking.id}
+            cardId={id}
+            target={asking}
+            onSaved={() => {
+              setAsking(null);
+              setReqVersion((v) => v + 1);
+              go("requests", null);
+            }}
+          />
+        </Sheet>
       )}
     </Overlay>
   );
@@ -201,42 +211,6 @@ function workshopLink(cardId: string): string {
   const url = new URL(withTenantQuery(apiUrl("/")), window.location.href);
   url.searchParams.set("card", cardId);
   return url.toString();
-}
-
-const REF_KIND: Record<RoomRef["kind"], string> = { screen: "화면", part: "구역", feature: "기능", action: "요소" };
-
-/** 구조도 대상을 붙여 고치자고 말하기 — 보내면 대화로. */
-function AskSheet({ id, target, onClose, onSent }: { id: string; target: RoomRef; onClose: () => void; onSent: (messages: RoomMessageView[]) => void }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  async function send() {
-    setBusy(true);
-    try {
-      const since = Date.now() - 60_000;
-      await roomApi.say(id, text.trim(), target);
-      onSent((await roomApi.messages(id, since)).messages);
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet open onClose={onClose}>
-      <div className="space-y-3">
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-marigold px-3 py-1 text-[13px] text-marigold">
-          <span className="shrink-0">{REF_KIND[target.kind]}</span>
-          <span className="truncate font-semibold">{target.label}</span>
-        </span>
-        <textarea className={`${inputClass} min-h-28 resize-none`} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-        <Button className="h-12 w-full" disabled={busy || !text.trim()} onClick={send}>
-          보내기
-        </Button>
-        <ErrorLine error={error} />
-      </div>
-    </Sheet>
-  );
 }
 
 function Chat({ id, messages, onSent, onRef }: { id: string; messages: RoomMessageView[]; onSent: (m: RoomMessageView) => void; onRef: (ref: RoomRef) => void }) {
@@ -645,7 +619,7 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
   );
 }
 
-/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 써보고 싶어요 · 빈 자리에 합류 → 방으로. */
+/** 멤버가 아닌 사람이 보는 카드(웹 공개 페이지의 "자리 잡기"로도 온다): 데모 써보기 · 써보고 싶어요 · 빈 자리에 합류 → 방으로 · 요청 남기기·공감. */
 export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: () => void; onJoined: () => void }) {
   const [view, setView] = useState<PublicView | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -686,6 +660,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   }
 
   const card = view?.card;
+  const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
   return (
     <Overlay title={card?.title ?? ""} onClose={onClose}>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10">
@@ -708,6 +683,17 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
               <Button tone={view.waiting ? "quiet" : "primary"} className="h-12 w-full" disabled={busy} onClick={wait}>
                 써보고 싶어요 {view.waitlist > 0 ? view.waitlist : ""}
               </Button>
+            )}
+            {demo && (
+              <a
+                className="flex h-12 w-full items-center justify-center rounded-full border border-line text-[15px]"
+                href={demo}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => void requestApi.tried(id).catch(() => {})}
+              >
+                데모 써보기
+              </a>
             )}
             <ul className="divide-y divide-line rounded-2xl border border-line">
               {card.roles.map((r) => (
@@ -737,6 +723,10 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                 ))}
               </ul>
             )}
+            <section className="space-y-2">
+              <h3 className="text-[13px] text-muted">요청</h3>
+              <RequestList cardId={id} />
+            </section>
             <Timeline entries={view.timeline} />
           </>
         )}
