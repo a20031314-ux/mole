@@ -46,3 +46,10 @@ test("웹 전용 모듈: 자금(venture)만 앱에서 숨김 — 가게 설정�
   assert.deepEqual(MODULES.filter((m) => isWebOnly(MODULES, m.id)).map((m) => m.id), ["venture"]);
   assert.equal(isWebOnly(MODULES, "없는 모듈"), false);
 });
+
+test("아이디어 분류 칩은 기본 끔, 가게 설정으로 켬", async () => {
+  const { publicConfigOf } = await import("./tenantConfig.ts");
+  assert.equal(publicConfigOf("main", null).ideasCategories, false);
+  const on = publicConfigOf("x", { id: "x", brand: {}, modules: {}, settings: { ideas: { categories: true } }, owners: [], createdAt: 1, updatedAt: 1 });
+  assert.equal(on.ideasCategories, true);
+});
