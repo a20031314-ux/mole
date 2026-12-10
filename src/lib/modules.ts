@@ -130,4 +130,5 @@ const OFF_BY_DEFAULT: Record<string, boolean> = {
   ideas: false,
   agents: false,
 };
+// 따로 둔 까닭: 앱 저장소(예: mole)가 brand.features에 같은 모듈을 켜도 객체 리터럴 키 중복 오류가 나지 않게.
 export const MODULE_DEFAULTS: Record<string, boolean> = { ...OFF_BY_DEFAULT, ...brand.features };
