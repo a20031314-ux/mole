@@ -17,6 +17,7 @@ import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
+import { useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 4개(무엇을 하러 왔나) → 아래 세부 칩.
@@ -28,6 +29,8 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
  * 요청(Requests.tsx) · 회의(Meeting.tsx) · 후보(Round.tsx)는 공개 화면에서도 쓴다.
  * 공개 화면(멤버가 아닌 사람): 위 큰 칸 소개 · 후보 · 요청.
+ * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 내 프로젝트 목록 · 가운데 써보기/만들기/기록 · 오른쪽 옆 칸 의견(대화·요청·회의).
+ *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
  */
 
 type Section = "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
@@ -54,6 +57,8 @@ const SUB_LABEL: Record<Section, string> = {
   log: "기록",
   setup: "설정",
 };
+/** 넓은 화면에서 오른쪽 옆 칸으로 가는 것(의견). */
+const TALK: Section[] = ["chat", "requests", "meet"];
 const groupOf = (s: Section): Group | null => GROUPS.find((g) => g.subs.includes(s))?.id ?? null;
 
 const STATUS: { id: TaskStatus; label: string }[] = [
@@ -66,10 +71,28 @@ const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", tas
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
 
-function Overlay({ title, onClose, action, children }: { title: string; onClose: () => void; action?: React.ReactNode; children: React.ReactNode }) {
+function Overlay({
+  title,
+  onClose,
+  action,
+  children,
+  wide = false,
+  list,
+  side,
+}: {
+  title: string;
+  onClose: () => void;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  /** 넓은 화면: 왼쪽 아이콘 막대(App)는 남기고 목록 · 가운데 · 옆 칸. */
+  wide?: boolean;
+  list?: React.ReactNode;
+  side?: React.ReactNode;
+}) {
   return (
-    <div className="fixed inset-0 z-40 flex justify-center bg-night">
-      <div className="flex h-dvh w-full max-w-md flex-col">
+    <div className={`fixed inset-y-0 right-0 z-40 flex bg-night ${wide ? "left-[72px]" : "left-0 justify-center"}`}>
+      {wide && list}
+      <div className={`flex h-dvh w-full flex-col ${wide ? "min-w-0 flex-1" : "max-w-md"}`}>
         <header className="flex items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
           <button aria-label="뒤로" onClick={onClose}>
             <Icon.back className="h-6 w-6" />
@@ -79,7 +102,41 @@ function Overlay({ title, onClose, action, children }: { title: string; onClose:
         </header>
         {children}
       </div>
+      {wide && side && <aside className="flex h-dvh w-[380px] shrink-0 flex-col border-l border-line">{side}</aside>}
     </div>
+  );
+}
+
+/** 넓은 화면 왼쪽: 내가 들어간 프로젝트 방 목록 — 방을 오가도 남는다. */
+function RoomList({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+  const [cards, setCards] = useState<{ id: string; title: string }[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    ideasApi.cards().then(
+      (r) => alive && setCards(r.cards.filter((c) => c.joined)),
+      () => alive && setCards([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <nav aria-label="내 프로젝트" className="flex h-dvh w-[248px] shrink-0 flex-col border-r border-line">
+      <h2 className="px-5 pb-3 pt-[max(env(safe-area-inset-top),20px)] font-serif text-[20px]">내 프로젝트</h2>
+      <ul className="min-h-0 flex-1 overflow-y-auto">
+        {cards?.map((c) => (
+          <li key={c.id}>
+            <button
+              aria-current={c.id === current ? "page" : undefined}
+              className={`block w-full truncate px-5 py-3 text-left text-[15px] ${c.id === current ? "bg-surface text-ink" : "text-muted"}`}
+              onClick={() => onPick(c.id)}
+            >
+              {c.title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -100,16 +157,20 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
   );
 }
 
-export function RoomScreen({ id, onClose }: { id: string; onClose: () => void }) {
+export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () => void; onSwitch?: (id: string) => void }) {
+  const wide = useWide();
   const [picked, setSection] = useState<Section | null>(null);
+  const [side, setSide] = useState<Section>("chat");
   const [focus, setFocus] = useState<string | null>(null);
   const [asking, setAsking] = useState<RoomRef | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
   const native = Capacitor.isNativePlatform();
-  const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s));
-  const section: Section = picked && (picked === "setup" || allowed(picked)) ? picked : software ? "demo" : "requests";
+  // 넓은 화면에서는 의견(대화·요청·회의)이 옆 칸에 늘 있으니 가운데에서 뺀다.
+  const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && TALK.includes(s));
+  const home: Section = software ? "demo" : wide ? "tasks" : "requests";
+  const section: Section = picked && (picked === "setup" || allowed(picked)) ? picked : home;
   const group = groupOf(section);
   const groups = GROUPS.map((g) => ({ ...g, subs: g.subs.filter(allowed) })).filter((g) => g.subs.length > 0);
   const subs = groups.find((g) => g.id === group)?.subs ?? [];
@@ -140,8 +201,9 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
 
   // 대화는 5초마다 새 것만.
   const lastAt = messages.at(-1)?.at ?? 0;
+  const chatOpen = section === "chat" || (wide && side === "chat");
   useEffect(() => {
-    if (section !== "chat") return;
+    if (!chatOpen) return;
     const timer = setInterval(() => {
       roomApi.messages(id, lastAt).then(
         (r) => r.messages.length > 0 && setMessages((old) => [...old, ...r.messages.filter((m) => !old.some((o) => o.id === m.id))]),
@@ -149,7 +211,7 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
       );
     }, 5000);
     return () => clearInterval(timer);
-  }, [id, section, lastAt]);
+  }, [id, chatOpen, lastAt]);
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -165,6 +227,10 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
   }
 
   const go = (next: Section, target: string | null) => {
+    if (wide && TALK.includes(next)) {
+      setSide(next);
+      return;
+    }
     setSection(next);
     setFocus(target);
     const g = groupOf(next);
@@ -182,8 +248,31 @@ export function RoomScreen({ id, onClose }: { id: string; onClose: () => void })
     <Overlay
       title={view?.card.title ?? ""}
       onClose={onClose}
+      wide={wide}
+      list={wide && <RoomList current={id} onPick={(next) => next !== id && onSwitch?.(next)} />}
+      side={
+        wide &&
+        view && (
+          <>
+            <nav className="flex shrink-0 gap-2 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
+              {TALK.map((s) => (
+                <Chip key={s} on={side === s} onClick={() => setSide(s)}>
+                  {SUB_LABEL[s]}
+                </Chip>
+              ))}
+            </nav>
+            {side === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
+            {side === "requests" && (
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+                <RequestList cardId={id} onRef={openRef} version={reqVersion} />
+              </div>
+            )}
+            {side === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
+          </>
+        )
+      }
       action={
-        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? (software ? "demo" : "requests") : "setup", null)}>
+        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? home : "setup", null)}>
           <Icon.more className="h-6 w-6" />
         </button>
       }
