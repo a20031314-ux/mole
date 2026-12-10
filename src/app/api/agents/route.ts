@@ -7,7 +7,7 @@ import { readTenant } from "@community/core/server/tenantStore.ts";
 import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
-import { agentStatus, draftPersonas, draftScript, savePersonas, saveScript, startScript, stopAgents } from "@/lib/server/agents";
+import { agentStatus, draftPersonas, draftScript, generatePool, saveAmbient, savePersonas, saveScript, startScript, stopAgents } from "@/lib/server/agents";
 
 /**
  * 데모 가상 사용자 설정(`agents` 모듈) — 가게 주인만(roles.ts "agents"). 규칙은 lib/agents/rules.ts, 실행은 lib/server/agents.ts.
@@ -15,8 +15,10 @@ import { agentStatus, draftPersonas, draftScript, savePersonas, saveScript, star
  *
  * POST { action }
  *   status                       → { status }  켜짐 여부·키·게시판·페르소나·대본·진행·줄·오늘 쓴 수
- *   personas.save { personas }   → { status }  최대 12명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침
- *   personas.draft               → { personas } AI 초안(앱 이름·설명으로, 저장 안 함)
+ *   personas.save { personas }   → { status }  최대 100명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침
+ *   personas.generate { count, interests[] } → { status }  N명 바로 만들어 뒤에 붙임(AI 없음 — 이름·소개·관심·말투 조합, 기본 50)
+ *   personas.draft { count }     → { personas } AI 초안(앱 이름·설명으로 10명씩, 저장 안 함)
+ *   ambient.save { ambient }     → { status }  평소 활동 { postsPerDay ≤60, reactsPerPost ≤12, commentsPerPost ≤4 }
  *   script.save { script }       → { status }  대본 줄[](after 분·persona·kind post/comment/reply/react·ref·on·to·text·board)
  *   script.draft                 → { script }  AI 초안(저장한 페르소나로, 저장 안 함)
  *   start                        → { status }  대본을 처음부터(가상 계정도 이때 만듦)
@@ -53,8 +55,13 @@ async function handlePOST(request: NextRequest) {
       return status();
     case "personas.save":
       return after(await savePersonas(body.personas));
+    case "personas.generate":
+      return after(await generatePool(body.count, body.interests));
+    case "ambient.save":
+      await saveAmbient(body.ambient);
+      return status();
     case "personas.draft": {
-      const result = await draftPersonas();
+      const result = await draftPersonas(body.count);
       return result.ok ? jsonWithCors(request, { personas: result.value }) : after(result);
     }
     case "script.save":

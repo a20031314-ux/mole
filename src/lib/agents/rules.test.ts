@@ -10,12 +10,12 @@ const personas = (() => {
   return r.value;
 })();
 
-test("페르소나: 이름 필수, 키 중복 안 됨, 태그 정리, 최대 12명", () => {
+test("페르소나: 이름 필수, 키 중복 안 됨, 태그 정리, 최대 100명", () => {
   assert.equal(personas.length, 8);
   assert.deepEqual(cleanPersonas([{ nickname: " 이나 ", tags: ["#React", "react", " 앱 개발 "], tone: "짧게" }]), { ok: true, value: [{ key: "p1", nickname: "이나", tags: ["react", "앱개발"], tone: "짧게" }] });
   assert.deepEqual(cleanPersonas([{ key: "a", nickname: "x" }, { key: "a", nickname: "y" }]), { ok: false, error: "BAD_PERSONAS" });
   assert.deepEqual(cleanPersonas([]), { ok: false, error: "BAD_PERSONAS" });
-  assert.equal((cleanPersonas(Array.from({ length: 20 }, (_, i) => ({ nickname: `n${i}` }))) as { value: Persona[] }).value.length, AGENT_LIMITS.personas);
+  assert.equal((cleanPersonas(Array.from({ length: 130 }, (_, i) => ({ nickname: `n${i}` }))) as { value: Persona[] }).value.length, AGENT_LIMITS.personas);
 });
 
 test("대본: 예시 대본이 통과, 없는 사람·참조·모르는 종류는 막힘, 시간순 정렬", () => {
@@ -59,4 +59,33 @@ test("프롬프트: 앱 이름·설명, 가상 표시, 실명 대신 번호", ()
   assert.match(text, /\(가상\)/);
   assert.match(text, /당신이 답할 댓글 — 사람1/);
   assert.match(scriptPrompt(app, personas, ["ideas"]), /p8: 오이든/);
+});
+
+test("사용자 풀: AI 없이 50명, 이름 안 겹침, 관심은 준 태그에서, 키는 이어서", async () => {
+  const { generatePersonas } = await import("./rules.ts");
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const made = generatePersonas({ count: 50, interests: ["맛집", "운동", "중고거래"], rand, from: 9, taken: ["김가온"] });
+  assert.equal(made.length, 50);
+  assert.equal(made[0].key, "p9");
+  const names = made.map((p) => p.nickname.split(" · ")[0]);
+  assert.equal(new Set(names).size, 50);
+  assert.ok(!names.includes("김가온"));
+  assert.ok(made.every((p) => p.tags.length >= 1 && p.tags.every((t) => ["맛집", "운동", "중고거래"].includes(t)) && p.tone));
+  assert.ok(cleanPersonas(made).ok, "만든 풀은 저장 검사를 통과");
+});
+
+test("평소 활동: 설정 범위, 새벽 쉼, 간격, 반응 계획, 글 재료 정리", async () => {
+  const { cleanAmbient, quietHour, nextPostGap, reactPlan, cleanPool } = await import("./rules.ts");
+  assert.deepEqual(cleanAmbient({ postsPerDay: 999, reactsPerPost: -3, commentsPerPost: "2" }), { postsPerDay: AGENT_LIMITS.postsPerDay, reactsPerPost: 0, commentsPerPost: 2 });
+  assert.deepEqual(cleanAmbient(null), { postsPerDay: 12, reactsPerPost: 6, commentsPerPost: 2 });
+  assert.equal(quietHour(Date.UTC(2026, 0, 1, 18)), true, "한국 새벽 3시");
+  assert.equal(quietHour(Date.UTC(2026, 0, 1, 3)), false, "한국 낮 12시");
+  assert.equal(nextPostGap(12, 0.5), 2 * 3_600_000);
+  const plan = reactPlan(6, () => 0.99);
+  assert.equal(plan.length, 6);
+  assert.ok(plan.every((ms, i) => ms >= 120_000 && ms <= 120_000 + 3 * 3_600_000 && (i === 0 || ms >= plan[i - 1])));
+  assert.deepEqual(reactPlan(0, () => 0.5), []);
+  const pool = cleanPool([{ text: "오늘 학식 뭐 나와요?", tags: ["#학식"], board: "ideas", persona: "p1" }, { text: "연락 010-1234-5678" }, { text: "" }], personas, ["ideas"]);
+  assert.deepEqual(pool, [{ text: "오늘 학식 뭐 나와요?", tags: ["학식"], board: "ideas", persona: "p1" }]);
 });

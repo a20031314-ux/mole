@@ -27,7 +27,9 @@ export type BoardId = "ideas" | "club";
 export const BOARD_IDS: readonly BoardId[] = ["ideas", "club"];
 
 export const AGENT_LIMITS = {
-  personas: 12,
+  /** 사용자 풀이 필요한 서비스 데모 — 기본 50명, 최대 100명. */
+  personas: 100,
+  defaultPool: 50,
   nickname: 30,
   tags: 6,
   tag: 20,
@@ -35,12 +37,21 @@ export const AGENT_LIMITS = {
   script: 120,
   text: 500,
   perThread: 3,
+  /** 하루 AI 글(글·댓글·답글·채팅) 한도. */
   perDay: 200,
+  /** 하루 반응(누르기만, AI 없음) 한도. */
+  reactsPerDay: 2000,
+  /** 평소 활동: 하루 글 수 최대, 글당 반응·댓글 최대, 글 풀 크기. */
+  postsPerDay: 60,
+  reactsPerPost: 12,
+  commentsPerPost: 4,
+  pool: 60,
+  poolBatch: 12,
   delayMinMs: 60_000,
   delayMaxMs: 600_000,
   reply: 160,
   runPerRequest: 3,
-  queue: 300,
+  queue: 600,
   maxAfterMin: 14 * 24 * 60,
 } as const;
 
@@ -228,4 +239,118 @@ export function jsonOf(reply: string): unknown {
   } catch {
     return null;
   }
+}
+
+// ── 사용자 풀(50명) 만들기 — AI 없이도 ──
+
+const SURNAMES = "김 이 박 최 정 강 조 윤 장 임 한 오 서 신 권 황 안 송 전 홍".split(" ");
+const GIVEN = (
+  "가온 나래 다온 로운 마루 하람 새봄 이든 서윤 지우 하린 도윤 예준 시우 하준 지호 수아 서연 민준 유나 " +
+  "채원 지안 은우 태오 소율 유진 현우 서진 다은 지유 준서 하은 연우 시은 건우 예린 주원 아린 도현 수빈 " +
+  "윤서 재윤 나윤 승우 가은 우진 채은 은찬 다인 선우 해솔 보람 한결 슬기 초롱 누리 바다 별하 이안 라온"
+).split(" ");
+const ROLES = "새내기 졸업반 대학원생 직장인 프리랜서 자취생 복학생 휴학생 동아리장 취준생 교환학생 사회초년생".split(" ");
+const TONES = [
+  "짧고 담백한 존댓말.",
+  "밝고 리액션이 큰 존댓말, 이모지를 가끔 쓴다.",
+  "궁금한 걸 잘 묻는다. 존댓말.",
+  "경험을 곁들여 차분하게 말한다.",
+  "실용적인 팁을 준다. 간결하게.",
+  "조심스럽고 공감을 먼저 한다.",
+  "가볍게 농담을 섞는 반말 섞인 존댓말.",
+  "꼼꼼하게 따져 묻는다. 존댓말.",
+  "응원과 칭찬을 잘 하지만 빈말은 안 한다.",
+  "새로 온 사람처럼 이것저것 물어본다.",
+];
+const INTERESTS = "맛집 운동 여행 공부 음악 영화 게임 사진 요리 독서 패션 반려동물 개발 디자인 재테크 봉사".split(" ");
+
+/**
+ * N명 만들기(AI 없음): 성·이름·소개 한 단어·관심 2~3개·말투를 섞는다. 같은 이름은 피한다.
+ * interests = 앱에 맞는 관심 태그(비우면 일반 관심). 시작 번호(from)부터 키 p<n>.
+ */
+export function generatePersonas(input: { count: number; interests: string[]; rand: () => number; from?: number; taken?: string[] }): Persona[] {
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(input.rand() * list.length) % list.length];
+  const interests = input.interests.length > 0 ? input.interests : INTERESTS;
+  const used = new Set(input.taken ?? []);
+  const out: Persona[] = [];
+  const from = input.from ?? 1;
+  for (let i = 0; out.length < input.count && i < input.count * 20; i += 1) {
+    const name = `${pick(SURNAMES)}${pick(GIVEN)}`;
+    if (used.has(name)) continue;
+    used.add(name);
+    const tags = new Set<string>();
+    const want = 2 + Math.floor(input.rand() * 2);
+    for (let j = 0; tags.size < Math.min(want, interests.length) && j < 10; j += 1) tags.add(pick(interests));
+    out.push({ key: `p${from + out.length}`, nickname: `${name} · ${pick(ROLES)}`, tags: [...tags], tone: pick(TONES) });
+  }
+  return out;
+}
+
+// ── 평소 활동(대본이 끝나도 계속) ──
+
+export type Ambient = {
+  /** 하루 새 글 수(0 = 끔). 밤(새벽 1~7시)에는 쉰다. */
+  postsPerDay: number;
+  /** 글마다 반응(누르기) 최대 몇 명 — 1~N명이 몇 분~몇 시간에 걸쳐. */
+  reactsPerPost: number;
+  /** 글마다 AI 댓글 최대(키 있을 때). */
+  commentsPerPost: number;
+};
+export const AMBIENT_DEFAULT: Ambient = { postsPerDay: 12, reactsPerPost: 6, commentsPerPost: 2 };
+
+export function cleanAmbient(input: unknown): Ambient {
+  const r = (input ?? {}) as Record<string, unknown>;
+  const n = (v: unknown, max: number, d: number) => Math.max(0, Math.min(max, Math.round(Number.isFinite(Number(v)) ? Number(v) : d)));
+  return {
+    postsPerDay: n(r.postsPerDay, AGENT_LIMITS.postsPerDay, AMBIENT_DEFAULT.postsPerDay),
+    reactsPerPost: n(r.reactsPerPost, AGENT_LIMITS.reactsPerPost, AMBIENT_DEFAULT.reactsPerPost),
+    commentsPerPost: n(r.commentsPerPost, AGENT_LIMITS.commentsPerPost, AMBIENT_DEFAULT.commentsPerPost),
+  };
+}
+
+/** 한국 시각 새벽 1~7시면 쉼. */
+export const quietHour = (now: number) => {
+  const h = new Date(now + 9 * 3_600_000).getUTCHours();
+  return h >= 1 && h < 7;
+};
+
+/** 다음 글까지 간격: 평균 24시간/하루 글 수, ±50% 흔들림. */
+export const nextPostGap = (postsPerDay: number, r: number) => Math.round((86_400_000 / Math.max(1, postsPerDay)) * (0.5 + r));
+
+/** 평소 글 재료(AI가 묶음으로 만들어 두고 하나씩 꺼내 씀). */
+export type PoolPost = { text: string; tags: string[]; board: BoardId; persona?: string };
+
+export function poolPrompt(app: AppContext, personas: Persona[], boards: BoardId[], count: number): string {
+  const sample = personas.slice(0, 20);
+  return [
+    `"${app.name}" — ${app.description}`,
+    `이 앱 데모의 가상 사용자들이 평소에 올릴 글 ${count}개를 만드세요. 서로 다른 주제와 길이로, 실제 사용자가 쓸 법하게.`,
+    "가상 사용자(일부):",
+    ...sample.map((p) => `- ${p.key}: ${p.nickname} (${p.tags.join(", ")})`),
+    `게시판: ${boards.join(", ")}.`,
+    "규칙: 한국어 1~3문장, 질문·후기·모집·팁을 섞기. 실명·연락처·링크·돈 요구 금지. persona는 위 키 중 어울리는 사람(없으면 비움).",
+    `답은 JSON만: {"posts":[{"persona":"p1","board":"${boards[0] ?? "ideas"}","text":"…","tags":["…"]}]}`,
+  ].join("\n");
+}
+
+export function cleanPool(input: unknown, personas: Persona[], boards: BoardId[]): PoolPost[] {
+  if (!Array.isArray(input)) return [];
+  const keys = new Set(personas.map((p) => p.key));
+  return input.slice(0, AGENT_LIMITS.poolBatch * 2).flatMap((raw) => {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const text = typeof r.text === "string" ? r.text.trim().slice(0, AGENT_LIMITS.text) : "";
+    if (!text || /https?:\/\/|010[-\s]?\d/.test(text)) return [];
+    const board = boards.includes(r.board as BoardId) ? (r.board as BoardId) : boards[0];
+    if (!board) return [];
+    const tags = (Array.isArray(r.tags) ? r.tags : []).map((t) => str(t, AGENT_LIMITS.tag).replace(/[#\s]/g, "")).filter(Boolean).slice(0, 4);
+    const persona = typeof r.persona === "string" && keys.has(r.persona) ? r.persona : undefined;
+    return [{ text, tags, board, ...(persona ? { persona } : {}) }];
+  });
+}
+
+/** 반응 몇 명·언제: 1~max명, 각자 2분~3시간 사이(앞쪽에 몰리게). */
+export function reactPlan(max: number, rand: () => number): number[] {
+  if (max <= 0) return [];
+  const count = 1 + Math.floor(rand() * max);
+  return Array.from({ length: count }, () => Math.round(120_000 + rand() ** 2 * 3 * 3_600_000)).sort((a, b) => a - b);
 }

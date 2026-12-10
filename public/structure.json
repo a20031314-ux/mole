@@ -2539,19 +2539,37 @@
         {
           "id": "agents.personas.save",
           "name": "personas.save",
-          "label": "최대 12명 { key",
+          "label": "최대 100명 { key",
           "args": "{ personas }",
           "result": "{ status }",
-          "note": "최대 12명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침",
+          "note": "최대 100명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.generate",
+          "name": "personas.generate",
+          "label": "personas.generate",
+          "args": "{ count, interests[] }",
+          "result": "{ status }",
+          "note": "N명 바로 만들어 뒤에 붙임(AI 없음 — 이름·소개·관심·말투 조합, 기본 50)",
           "admin": false
         },
         {
           "id": "agents.personas.draft",
           "name": "personas.draft",
           "label": "personas.draft",
-          "args": "",
+          "args": "{ count }",
           "result": "{ personas }",
-          "note": "AI 초안(앱 이름·설명으로, 저장 안 함)",
+          "note": "AI 초안(앱 이름·설명으로 10명씩, 저장 안 함)",
+          "admin": false
+        },
+        {
+          "id": "agents.ambient.save",
+          "name": "ambient.save",
+          "label": "저장",
+          "args": "{ ambient }",
+          "result": "{ status }",
+          "note": "평소 활동 { postsPerDay ≤60, reactsPerPost ≤12, commentsPerPost ≤4 }",
           "admin": false
         },
         {
