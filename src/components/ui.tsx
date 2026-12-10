@@ -261,6 +261,7 @@ const MESSAGES: Record<string, string> = {
   BAD_SCRIPT: "대본의 사람·참조(on·to)·시간 순서를 확인해 주세요.",
   IDEAS_AI_OFF: "AI 정리가 꺼져 있어요.",
   IDEAS_AI_FAILED: "AI 정리에 실패했어요. 다시 눌러 주세요.",
+  CREDITS_SHORT: "크레딧이 모자라요.",
   VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
   SOLD_OUT: "다 팔렸어요.",
   BAD_GOAL: "목표 금액을 확인해 주세요.",

@@ -2062,7 +2062,7 @@
           "name": "req.list",
           "label": "목록",
           "args": "{ id }",
-          "result": "",
+          "result": "{ requests, canManage, canTake, aiReady, credits(카드 만든 사람·AI 있을 때 { left, prices }) }",
           "note": "",
           "admin": false
         },
@@ -2134,8 +2134,8 @@
           "name": "req.suggest",
           "label": "req.suggest",
           "args": "{ id }",
-          "result": "{ groups[{ into{id,text}, items[{id,text}] }] }",
-          "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge",
+          "result": "{ groups[{ into{id,text}, items[{id,text}] }], credits }",
+          "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때, 크레딧 1 — 모자라면 CREDITS_SHORT) — 누르면 req.merge",
           "admin": false
         },
         {
@@ -2179,7 +2179,7 @@
           "name": "meet.get",
           "label": "3초마다",
           "args": "{ id, since, records? }",
-          "result": "{ meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }",
+          "result": "{ meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, credits(진행자·AI 있을 때 { left, prices }), records(since 0이거나 records일 때), previews(진행자) }",
           "note": "3초마다",
           "admin": false
         },
@@ -2234,7 +2234,7 @@
           "label": "meet.draft",
           "args": "{ id }",
           "result": "",
-          "note": "AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }",
+          "note": "AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때, 크레딧 1) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }",
           "admin": false
         },
         {
@@ -2243,7 +2243,7 @@
           "label": "끝내기",
           "args": "{ id, summary? }",
           "result": "",
-          "note": "끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김",
+          "note": "끝내기 — 요약이 비면 AI 초안(키·크레딧 있을 때), 방 타임라인에 남김",
           "admin": false
         },
         {
@@ -2364,6 +2364,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/CardLookEditor.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Credits.tsx"
         },
         {
           "kind": "screen",
@@ -2790,6 +2794,12 @@
             "ideas.req.status",
             "ideas.req.pin"
           ]
+        },
+        {
+          "id": "ideas.credits",
+          "label": "AI 버튼 옆 크레딧 표시",
+          "path": "src/components/ideas/Credits.tsx",
+          "actions": []
         },
         {
           "id": "ideas.meeting",

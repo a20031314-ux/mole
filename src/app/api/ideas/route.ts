@@ -61,7 +61,8 @@ import {
 import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
-import { askText, ideasAiReady } from "@/lib/server/ideasAi";
+import { ideasAiReady } from "@/lib/server/ideasAi";
+import { askWithCredits, creditsView } from "@/lib/server/ideasCredits";
 import { labelAgents, onHumanChat, onHumanComment, onHumanPost } from "@/lib/server/agents";
 import { runAgentsLater } from "@/lib/server/agentsLater";
 import { hideChat, linkChatRequest, readChat, sayInChat } from "@/lib/server/publicChatStore";
@@ -123,27 +124,27 @@ export const dynamic = "force-dynamic";
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
  *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
  * 요청(가게 회원 누구나 남기고 공감, 정리는 아래 권한) → 모두 { requests, canManage, canTake }
- *   req.list { id }
+ *   req.list { id }                → { requests, canManage, canTake, aiReady, credits(카드 만든 사람·AI 있을 때 { left, prices }) }
  *   req.add { id, text, kind: change|bug, ref? }   하루 10개
  *   req.like { id, reqId }                         공감 켜고 끄기(내 요청 빼고)
  *   req.merge { id, reqId, into }                  대표 요청 밑으로 묶기(into "" = 풀기) — 카드 만든 사람
  *   req.pin { id, reqId, on } / req.status { id, reqId, status: open|taken|done|closed } — 카드 만든 사람(맡은 사람은 done)
  *   req.take { id, reqId }                         맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)
  *   req.brief { id, reqId }        → { text }      작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다
- *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }] }  AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge
+ *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }], credits }  AI 묶음 제안(카드 만든 사람, 키 있을 때, 크레딧 1 — 모자라면 CREDITS_SHORT) — 누르면 req.merge
  * 데모 가상 사용자(agents 모듈 + 데모 가게, lib/server/agents.ts): 이름 뒤 (가상), 사람 글·댓글·회의 채팅에 1~10분 뒤 반응. 설정은 /api/agents
  * 공개 채팅(사용자 화면 "채팅" 칸 — 회의가 없어도 늘 열림, 가게 회원 누구나)
  *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }  3초마다
  *   chat.say { id, text, kind: chat|suggest, ref? }   한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 "고치자" 대상(건의가 됨)
  *   chat.hide { id, msgId, hidden } / chat.request { id, msgId }   멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)
  * 공개회의실(가게 회원 누구나 보고 글, 진행자 = 카드 멤버)
- *   meet.get { id, since, records? } → { meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }  3초마다
+ *   meet.get { id, since, records? } → { meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, credits(진행자·AI 있을 때 { left, prices }), records(since 0이거나 records일 때), previews(진행자) }  3초마다
  *   meet.open { id, title, streamUrl? }   회의 열기(멤버) — 멤버·써보고 싶어요 명단에 알림
  *   meet.say { id, text, kind: chat|suggest }   한 사람 3초에 한 글, 건의는 회의당 5개(진행자는 제한 없음), 막힌 사람은 못 씀
  *   meet.hide { id, msgId, hidden } / meet.mute { id, msgId, on }(그 글 쓴 사람을 이 회의에서 막기) / meet.demo { id, url }("self"·https·"")
  *   meet.request { id, msgId }     글 → 요청(쓴 사람 이름으로)
- *   meet.draft { id }              AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }
- *   meet.close { id, summary? }    끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김
+ *   meet.draft { id }              AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때, 크레딧 1) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }
+ *   meet.close { id, summary? }    끝내기 — 요약이 비면 AI 초안(키·크레딧 있을 때), 방 타임라인에 남김
  *   meet.summary { id, meetingId, summary }   끝난 회의 요약 고치기(진행자)
  * 후보 라운드(써보고 고르기 — 보기·써보기는 가게 회원 누구나, 고르기는 멤버 + 써보고 싶어요 명단)
  *   round.get { id }               → { round(나에게 맞춘 순서·A·B·C), past, canOpen, canManage, eligible, prs(멤버: 미리보기 있는 열린 PR) }
@@ -165,7 +166,7 @@ async function handleOPTIONS(request: NextRequest) {
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const statusOf = (error: string) =>
-  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" || error === "BAD_CANDIDATE" || error === "NEED_REASON" ? 400 : error === "MEET_MUTED" || error === "NOT_TESTER" || error === "OWN_CANDIDATE" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : 409;
+  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" || error === "BAD_CANDIDATE" || error === "NEED_REASON" ? 400 : error === "MEET_MUTED" || error === "NOT_TESTER" || error === "OWN_CANDIDATE" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : error === "CREDITS_SHORT" ? 402 : 409;
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -516,7 +517,8 @@ async function handlePOST(request: NextRequest) {
     const reply = async () => {
       const list = await ranked();
       const names = await namesOf(list.flatMap((r) => (r.request.taker ? [r.request.taker] : [])));
-      return jsonWithCors(request, { requests: list.map((r) => requestView(r, me, names)), canManage, canTake, aiReady: canManage && ideasAiReady() });
+      const aiReady = canManage && ideasAiReady();
+      return jsonWithCors(request, { requests: list.map((r) => requestView(r, me, names)), canManage, canTake, aiReady, credits: aiReady ? await creditsView(card.id) : null });
     };
     const after = async (result: { ok: true } | { ok: false; error: string }) => (result.ok ? reply() : bad(request, result.error, statusOf(result.error)));
 
@@ -557,11 +559,11 @@ async function handlePOST(request: NextRequest) {
     if (action === "req.suggest") {
       const open = (await ranked()).filter((r) => r.request.status === "open").map((r) => r.request).slice(0, 60);
       if (open.length < 2) return jsonWithCors(request, { groups: [] });
-      const reply = await askText(groupPrompt(card.title, open));
-      if (!reply.ok) return bad(request, reply.error === "AI_NOT_SET" ? "IDEAS_AI_OFF" : "IDEAS_AI_FAILED", 503);
+      const reply = await askWithCredits(card.id, "group", groupPrompt(card.title, open));
+      if (!reply.ok) return bad(request, reply.error, reply.error === "CREDITS_SHORT" ? 402 : 503);
       const text = new Map(open.map((r) => [r.id, r.text]));
       const groups = parseGroups(reply.text, open).map((g) => ({ into: { id: g.into, text: text.get(g.into) ?? "" }, items: g.ids.map((id) => ({ id, text: text.get(id) ?? "" })) }));
-      return jsonWithCors(request, { groups });
+      return jsonWithCors(request, { groups, credits: await creditsView(card.id) });
     }
     if (action === "req.merge") return after(await mergeRequest(card.id, reqId, str(body.into)));
     if (action === "req.pin") return after(await pinRequest(card.id, reqId, body.on !== false));
@@ -634,6 +636,7 @@ async function handlePOST(request: NextRequest) {
         hiddenIds: (meeting?.messages ?? []).filter((m) => m.hidden).map((m) => m.id),
         isHost,
         aiReady: isHost && ideasAiReady(),
+        credits: isHost && ideasAiReady() ? await creditsView(card.id) : null,
         records,
         previews: room ? room.prs.filter((p) => p.preview && p.state === "open").map((p) => ({ label: `#${p.number} ${p.title}`, url: p.preview! })) : [],
       });
@@ -675,8 +678,8 @@ async function handlePOST(request: NextRequest) {
     if (action === "meet.draft") {
       const { lines, ids } = transcriptOf(meeting, true);
       if (ids.length === 0) return done(await setDrafts(card.id, []));
-      const reply = await askText(draftPrompt(meeting.title, lines));
-      if (!reply.ok) return bad(request, reply.error === "AI_NOT_SET" ? "IDEAS_AI_OFF" : "IDEAS_AI_FAILED", 503);
+      const reply = await askWithCredits(card.id, "draft", draftPrompt(meeting.title, lines));
+      if (!reply.ok) return bad(request, reply.error, reply.error === "CREDITS_SHORT" ? 402 : 503);
       return done(await setDrafts(card.id, parseDrafts(reply.text, ids, () => randomBytes(6).toString("hex"))));
     }
     if (action === "meet.draft.accept" || action === "meet.draft.drop") {
@@ -693,7 +696,8 @@ async function handlePOST(request: NextRequest) {
       let summary = str(body.summary).trim();
       if (!summary && ideasAiReady()) {
         const texts = new Map((await listRequests(card.id)).map((r) => [r.id, r.text]));
-        const reply = await askText(summaryPrompt(meeting.title, transcriptOf(meeting, false).lines, meeting.requests.map((id) => texts.get(id) ?? "").filter(Boolean)), 800);
+        // 크레딧이 모자라거나 AI가 실패하면 요약 없이 끝낸다(나중에 손으로 적을 수 있음).
+        const reply = await askWithCredits(card.id, "summary", summaryPrompt(meeting.title, transcriptOf(meeting, false).lines, meeting.requests.map((id) => texts.get(id) ?? "").filter(Boolean)), 800);
         if (reply.ok) summary = reply.text.trim();
       }
       const result = await closeMeeting(card.id, summary, now);

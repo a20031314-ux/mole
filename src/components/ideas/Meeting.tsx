@@ -5,6 +5,7 @@ import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { meetApi, requestApi, type MeetingMessageView, type MeetingState } from "@/lib/ideas/client";
 import type { MeetingKind, MeetingRecord } from "@/lib/ideas/meeting";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
+import { CreditCost, CreditLeft } from "./Credits";
 
 /**
  * 공개회의실: 외부 방송(유튜브는 끼워 넣기) + 채팅·건의(3초마다 새 것) + 띄운 데모.
@@ -125,9 +126,10 @@ export function MeetingScreen({ cardId, onClose }: { cardId: string; onClose: ()
               <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy} onClick={() => setSheet("demo")}>
                 데모
               </Button>
+              {state?.credits && <CreditLeft value={state.credits.left} />}
               {state?.aiReady && (
-                <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy} onClick={() => run(() => meetApi.draft(cardId))}>
-                  AI 정리
+                <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy || (state.credits !== null && state.credits.left < state.credits.prices.draft)} onClick={() => run(() => meetApi.draft(cardId))}>
+                  AI 정리{state.credits && <CreditCost value={state.credits.prices.draft} />}
                 </Button>
               )}
               <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy} onClick={() => setSheet("close")}>
@@ -198,7 +200,7 @@ export function MeetingScreen({ cardId, onClose }: { cardId: string; onClose: ()
         />
       )}
       {sheet === "close" && (
-        <CloseSheet aiReady={Boolean(state?.aiReady)} busy={busy} onClose={() => setSheet(null)} onDone={(summary) => run(() => meetApi.close(cardId, summary)).then(() => setSheet(null))} />
+        <CloseSheet aiReady={Boolean(state?.aiReady) && (!state?.credits || state.credits.left >= state.credits.prices.summary)} cost={state?.credits?.prices.summary ?? null} busy={busy} onClose={() => setSheet(null)} onDone={(summary) => run(() => meetApi.close(cardId, summary)).then(() => setSheet(null))} />
       )}
     </div>
   );
@@ -296,13 +298,13 @@ function DemoSheet({ current, previews, busy, onPick, onClose }: { current: stri
   );
 }
 
-function CloseSheet({ aiReady, busy, onClose, onDone }: { aiReady: boolean; busy: boolean; onClose: () => void; onDone: (summary: string) => void }) {
+function CloseSheet({ aiReady, cost, busy, onClose, onDone }: { aiReady: boolean; cost: number | null; busy: boolean; onClose: () => void; onDone: (summary: string) => void }) {
   const [summary, setSummary] = useState("");
   return (
     <Sheet open onClose={onClose}>
       <div className="space-y-3">
         <Field label="요약">
-          <textarea className={`${inputClass} min-h-32 resize-none py-3`} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={aiReady ? "비우면 AI 초안" : "- 결정\n- 남은 일"} />
+          <textarea className={`${inputClass} min-h-32 resize-none py-3`} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={aiReady ? (cost ? `비우면 AI 초안 · ${cost}크레딧` : "비우면 AI 초안") : "- 결정\n- 남은 일"} />
         </Field>
         <Button className="h-12 w-full" disabled={busy} onClick={() => onDone(summary)}>
           회의 끝내기
