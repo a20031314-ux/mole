@@ -8,6 +8,20 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   // 공용 코어는 TypeScript 원본 그대로(packages/core) — Next가 같이 컴파일한다.
   transpilePackages: ["@community/core"],
+  // 정적 내보내기(앱)에는 서버가 없어 주소 바꾸기를 못 쓴다 — 웹 서버에서만.
+  ...(capacitorStatic
+    ? {}
+    : {
+        async rewrites() {
+          return [
+            // 프로필 주소 /@핸들 → 프로필 화면(src/app/u). 폴더 이름에 @를 쓰면 Next의 병렬 경로가 된다.
+            { source: "/@:handle", destination: "/u?h=:handle" },
+            // 패스키를 앱과 나누는 연결 증명(src/app/api/well-known).
+            { source: "/.well-known/assetlinks.json", destination: "/api/well-known/assetlinks" },
+            { source: "/.well-known/apple-app-site-association", destination: "/api/well-known/apple-app-site-association" },
+          ];
+        },
+      }),
 };
 
 export default nextConfig;

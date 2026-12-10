@@ -6,6 +6,13 @@ import type { KeySpec } from "@community/core/keys.ts";
  */
 export const APP_KEYS: readonly KeySpec[] = [
   {
+    name: "APPLE_TEAM_ID", kind: "public", need: "optional", group: "로그인", service: "Apple Developer",
+    purpose: "iOS 앱에서 패스키(/.well-known/apple-app-site-association의 팀 id + brand.appId)",
+    without: "iOS 앱 안에서 패스키가 안 됨(웹은 됨)",
+    issue: { how: "Apple Developer → Membership details → Team ID", url: "https://developer.apple.com/account" },
+    format: "영대문자·숫자 10자", pattern: "^[A-Z0-9]{10}$", cost: "무료",
+  },
+  {
     name: "ANTHROPIC_API_KEY", kind: "secret", need: "feature", group: "학습 AI", service: "Anthropic",
     purpose: "학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기). 구매자 키, 사용료 구매자 부담",
     without: "그 버튼들이 숨음(교재 회독 자체는 키 없이 됨)",

@@ -12,7 +12,10 @@
 
 | 화면 | 하는 일 |
 |---|---|
-| 로그인 | 아이디·비밀번호, 이메일 코드, Google (서버에 켠 방식만 보임) |
+| 로그인 | **지문·얼굴(패스키)** 맨 위 → Google · Apple · 카카오 → 작게 아이디·복구 코드·이메일 (서버에 켠 방식만 보임, Apple·카카오는 웹에서만). 비밀번호 금고는 서버에 없음 |
+| 계정 지키기 | 앱이 고르면(예: 손님으로 시작한 뒤) 아이디(@핸들) → 이 기기 지문·얼굴 등록 → 복구 코드(복사·이미지로 저장) + 예비 로그인(카카오·GitHub 잇기) — `components/account/AccountSetup.tsx` |
+| 로그인 관리(내 정보) | 아이디(@핸들) 바꾸기 · 패스키 목록(기기·마지막 사용, 지우기, 이 기기 추가) · 복구 코드 새로 만들기 · Apple·카카오·GitHub 잇기/끊기 |
+| 프로필 주소 `/@핸들` | 사진·이름·@핸들·소개 공개 카드(숨긴 사람은 없음으로). 운영자·관리자 사람 찾기에 `@핸들`로도 찾음 |
 | 처음 시작 | 닉네임·소개·성별·태어난 해·지역·만나고 싶은 사람(성별·나이·지역) → 사진 1장 이상 |
 | 추천 | 서로 조건이 맞는 사람을 한 명씩. 같은 지역 먼저, 그다음 최근 접속 순. ✕ 패스 / ♥ 좋아요 |
 | 받은 좋아요 | 나를 좋아요한 사람. ♥를 누르면 바로 매칭 |
@@ -90,6 +93,17 @@
 | `meet:v1:apps:<모임>` | 신청(계정·성별·상태) | 모임 시각 + 30일 |
 | `meet:v1:region:<지역>` / `meet:v1:host:<계정>` / `meet:v1:mine:<계정>` | 지역별·내가 연·내가 신청한 모임 | — |
 | `meet:v1:applies:<계정>:<날짜>` | 그날 보낸 신청 수 | 2일 |
+
+로그인(패스키·바깥 로그인·핸들·복구 코드) — 서비스 전체에 하나:
+
+| 키 | 내용 | 수명 |
+|---|---|---|
+| `account:v1:handle:<핸들>` | 프로필 아이디 → 계정(먼저 잡은 사람, 바꾸면 옛 것은 풀림) | 계정 삭제까지 |
+| `account:v1:oauth:<apple\|kakao\|github>:<그쪽 id>` | 바깥 로그인 → 계정(계정 줄의 `links`에 보일 이름) | 끊거나 계정 삭제까지 |
+| `account:v1:recovery:<해시>` | 복구 코드 sha256 → 계정(원문은 저장 안 함, 한 번 쓰면 지움) | 새로 만들거나 쓸 때까지 |
+| `account:v1:pk:<자격 id>` · `account:v1:pks:<계정>` | 패스키 공개 열쇠·카운터·기기 이름·마지막 사용, 계정의 패스키 목록(10개까지) | 지우거나 계정 삭제까지 |
+| `account:v1:pkreg:<계정>` · `account:v1:pkauth:<도전 id>` · `account:v1:pkip:<IP 해시>:<시>` | 패스키 등록·로그인 도전값, 로그인 도전 수(한 시간 120번) | 5분 / 5분 / 2시간 |
+| `account:v1:ostate:<state>` · `account:v1:ticket:<표>` · `account:v1:rtry:<IP 해시>:<시>` | 바깥 로그인 시작 정보(nonce·돌아갈 경로), 1회용 로그인 표, 복구 코드 시도 수 | 10분 / 2분 / 2시간 |
 
 원본 키(`account:v1:*`, `dm:*`, `grp:v1:*`, `social:v1:*`, `random:v1:*`, `ops:v1:ban:*`)는 원본과 같은 모양입니다. 계정을 지우면 `accountStore.deleteAccount`가 그 계정이 쓴 **모든 가게**에서 위 데이팅 키를 지우고 연 모임은 닫고 모임 단체방에서 나간 뒤, 성인인증·정지 기록을 지웁니다.
 
@@ -201,7 +215,13 @@
 | `/api/pay` | 회원: `home` · `buy` · `start` · `confirm` · `cancel` / 관리자·매니저: `list` · `create` · `cancel.any` · `refund` · `remind` · `check` (회원 결제 모듈) |
 | `/api/pay/stripe` | Stripe 웹훅(로그인 없음, `Stripe-Signature` 서명 확인) — 결제 끝 이벤트면 세션을 다시 읽어 결제됨·이용권 발급 |
 | `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
-| `/api/account/*` | 원본과 같음 |
+| `/api/account/*` | 원본과 같음(아이디·비밀번호·이메일 코드·Google·프로필·지우기) + 아래 |
+| `/api/account/passkey` | 로그인 전: `login-options` · `login` / 로그인 뒤: `register-options` · `register` · `list` · `delete` (패스키, `core/server/passkeyStore.ts`) |
+| `/api/account/recovery` | `login`(복구 코드, 한 IP 한 시간 10번, 쓰면 사라짐) · `create`(로그인 뒤, 원문은 이때 한 번) |
+| `/api/account/oauth` | `start`(provider: apple·kakao·github, `link`면 지금 계정에 잇기) · `finish`(1회용 표 → 로그인 토큰) · `unlink` |
+| `GET·POST /api/account/oauth/<apple\|kakao\|github>` | 바깥 로그인 콜백 — 각 콘솔에 이 주소를 등록. 끝나면 `/?login_ticket=…` · `/?linked=…` · `/?login_error=…`로 돌려보냄(`account/client.ts refreshAccount`가 마무리) |
+| `GET /api/account/handle?h=` · `?h=&card=1` · `POST {handle}` | @핸들 쓸 수 있는지(+후보 2개) · 공개 카드 · 정하기/바꾸기 |
+| `GET /.well-known/assetlinks.json` · `apple-app-site-association` | 앱이 이 사이트의 패스키를 쓰게 하는 연결 증명(`ANDROID_CERT_SHA256` · `APPLE_TEAM_ID`, `next.config.ts` rewrites → `/api/well-known/*`) |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
 | `/api/club` | `home` · `join` · `leave` · `post` · `remove` · `members` · `approve` · `reject` · `kick` · `mode` (동호회 모듈) |
 | `/api/learn` | 가게 관리자만(학습 모듈): `outline` · `unit.add/rename/move/remove` · `concept.add/rename/remove` · `problems` · `problem.save/remove` · `import`(`dryRun` 기본 참) · `class.add/remove` · `students.add` · `student.update/code/remove` · `grade.sheet` · `grade.save` · `report.student`(채점 기록 포함) · `report.class`(학생 카드 요약 포함) · `classes`(반 카드) · `sheet.make` · `sheets` · `sheet.get`(가게 이름 포함) · `sheet.remove` · `sheet.hints` · `reveal`/`reveal.save` · `share.get/make/remove` · `asks` · `asks.settle` · `attend.*`(출석부·수업 출결 번호, 기록과 같음) |
@@ -278,6 +298,8 @@ npx cap add android        # 처음 한 번 — android/ 폴더가 생김
 npm run build:android      # API 폴더를 잠시 빼고 정적 빌드 → www/ → cap sync
 npx cap open android       # Android Studio에서 서명·번들
 ```
+
+**패스키(앱)**: `@capgo/capacitor-passkey`(안드로이드 Credential Manager·iOS)로 웹과 같은 패스키를 씁니다. 빌드 때 `NEXT_PUBLIC_API_BASE`의 도메인이 `capacitor.config.ts`의 `CapacitorPasskey`로 들어가 `cap sync`가 앱에 연결 정보를 넣고, 서버는 `ANDROID_CERT_SHA256`(Play 앱 서명 키 SHA-256)로 `/.well-known/assetlinks.json`을 냅니다. Apple·카카오 로그인은 웹 주소를 오가는 방식이라 앱에서는 버튼을 숨깁니다.
 
 `build:capacitor`가 도는 동안에는 `src/app/api`가 잠시 옆으로 옮겨집니다 — **빌드 중에 커밋하지 마세요**(원본에서 API가 통째로 지워진 채 올라간 적이 있음).
 
