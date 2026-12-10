@@ -69,6 +69,9 @@ test("구조도 화면: 모양대로 거르고 캡처 경로는 structure/screen
   assert.equal(s.image, "");
   assert.deepEqual(s.parts[0].actions, ["club.post"]);
   assert.equal(cleanScreens({ screens: [{ id: "me", image: "structure/screens/me.png", feature: null }] })[0].image, "structure/screens/me.png");
+  assert.equal(s.open, "");
+  assert.equal(cleanScreens({ screens: [{ id: "me", open: "?tab=me" }] })[0].open, "?tab=me");
+  assert.equal(cleanScreens({ screens: [{ id: "me", open: "https://evil.example/?tab=me" }] })[0].open, "");
   assert.equal(cleanRef({ kind: "action", id: "ideas.card.start", label: "프로젝트 만들기" })?.kind, "action");
   assert.equal(cleanRef({ kind: "action", id: "<script>", label: "x" }), null);
   assert.deepEqual(cleanDemoUrl("javascript:alert(1)"), { ok: false, error: "BAD_URL" });

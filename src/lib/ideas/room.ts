@@ -251,6 +251,8 @@ export type StructureScreenView = {
   feature: string | null;
   /** 구조도 원본 옆 상대 경로(structure/screens/<id>.png). "" = 캡처 없음. */
   image: string;
+  /** 데모에서 이 화면을 여는 쿼리(`?tab=ideas`). 데모 주소에 덧붙인다. "" = 못 엶. */
+  open: string;
   parts: { id: string; label: string; path: string; actions: string[] }[];
 };
 
@@ -273,7 +275,8 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
       const actions = (Array.isArray(q.actions) ? q.actions.slice(0, 40) : []).filter((a): a is string => typeof a === "string" && idOk(a));
       return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
     });
-    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", parts }];
+    const open = s(r.open, 120);
+    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*$/.test(open) ? open : "", parts }];
   });
 }
 
