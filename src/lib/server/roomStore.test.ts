@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { runWithTenant } from "@community/core/server/tenant.ts";
-import { branchFor } from "../ideas/room.ts";
-import { addDecision, addTask, applyGithubEvent, githubSignatureOk, readRoom, setGithubLogin, setRepo, toggleWaitlist, updateTask } from "./roomStore.ts";
+import { branchFor, commandIssue, taskForIssueBody } from "../ideas/room.ts";
+import { addCommand, addDecision, addTask, addThreadItem, applyGithubEvent, listThread, githubSignatureOk, readRoom, setGithubLogin, setRepo, toggleWaitlist, updateTask } from "./roomStore.ts";
 
 delete process.env.KV_REST_API_URL;
 delete process.env.UPSTASH_REDIS_REST_URL;
@@ -133,5 +133,54 @@ test("시작 단계 자동 확인: 웹훅 ping → 저장소 연결, 운영 배�
 
     await setRepo(card, "gachi/app2");
     assert.equal((await readRoom(card)).setup.hookAt, 0);
+  });
+});
+
+test("명령 스레드: @claude 명령 → 이슈 본문 표시로 이어짐 → 에이전트 댓글(고치면 같은 줄) → PR(claude/issue-N) · 미리보기 · 합쳐짐", async () => {
+  await runWithTenant("room-cmd", async () => {
+    const card = "card-cmd";
+    const repo = { full_name: "gachi/app" };
+    await setRepo(card, "gachi/app");
+    const made = await addCommand(card, "lead", { text: "점심 피크 10분 전 알림 추가", from: "점심 피크 알림", agent: true }, NOW);
+    assert.ok(made.ok);
+    const task = made.value;
+    assert.equal(task.agent, true);
+    assert.equal(task.assignee, null, "@claude 명령은 사람 담당 없이");
+    assert.equal(task.title, "점심 피크 10분 전 알림 추가");
+    const issue = commandIssue({ project: "학식", task, text: "점심 피크 10분 전 알림 추가" });
+    assert.ok(issue.body.startsWith("@claude 점심 피크 10분 전 알림 추가"));
+    assert.ok(issue.body.includes("> 점심 피크 알림"));
+    assert.equal(taskForIssueBody([task], issue.body)?.id, task.id);
+
+    // 멤버가 GitHub에서 이슈를 올림 → 이어지고 진행 중
+    await applyGithubEvent(card, "issues", { action: "opened", repository: repo, issue: { number: 12, html_url: "https://github.com/gachi/app/issues/12", body: issue.body, state: "open" } }, NOW);
+    let room = await readRoom(card);
+    assert.deepEqual(room.tasks[0].issue, { number: 12, url: "https://github.com/gachi/app/issues/12", state: "open" });
+    assert.equal(room.tasks[0].status, "doing");
+
+    // 에이전트 진행 댓글 → 고쳐지면 같은 줄
+    const c = (action: string, body: string, login = "claude[bot]") => ({ action, repository: repo, issue: { number: 12 }, comment: { id: 900, body, html_url: "https://x/c/900", user: { login } } });
+    await applyGithubEvent(card, "issue_comment", c("created", "- [ ] 코드 읽기"), NOW);
+    await applyGithubEvent(card, "issue_comment", c("edited", "- [x] 코드 읽기\n- [x] 알림 추가"), NOW + 1);
+    // 방에서 보낸 추가 명령을 사람이 GitHub에 붙인 댓글은 겹치지 않게
+    await addThreadItem(card, task.id, { kind: "say", author: "lead", login: "", text: "문구는 짧게", at: NOW + 2, toAgent: true });
+    await applyGithubEvent(card, "issue_comment", { action: "created", repository: repo, issue: { number: 12 }, comment: { id: 901, body: "@claude 문구는 짧게", user: { login: "lead-gh" } } }, NOW + 3);
+    // 다른 이슈 댓글은 무시
+    assert.equal((await applyGithubEvent(card, "issue_comment", { action: "created", repository: repo, issue: { number: 99 }, comment: { id: 1, body: "x", user: { login: "a" } } }, NOW)).applied, false);
+
+    // Claude Code Action 브랜치 claude/issue-12-… 의 PR → 이 명령에
+    await applyGithubEvent(card, "pull_request", { action: "opened", repository: repo, pull_request: { number: 13, title: "알림 추가", html_url: "https://github.com/gachi/app/pull/13", user: { login: "claude[bot]" }, head: { ref: "claude/issue-12-20261211-0310" } } }, NOW + 4);
+    await applyGithubEvent(card, "deployment_status", { repository: repo, deployment_status: { state: "success", environment_url: "https://app-git-c.vercel.app" }, deployment: { ref: "claude/issue-12-20261211-0310", environment: "Preview" } }, NOW + 5);
+    await applyGithubEvent(card, "pull_request", { action: "closed", repository: repo, pull_request: { number: 13, title: "알림 추가", html_url: "https://github.com/gachi/app/pull/13", merged: true, user: { login: "claude[bot]" }, head: { ref: "claude/issue-12-20261211-0310" } } }, NOW + 6);
+    room = await readRoom(card);
+    assert.equal(room.tasks[0].pr?.number, 13);
+    assert.equal(room.tasks[0].pr?.preview, "https://app-git-c.vercel.app");
+    assert.equal(room.tasks[0].status, "done");
+
+    const items = await listThread(card, task.id);
+    assert.deepEqual(
+      items.map((i) => `${i.kind}:${i.text.split("\n")[0]}`),
+      ["say:점심 피크 10분 전 알림 추가", "event:이슈 #12 열림", "agent:- [x] 코드 읽기", "say:문구는 짧게", "event:PR #13 열림 · 알림 추가", "event:미리보기 준비됨", "event:PR #13 합쳐짐"],
+    );
   });
 });
