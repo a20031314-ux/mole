@@ -10,6 +10,8 @@ import { Capacitor } from "@capacitor/core";
  * 프로젝트 방 → 내 프로젝트 목록 · 가운데 · 의견 옆 칸(ideas/Room).
  */
 export const WIDE_MIN = 1024;
+/** 넓은 화면 왼쪽 메뉴 폭(px) — 프로젝트 방처럼 화면 전체를 덮는 칸은 이만큼 비워 메뉴를 남긴다. */
+export const RAIL_W = 220;
 const QUERY = `(min-width: ${WIDE_MIN}px)`;
 
 function subscribe(onChange: () => void): () => void {
