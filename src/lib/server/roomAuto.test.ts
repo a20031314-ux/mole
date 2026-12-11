@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runWithTenant } from "@community/core/server/tenant.ts";
-import { runAutoSetup } from "./roomAuto.ts";
+import { runAutoSetup, runAutoSync } from "./roomAuto.ts";
 import { readRoom, readStructure, setDemoUrl, setRepo } from "./roomStore.ts";
 
 delete process.env.KV_REST_API_URL;
@@ -95,5 +95,84 @@ test("못 읽는 저장소·AI 한도", async () => {
     const fail = async () => ({ ok: false as const, error: "AI_FAILED" });
     for (let i = 0; i < 3; i++) assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + i * 10 * 60_000, ask: fail })).error, "AI_FAILED");
     assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + 40 * 60_000, ask: fail })).error, "AI_LIMIT");
+  });
+});
+
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+const C = "c".repeat(40);
+
+test("push 뒤 구조도: structure.json이 바뀌면 그 파일로, 차이는 타임라인에", async () => {
+  await runWithTenant("sync-a", async () => {
+    const card = "s1";
+    await setRepo(card, "team/app");
+    const v2 = { ...STRUCT, screens: [...STRUCT.screens, { id: "quiz", label: "퀴즈", feature: "chat", open: "?tab=quiz", parts: [] }] };
+    const { fetcher } = fakeGithub({
+      "/repos/team/app": { default_branch: "main", homepage: "" },
+      "/repos/team/app/commits/main": { sha: A },
+      [`/repos/team/app/contents/public/structure.json?ref=${A}`]: JSON.stringify(STRUCT),
+      [`/repos/team/app/compare/${A}...${B}`]: { files: [{ filename: "src/Quiz.tsx", status: "added" }, { filename: "public/structure.json", status: "modified" }] },
+      [`/repos/team/app/contents/public/structure.json?ref=${B}`]: JSON.stringify(v2),
+    });
+    const auto = await runAutoSetup(card, { fetcher, now: NOW });
+    assert.equal(auto.sha, A);
+    const out = await runAutoSync(card, { fetcher, now: NOW + 1000, head: B });
+    assert.deepEqual(out, { note: "화면 +1", error: "" });
+    const room = await readRoom(card);
+    assert.equal(room.setup.auto.sha, B);
+    assert.equal(room.setup.auto.syncNote, "화면 +1");
+    assert.equal(room.timeline.at(-1)?.text, "구조도 · 화면 +1");
+    assert.deepEqual((await readStructure(card))?.screens.map((s) => s.id), ["home", "quiz"]);
+    // 같은 커밋이면 아무것도 안 함
+    assert.deepEqual(await runAutoSync(card, { fetcher, now: NOW + 2000, head: B }), { note: "", error: "" });
+  });
+});
+
+test("push 뒤 AI 구조도: 바뀐 코드 파일만 읽혀 바뀐 부분만 덮어씀, 상관없는 파일이면 AI 안 부름", async () => {
+  await runWithTenant("sync-b", async () => {
+    const card = "s2";
+    await setRepo(card, "team/app");
+    const { fetcher } = fakeGithub({
+      "/repos/team/app": { default_branch: "main", homepage: "" },
+      "/repos/team/app/commits/main": { sha: A },
+      [`/repos/team/app/git/trees/${A}`]: { tree: [{ path: "src/app/page.tsx", type: "blob" }] },
+      "/repos/team/app/contents/src/app/page.tsx": "export default function Page() {}",
+      [`/repos/team/app/compare/${A}...${B}`]: { files: [{ filename: "src/Quiz.tsx", status: "added" }, { filename: "src/Old.tsx", status: "removed" }, { filename: "README.png", status: "added" }] },
+      [`/repos/team/app/compare/${B}...${C}`]: { files: [{ filename: "styles.css", status: "modified" }] },
+    });
+    await runAutoSetup(card, { fetcher, now: NOW, ask: async () => ({ ok: true, text: JSON.stringify(STRUCT) }) });
+    let prompt = "";
+    const patch = { features: [], screens: [{ id: "quiz", label: "퀴즈", feature: "chat", open: "?tab=quiz", parts: [] }], removeFeatures: [], removeScreens: [] };
+    const out = await runAutoSync(card, { fetcher, now: NOW + 1000, head: B, ask: async (p) => ((prompt = p), { ok: true, text: JSON.stringify(patch) }) });
+    assert.equal(out.note, "화면 +1");
+    assert.ok(prompt.includes("src/Old.tsx"));
+    assert.ok(!prompt.includes("README.png"));
+    assert.deepEqual((await readStructure(card))?.screens.map((s) => s.id), ["home", "quiz"]);
+
+    let called = false;
+    const none = await runAutoSync(card, { fetcher, now: NOW + 2000, head: C, ask: async () => ((called = true), { ok: true, text: "{}" }) });
+    assert.deepEqual(none, { note: "", error: "" });
+    assert.equal(called, false);
+    assert.equal((await readRoom(card)).setup.auto.sha, C);
+  });
+});
+
+test("push 뒤: 비교 못 하면(강제 push) 커밋만 옮기고 알림, 커밋을 모르던 방은 지금 커밋부터", async () => {
+  await runWithTenant("sync-c", async () => {
+    const card = "s3";
+    await setRepo(card, "team/app");
+    const { fetcher } = fakeGithub({
+      "/repos/team/app": { default_branch: "main", homepage: "" },
+      "/repos/team/app/contents/public/structure.json": JSON.stringify(STRUCT),
+      "/repos/team/app/commits/main": { sha: B },
+    });
+    // commits 경로가 늦게 생긴 것처럼: 처음에는 sha 없이 끝난 방
+    const gh0 = fakeGithub({ "/repos/team/app": { default_branch: "main" }, "/repos/team/app/contents/public/structure.json": JSON.stringify(STRUCT) });
+    assert.equal((await runAutoSetup(card, { fetcher: gh0.fetcher, now: NOW })).sha, "");
+    await runAutoSync(card, { fetcher, now: NOW + 1000 });
+    assert.equal((await readRoom(card)).setup.auto.sha, B);
+    const lost = await runAutoSync(card, { fetcher, now: NOW + 2000, head: C });
+    assert.equal(lost.error, "SYNC_BASE_LOST");
+    assert.equal((await readRoom(card)).setup.auto.sha, C);
   });
 });

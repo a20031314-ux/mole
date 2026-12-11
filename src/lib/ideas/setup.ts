@@ -7,7 +7,7 @@
  *   ② 저장소를 적었고 서버가 GitHub API로 읽었거나(repoOkAt) 그 저장소의 웹훅 이벤트를 받았음(hookAt)
  *   ③ 데모 주소가 있음(직접 적거나, 자동: 저장소 홈페이지 → Production 배포 주소, 웹훅의 Production 배포 성공)
  *   ④ 구조도를 한 번이라도 가져왔음(자동: 저장소의 structure.json, 없으면 AI가 코드를 읽어 생성 — roomAuto.ts)
- * 저장소를 적으면 서버가 ②③④를 알아서 한다(auto). 웹훅은 PR·미리보기 추적용(선택).
+ * 저장소를 적으면 서버가 ②③④를 알아서 한다(auto). 그 뒤 코드가 바뀌면 구조도를 바뀐 만큼만 고친다(웹훅 push, 없으면 방을 열 때 10분에 한 번). 웹훅은 선택.
  * "코드 없는 프로젝트"(skip)면 시작 카드를 접는다. 설정 ⋯에서 다시 켤 수 있다.
  *
  * 에이전트 편집 환경은 저장소 안에서 돈다(Claude Code GitHub Actions — 이슈·PR에서 @claude).
@@ -42,9 +42,22 @@ export type AutoState = {
   source: "" | "file" | "ai";
   /** 데모 출처: homepage = 저장소 홈페이지, deploy = Production 배포. */
   demo: "" | "homepage" | "deploy";
+  /** 구조도를 맞춘 커밋(기본 브랜치). 다음 push 때 이 커밋부터 바뀐 파일만 본다. */
+  sha: string;
+  /** 마지막으로 바뀐 것을 반영한 시각·요약("화면 +1 · 기능 바뀜 2")·실패 이유(SYNC_* · AI_*). */
+  syncAt: number;
+  syncNote: string;
+  syncError: string;
+  /** 웹훅 없이 방을 열 때 새 커밋을 확인한 시각(10분에 한 번). */
+  checkedAt: number;
 };
 
-export const emptyAuto = (): AutoState => ({ state: "", at: 0, error: "", source: "", demo: "" });
+export const emptyAuto = (): AutoState => ({ state: "", at: 0, error: "", source: "", demo: "", sha: "", syncAt: 0, syncNote: "", syncError: "", checkedAt: 0 });
+
+/** 방을 열 때 새 커밋을 확인할 때인가(자동 준비가 끝났고 10분 지남). 자동 구조도인지는 부르는 쪽이 봄. */
+export function syncCheckDue(auto: AutoState, now: number): boolean {
+  return auto.state === "done" && now - auto.checkedAt > 10 * 60_000;
+}
 export const emptySetup = (): RoomSetup => ({ agent: "", model: "claude-sonnet-5-5", hookAt: 0, skip: false, repoOkAt: 0, auto: emptyAuto() });
 
 /** 자동 준비를 (다시) 돌려도 되나 — 돌고 있는 중이면 5분 동안은 겹치지 않게. */

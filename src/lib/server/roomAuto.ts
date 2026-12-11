@@ -1,9 +1,27 @@
 import { kvIncrBy } from "@community/core/server/kv.ts";
 import { cleanDemoUrl, cleanScreens, cleanStructure, type Room } from "../ideas/room.ts";
 import { autoCanRun, type AutoState } from "../ideas/setup.ts";
-import { STRUCTURE_PATHS, bundleFiles, entryFiles, importedPaths, extractJson, homepageDemo, pickFiles, productionDeployments, structurePrompt, type DeploymentRow } from "../ideas/autoStructure.ts";
+import {
+  STRUCTURE_PATHS,
+  applyStructurePatch,
+  bundleFiles,
+  changedPaths,
+  diffSummary,
+  entryFiles,
+  extractJson,
+  homepageDemo,
+  importedPaths,
+  patchPrompt,
+  pickFiles,
+  productionDeployments,
+  readablePath,
+  structureDiff,
+  structurePrompt,
+  type DeploymentRow,
+  type StructureData,
+} from "../ideas/autoStructure.ts";
 import { askLong } from "./ideasAi.ts";
-import { changeRoom, readRoom, saveStructure } from "./roomStore.ts";
+import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from "./roomStore.ts";
 
 /**
  * 저장소 자동 준비(`ideas` 모듈) — 방에 저장소를 적으면 서버가 알아서:
@@ -17,10 +35,17 @@ import { changeRoom, readRoom, saveStructure } from "./roomStore.ts";
  *   ANTHROPIC_API_KEY   없으면 structure.json이 없는 저장소의 구조도는 못 만듦(AI_NOT_SET)
  *   IDEAS_STRUCT_MODEL  기본 claude-sonnet-5-5
  * AI 한도: 가게 하루 20번, 방 하루 3번(ideas:v1:autoday:<날>, ideas:v1:autocard:<카드>:<날> — 가게별, 2일).
+ *
+ * 그 뒤 바뀔 때마다(runAutoSync — 웹훅 push, 또는 웹훅 없이 방을 열 때 10분에 한 번 새 커밋 확인):
+ *   맞춘 커밋(auto.sha) → 기본 브랜치 지금 커밋의 바뀐 파일(compare API)을 보고
+ *   · structure.json이 바뀌었으면 그 파일로 바꿈(엔진 앱 — npm run structure가 만든 것)
+ *   · AI로 만든 구조도면 바뀐 코드 파일만(15개까지) 읽혀 바뀐 기능·화면만 덮어씀(다시 만들지 않음)
+ *   차이가 있으면 방 타임라인에 "구조도 · 화면 +1 · 기능 바뀜 2". AI 한도는 방 하루 10번·가게 하루 100번
+ *   (ideas:v1:synccard:<카드>:<날>, ideas:v1:syncday:<날>).
  * 응답을 막지 않게 roomAutoLater.ts가 after()로 부른다. 테스트는 fetcher·ask를 바꿔 끼운다.
  */
 
-export const AUTO_LIMITS = { tenantDay: 20, cardDay: 3 } as const;
+export const AUTO_LIMITS = { tenantDay: 20, cardDay: 3, syncTenantDay: 100, syncCardDay: 10, syncFiles: 15 } as const;
 
 type Fetcher = typeof fetch;
 type Ask = (prompt: string) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
@@ -78,12 +103,12 @@ async function setAuto(cardId: string, patch: Partial<AutoState>, extra: (room: 
 }
 
 /** AI 한도 하나 쓰기 — 넘으면 false(쓴 것은 되돌리지 않음: 하루 수라 넘친 만큼 다음 날 풀림). */
-async function takeAiSlot(cardId: string, now: number): Promise<boolean> {
+async function takeAiSlot(cardId: string, now: number, sync = false): Promise<boolean> {
   const day = dayOf(now);
-  const card = await kvIncrBy(`ideas:v1:autocard:${cardId}:${day}`, 1, 2 * 86400);
-  if (card > AUTO_LIMITS.cardDay) return false;
-  const tenant = await kvIncrBy(`ideas:v1:autoday:${day}`, 1, 2 * 86400);
-  return tenant <= AUTO_LIMITS.tenantDay;
+  const card = await kvIncrBy(`ideas:v1:${sync ? "synccard" : "autocard"}:${cardId}:${day}`, 1, 2 * 86400);
+  if (card > (sync ? AUTO_LIMITS.syncCardDay : AUTO_LIMITS.cardDay)) return false;
+  const tenant = await kvIncrBy(`ideas:v1:${sync ? "syncday" : "autoday"}:${day}`, 1, 2 * 86400);
+  return tenant <= (sync ? AUTO_LIMITS.syncTenantDay : AUTO_LIMITS.tenantDay);
 }
 
 /**
@@ -102,7 +127,11 @@ export async function runAutoSetup(cardId: string, options: AutoOptions = {}): P
 
   const info = await ghJson<{ default_branch?: string; homepage?: string | null; full_name?: string }>(fetcher, `/repos/${repo}`);
   if (!info.ok) return (await setAuto(cardId, { state: "failed", at: now, error: "REPO_NO_ACCESS" })).setup.auto;
-  const branch = info.value.default_branch || "HEAD";
+  const defaultBranch = info.value.default_branch || "HEAD";
+  // 지금 커밋에 고정해 읽음 — 다음 push 때 이 커밋부터 바뀐 파일만 본다.
+  const head = await ghJson<{ sha?: string }>(fetcher, `/repos/${repo}/commits/${encodeURIComponent(defaultBranch)}`);
+  const sha = head.ok && typeof head.value.sha === "string" ? head.value.sha : "";
+  const branch = sha || defaultBranch;
   await changeRoom(cardId, (room) => (room.repo === repo ? { ...room, setup: { ...room.setup, repoOkAt: room.setup.repoOkAt || now } } : room));
 
   // 데모 주소
@@ -140,7 +169,7 @@ export async function runAutoSetup(cardId: string, options: AutoOptions = {}): P
     const features = cleanStructure(json);
     if (!features || features.length === 0) continue;
     await saveStructure(cardId, { at: now, features, screens: cleanScreens(json) });
-    return (await setAuto(cardId, { state: "done", at: now, source: "file", ...(demoFrom ? { demo: demoFrom } : {}) }, () => ({ structureUrl: "auto" }))).setup.auto;
+    return (await setAuto(cardId, { state: "done", at: now, source: "file", sha, syncNote: "", syncError: "", ...(demoFrom ? { demo: demoFrom } : {}) }, () => ({ structureUrl: "auto" }))).setup.auto;
   }
 
   const fail = async (error: string) => (await setAuto(cardId, { state: "failed", at: now, error, ...(demoFrom ? { demo: demoFrom } : {}) })).setup.auto;
@@ -179,5 +208,104 @@ export async function runAutoSetup(cardId: string, options: AutoOptions = {}): P
   const features = cleanStructure(json);
   if (!features || features.length === 0) return fail("AI_FAILED");
   await saveStructure(cardId, { at: now, features, screens: cleanScreens(json) });
-  return (await setAuto(cardId, { state: "done", at: now, source: "ai", ...(demoFrom ? { demo: demoFrom } : {}) }, () => ({ structureUrl: "auto" }))).setup.auto;
+  return (await setAuto(cardId, { state: "done", at: now, source: "ai", sha, syncNote: "", syncError: "", ...(demoFrom ? { demo: demoFrom } : {}) }, () => ({ structureUrl: "auto" }))).setup.auto;
+}
+
+/** 구조도 파일 하나를 읽어 모양대로 거름. 없거나 틀리면 null. */
+async function readStructureFile(fetcher: Fetcher, repo: string, path: string, ref: string): Promise<StructureData | null> {
+  const text = await ghFile(fetcher, repo, path, ref);
+  if (!text) return null;
+  try {
+    const json: unknown = JSON.parse(text);
+    const features = cleanStructure(json);
+    return features && features.length > 0 ? { features, screens: cleanScreens(json) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export type SyncOptions = { fetcher?: Fetcher; ask?: Ask; now?: number; /** 웹훅이 알려 준 새 커밋(없으면 기본 브랜치를 물어봄). */ head?: string };
+
+/**
+ * 바뀐 만큼만 구조도 고치기. 자동 구조도(structureUrl "auto")일 때만 — 맞춘 커밋(auto.sha)이 없으면 지금 커밋을 적고 끝.
+ * 돌려주는 값: 바뀐 요약("" = 차이 없음) 또는 실패 이유.
+ */
+export async function runAutoSync(cardId: string, options: SyncOptions = {}): Promise<{ note: string; error: string }> {
+  const fetcher = options.fetcher ?? fetch;
+  const now = options.now ?? Date.now();
+  const ask: Ask = options.ask ?? ((prompt) => askLong(prompt));
+  const start = await readRoom(cardId);
+  const auto = start.setup.auto;
+  const none = { note: "", error: "" };
+  if (!start.repo || start.structureUrl !== "auto" || !autoCanRun(auto, now)) return none;
+  const repo = start.repo;
+  const base = auto.sha;
+  await setAuto(cardId, { checkedAt: now });
+
+  let head = options.head ?? "";
+  if (!head) {
+    const info = await ghJson<{ default_branch?: string }>(fetcher, `/repos/${repo}`);
+    if (!info.ok) return none;
+    const commit = await ghJson<{ sha?: string }>(fetcher, `/repos/${repo}/commits/${encodeURIComponent(info.value.default_branch || "HEAD")}`);
+    head = commit.ok && typeof commit.value.sha === "string" ? commit.value.sha : "";
+  }
+  if (!head || head === base) return none;
+  // 맞춘 커밋을 모르는 방(이 기능 전에 만든 구조도) — 지금 커밋부터 따라감.
+  if (!base) {
+    await setAuto(cardId, { sha: head });
+    return none;
+  }
+
+  await setAuto(cardId, { state: "running", at: now });
+  const finish = async (note: string, error: string, patch: Partial<AutoState> = {}) => {
+    await setAuto(cardId, { state: "done", at: now, syncAt: now, syncNote: note || (error ? auto.syncNote : ""), syncError: error, ...patch });
+    if (note) await addTimeline(cardId, { kind: "note", text: `구조도 · ${note}`, account: null, at: now });
+    return { note, error };
+  };
+  const stillSame = async () => {
+    const room = await readRoom(cardId);
+    return room.repo === repo && room.structureUrl === "auto";
+  };
+
+  const cmp = await ghJson<{ files?: { filename?: string; status?: string; previous_filename?: string }[] }>(fetcher, `/repos/${repo}/compare/${base}...${head}`);
+  // 기록이 바뀌어(강제 push 등) 비교할 수 없으면 커밋만 옮기고 알림 — "다시 만들기"로 새로.
+  if (!cmp.ok || !Array.isArray(cmp.value.files)) return finish("", "SYNC_BASE_LOST", { sha: head });
+  const { changed, removed } = changedPaths(cmp.value.files);
+  const cached = await readStructure(cardId);
+  const current: StructureData = { features: cached?.features ?? [], screens: cached?.screens ?? [] };
+  const save = async (next: StructureData) => {
+    if (!(await stillSame())) return { note: "", error: "" };
+    const note = diffSummary(structureDiff(current, next));
+    await saveStructure(cardId, { at: now, ...next });
+    return finish(note, "", { sha: head });
+  };
+
+  // 구조도 파일이 바뀜 → 그 파일 그대로(엔진 앱 — 생성기가 만든 차이). AI 구조도였어도 파일이 생겼으면 파일로.
+  const filePath = STRUCTURE_PATHS.find((p) => changed.includes(p));
+  if (filePath) {
+    const next = await readStructureFile(fetcher, repo, filePath, head);
+    if (next) {
+      await setAuto(cardId, { source: "file" });
+      return save(next);
+    }
+  }
+  if (auto.source !== "ai") return finish("", "", { sha: head });
+
+  const code = changed.filter(readablePath);
+  const gone = removed.filter(readablePath);
+  if (code.length === 0 && gone.length === 0) return finish("", "", { sha: head });
+  if (!process.env.ANTHROPIC_API_KEY && !options.ask) return finish("", "AI_NOT_SET");
+  if (!(await takeAiSlot(cardId, now, true))) return finish("", "AI_LIMIT");
+
+  const picked = pickFiles(code.map((path) => ({ path })), AUTO_LIMITS.syncFiles);
+  const files: { path: string; text: string }[] = [];
+  for (let i = 0; i < picked.length; i += 8) {
+    const chunk = await Promise.all(picked.slice(i, i + 8).map(async (path) => ({ path, text: (await ghFile(fetcher, repo, path, head)) ?? "" })));
+    files.push(...chunk.filter((f) => f.text));
+  }
+  const answer = await ask(patchPrompt({ repo, current, files: bundleFiles(files, 8000, 120_000), removed: gone.slice(0, 50) }));
+  if (!answer.ok) return finish("", answer.error === "AI_NOT_SET" ? "AI_NOT_SET" : "AI_FAILED");
+  const next = applyStructurePatch(current, extractJson(answer.text));
+  if (!next || next.features.length === 0) return finish("", "AI_FAILED");
+  return save(next);
 }
