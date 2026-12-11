@@ -139,6 +139,7 @@
 | `comp:v1:share:<열쇠>` (가게별) | 대회 공개 링크 → 대회 id | 링크를 바꾸거나 대회를 지울 때까지 |
 | `usage:v1:<가게>:<YYYY-MM>` | 가게별 달마다 사용량(해시: `dm`·`group`·`meet`·`apply`·`post`·`like`·`match`·`report`·`credit`), 한국 시간 기준 | 400일 |
 | `credit:v1:bal:<지갑>` · `credit:v1:free:<지갑>:<YYYY-MM>` · `credit:v1:day:<지갑>:<YYYY-MM-DD>` (가게별) | 크레딧 충전 잔액, 그 달 쓴 무료 크레딧, 그날 기능별로 쓴 크레딧(해시, 실패해 돌려준 것은 뺌 — 사용 추이·소진 예상). 날짜는 한국 시간, 지갑 단위는 앱이 정함. 쓴 양은 `usage:v1`의 `credit`에도 셈 | 지울 때까지 / 40일 / 100일 |
+| `deposit:v1:req:<id>` · `deposit:v1:open` · `deposit:v1:amt:<금액>` · `deposit:v1:wallet:<가게>:<지갑>` · `deposit:v1:done:<id>` · `deposit:v1:stray` | 무통장입금 충전 신청(JSON), 열린 신청(ZSET, 기한), 금액 → 열린 신청(끝자리로 사람 구분), 지갑별 신청(ZSET), 크레딧 넣음 표시(한 번만), 안 맞은 입금(최근 100개). 서비스 전체 | 180일 / — / 기한+1시간 / — / 180일 / 90일 |
 | `tenant:v1:billing:<가게>` | 월 요금·상태(`none`·`active`·`past_due`·`canceled`)·빌링키·다음 결제일·최근 결제 12건 | 지울 때까지 |
 | `push:v1:subs:<계정>` (가게별) | 알림 받는 기기(웹 푸시 구독: 주소·키, 최근 5대). 보내다가 끊긴(404·410) 구독은 지움 | 계정 삭제까지 |
 | `push:v1:log` · `push:v1:day:<YYYYMMDD>` (가게별) | 관리자가 직접 보낸 알림(최근 30개), 하루 보낸 횟수(한국 날짜, 20번) | 400일 / 2일 |
@@ -201,6 +202,7 @@
 | `/api/book` | 회원: `home` · `book` · `cancel` · `checkin` · `visits` / 가게 관리자: `board` · `slots` · `slot.save/remove` · `products` · `product.save/remove` · `people` · `passes` · `pass.issue/adjust/remove` · `attend` · `kick` · `settings`/`settings.save` · `desk`/`desk.rotate` · `visits.all` (예약 모듈) |
 | `/api/pay` | 회원: `home` · `buy` · `start` · `confirm` · `cancel` / 관리자·매니저: `list` · `create` · `cancel.any` · `refund` · `remind` · `check` (회원 결제 모듈) |
 | `/api/pay/stripe` | Stripe 웹훅(로그인 없음, `Stripe-Signature` 서명 확인) — 결제 끝 이벤트면 세션을 다시 읽어 결제됨·이용권 발급 |
+| `/api/deposit` | 입금 알림 웹훅(로그인 없음, 헤더 `x-deposit-key` 또는 `?key=` = `DEPOSIT_HOOK_KEY`) — `{ amount, name? }` 또는 은행 문자·푸시 글(`{ text }`·글 그대로)을 받아 열린 무통장입금 신청과 금액으로 맞춰 크레딧을 넣음. 안 맞으면 운영자 화면 "안 맞은 입금" |
 | `/api/push` | `key`(로그인 없이) · `subscribe` · `unsubscribe` · `status` (알림 받기) |
 | `/api/account/*` | 원본과 같음 |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |
@@ -211,7 +213,7 @@
 | `/api/record` | 가게 관리자만(기록 모듈): `outline` · `event.save/move/remove` · `standard.save/remove` · `class.add/remove` · `students.add` · `student.update/code/remove`(명단은 학습과 같은 것) · `entry.sheet` · `entry.save` · `classes` · `class` · `student` · `target.set` · `note.set` · `share.get/make/remove` · `attend.sheet` · `attend.save`(오늘 것은 보호자 알림) · `attend.code.start/view/stop`(수업 출결 번호) |
 | `/api/record/share` | 로그인 없음, 링크 열쇠: `report` · `push.on/off/status`(보호자 출석 알림) |
 | `/api/admin` | `me`(내 역할 포함) · `staff` · `staff.set` · `staff.remove` · `brand` · `icon` · `members` · `push` · `push.send` · `reports` · `suspend` · `unsuspend` · `usage` · `billing` · `card` · `cancel` (그 가게 관리자) |
-| `/api/ops` | `payKeys` · `payKeys.save` · `payKeys.remove`(회원 결제 가게 PG 키) · `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` (헤더 `x-ops-key`) |
+| `/api/ops` | `payKeys` · `payKeys.save` · `payKeys.remove`(회원 결제 가게 PG 키) · `modules` · `tenants` · `create` · `update` · `reports` · `members` · `find` · `ban` · `unban` · `price` · `usage` · `deposits` · `deposits.confirm` · `deposits.cancel` · `deposits.dismiss`(무통장입금 확인) (헤더 `x-ops-key`) |
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
 | `GET /api/tenant/manifest` | 홈 화면 설치 설정(웹 앱 manifest: 가게 이름·색·시작 주소 `/?t=<가게>`·아이콘), 로그인 없이 |
