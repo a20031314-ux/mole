@@ -34,7 +34,7 @@ export type Access = {
   screens: string[];
   /** 관리자 탭 id(역할로 볼 수 있는 것). */
   admin: string[];
-  /** 운영자 화면을 안내하나(운영자 키가 맞거나 기본 가게 주인). */
+  /** 운영자 화면을 안내하나(운영자 키가 맞을 때). */
   ops: boolean;
 };
 

@@ -9,6 +9,7 @@ import { matchPlaces, SURE_SCORE } from "@/lib/navi/match";
 import { naviOpen, takeFocus } from "@/lib/navi/client";
 import type { NaviAi } from "@/lib/navi/credits";
 import { ErrorLine, Icon } from "../ui";
+import { keyStore } from "../manage/opsClient";
 
 /**
  * 이동식 에이전트 채팅(모듈 navi) — 화면 어디서나 떠 있는 말풍선. 끌어서 옮기고(자리는 이 기기에 기억), 누르면 작은 채팅 창.
@@ -16,7 +17,7 @@ import { ErrorLine, Icon } from "../ui";
  * 못 찾으면 "AI에게 묻기 · n 크레딧"(누르기 전에 값과 남은 크레딧) → /api/navi ask. 답의 [열기]는 그 화면으로 가서 칸을 강조한다.
  *
  * where = 지금 페이지(앱 / 가게 관리자 / 운영자), here = 지금 보는 탭 id(AI에게 문맥으로).
- * opsKey = 운영자 화면에서 넣은 키(운영자 칸을 지도에 넣고, 계정 없이도 쓰게).
+ * opsKey = 운영자 화면에서 넣은 키(운영자 칸을 지도에 넣고, 계정 없이도 쓰게). 안 주면 이 탭에 기억된 운영자 키(/ops에서 넣은 것)를 쓴다.
  */
 
 type Line = { who: "me"; text: string } | { who: "bot"; text: string; places: Place[]; ask?: string };
@@ -94,7 +95,9 @@ function flashFocus(name: string) {
   tick();
 }
 
-export function AgentChat({ where, here, opsKey }: { where: "app" | "admin" | "ops"; here?: string | null; opsKey?: string | null }) {
+export function AgentChat({ where, here, opsKey: givenKey }: { where: "app" | "admin" | "ops"; here?: string | null; opsKey?: string | null }) {
+  const [storedKey] = useState(() => (typeof window === "undefined" ? null : keyStore.read()));
+  const opsKey = givenKey ?? storedKey;
   const [pos, setPos] = useState<Pos | null>(null);
   const [open, setOpen] = useState(false);
   const [map, setMap] = useState<{ places: Place[]; help: Record<string, string[]>; ai: NaviAi } | null>(null);
