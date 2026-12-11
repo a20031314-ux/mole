@@ -81,7 +81,7 @@ PEOPLE = [
 
 owner = account("id_owner", "mole 운영")
 owner_id = must(call("/api/account/me", None, token=owner), "내 계정")["account"]["id"]
-s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "대학생 프로젝트 둘러보기", "headline": ["mole"], "colors": {"night": "#15110E", "surface": "#221B16", "line": "#3A3029", "ink": "#F5EFE7", "muted": "#ADA194", "marigold": "#F2B544", "rose": "#FF8A9A"}, "themeColor": "#15110E"}, "owners": [owner_id]}, ops=True)
+s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "대학생 프로젝트 둘러보기", "headline": ["mole"], "colors": {"night": "#000000", "surface": "#111111", "line": "#2b2b2b", "ink": "#ededed", "muted": "#8c8c8c", "marigold": "#ffffff", "rose": "#ff8a9a"}, "themeColor": "#000000"}, "owners": [owner_id]}, ops=True)
 if s != 200:
     must(call("/api/ops", {"action": "update", "id": T, "owners": [owner_id]}, ops=True), "가게 고치기")
 

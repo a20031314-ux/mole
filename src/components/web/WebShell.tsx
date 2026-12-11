@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
+import { logoFor } from "@/lib/brandLogo";
+import { BrandMark } from "../BrandMark";
 
 /**
  * 웹 공개 페이지 틀(서버 화면): 가게 색을 얹고, 위에 가게 이름 · 프로젝트 찾기 · 앱 받기 · 로그인.
@@ -21,12 +23,14 @@ export function WebShell({
   search?: { q: string; hidden: Record<string, string> };
   children: React.ReactNode;
 }) {
+  const logo = logoFor(config.name);
   const style = Object.fromEntries(Object.entries(config.colors).map(([k, v]) => [`--${k}`, v])) as React.CSSProperties;
   return (
     <div style={style} className="min-h-dvh bg-night text-ink">
       <header className="sticky top-0 z-10 border-b border-line bg-night/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
-          <Link href={home} className="shrink-0 text-[21px] font-bold tracking-tight">
+          <Link href={home} className="flex shrink-0 items-center gap-2 text-[21px] font-bold tracking-tight">
+            {logo && <BrandMark src={logo.mark} size={28} />}
             {config.name}
           </Link>
           {search && (

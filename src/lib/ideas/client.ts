@@ -223,6 +223,7 @@ export const roomApi = {
   messages: (id: string, since: number) => call<{ messages: RoomMessageView[] }>("room.messages", { id, since }),
   say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
   demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
+  auto: (id: string, rebuild = false) => call<{ ok: true }>("room.auto", { id, rebuild }),
   setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; auth?: SetupAuth; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
   /** 명령 만들기(할 일 + 스레드). agent면 @claude — issueUrl을 열어 GitHub에 올린다. */
   addCommand: (id: string, input: { text: string; title?: string; from?: string; agent: boolean; area?: string; assignee?: string }) =>

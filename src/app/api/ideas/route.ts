@@ -61,8 +61,9 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
+import { runAutoSetupLater, runAutoSyncLater } from "@/lib/server/roomAutoLater";
+import { autoCanRun, githubLinks, syncCheckDue } from "@/lib/ideas/setup";
 import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, taskForBranch, type Room, type RoomTask, type StructureScreenView } from "@/lib/ideas/room";
-import { githubLinks } from "@/lib/ideas/setup";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
@@ -89,6 +90,8 @@ import {
 import { addRequest, likeRequest, listRequests, markTried, mergeRequest, pinRequest, readTried, setRequestStatus, takeRequest } from "@/lib/server/requestStore";
 
 export const dynamic = "force-dynamic";
+// 저장소 자동 준비(AI 구조도 만들기)가 응답 뒤 after()에서 돈다 — 몇 분까지.
+export const maxDuration = 300;
 
 /**
  * 아이디어·사람 찾기(`ideas` 모듈). 로그인 필요.
@@ -126,6 +129,7 @@ export const dynamic = "force-dynamic";
  *   room.structure.url { id, url }  구조도 원본("self" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
  *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
+ *   room.auto { id, rebuild? }        저장소 자동 준비 다시(데모 찾기·구조도 — rebuild면 구조도를 새로 만듦). 응답 뒤에 돌고 방의 setup.auto로 상태
  *   room.setup { id, agent?, model?, skip? }  시작 단계: 에이전트("claude"·"none")·모델·코드 없는 프로젝트로 접기
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
@@ -812,6 +816,10 @@ async function handlePOST(request: NextRequest) {
       // 이 서비스 자신의 구조도면 이 가게에서 켜진 모듈만.
       const enabled = config.modules as Record<string, boolean>;
       const on = (id: string | null) => !id || Boolean(enabled[id]);
+      // 저장소는 있는데 자동 준비를 한 번도 안 돈 방(이 기능 전에 저장소를 적은 방) — 한 번 돌림.
+      if (room.repo && room.setup.auto.state === "") runAutoSetupLater(card.id);
+      // 웹훅이 없어도 바뀐 코드가 구조도에 반영되게 — 10분에 한 번 새 커밋 확인.
+      else if (room.repo && room.structureUrl === "auto" && syncCheckDue(room.setup.auto, Date.now())) runAutoSyncLater(card.id);
       const structure = cached
         ? room.structureUrl === "self"
           ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }
@@ -908,7 +916,19 @@ async function handlePOST(request: NextRequest) {
       return done(await setAreaPaths(card.id, str(body.roleId), body.paths));
     }
     if (action === "room.github") return done(await setGithubLogin(card.id, me, body.login));
-    if (action === "room.repo") return done(await setRepo(card.id, body.repo));
+    if (action === "room.repo") {
+      const before = (await readRoom(card.id)).repo;
+      const saved = await setRepo(card.id, body.repo);
+      if (saved.ok && saved.value.repo && saved.value.repo.toLowerCase() !== before.toLowerCase()) runAutoSetupLater(card.id);
+      return done(saved);
+    }
+    if (action === "room.auto") {
+      const room = await readRoom(card.id);
+      if (!room.repo) return bad(request, "NO_REPO");
+      if (!autoCanRun(room.setup.auto, now)) return jsonWithCors(request, { ok: true });
+      runAutoSetupLater(card.id, body.rebuild === true);
+      return jsonWithCors(request, { ok: true });
+    }
     if (action === "room.rotate") return done(await rotateSecret(card.id));
     if (action === "room.structure.url") {
       const saved = await setStructureUrl(card.id, body.url);
