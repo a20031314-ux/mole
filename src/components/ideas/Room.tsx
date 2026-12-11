@@ -209,6 +209,14 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
     };
   }, [id, version]);
 
+  // 저장소 자동 준비(데모 찾기·구조도 만들기)가 도는 동안 5초마다 방을 다시 읽음.
+  const autoRunning = view?.room.setup.auto.state === "running";
+  useEffect(() => {
+    if (!autoRunning) return;
+    const timer = setInterval(reload, 5000);
+    return () => clearInterval(timer);
+  }, [autoRunning, reload]);
+
   // 대화는 5초마다 새 것만.
   const lastAt = messages.at(-1)?.at ?? 0;
   const chatOpen = section === "chat" || (wide && side === "chat");
@@ -608,7 +616,7 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
   const [login, setLogin] = useState(view.room.github[view.me] ?? "");
   const [repo, setRepo] = useState(view.room.repo);
   const [paths, setPaths] = useState<Record<string, string>>(Object.fromEntries(view.card.roles.map((r) => [r.id, (view.room.paths[r.id] ?? []).join("\n")])));
-  const [structure, setStructure] = useState(view.room.structureUrl === "self" ? "" : view.room.structureUrl);
+  const [structure, setStructure] = useState(view.room.structureUrl === "self" || view.room.structureUrl === "auto" ? "" : view.room.structureUrl);
 
   const webLink = typeof window === "undefined" ? "" : new URL(withTenantQuery(apiUrl(`/w/${id}`)), window.location.href).toString();
   const creator = view.card.creator === view.me;
@@ -671,7 +679,14 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
         <h3 className="text-[13px] text-muted">구조도</h3>
         {view.room.structureUrl ? (
           <div className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 truncate text-[14px]">{view.room.structureUrl === "self" ? view.card.title : view.room.structureUrl}</span>
+            <span className="min-w-0 flex-1 truncate text-[14px]">
+              {view.room.structureUrl === "self" ? view.card.title : view.room.structureUrl === "auto" ? `${view.room.repo} · ${view.room.setup.auto.source === "ai" ? "AI" : "structure.json"}` : view.room.structureUrl}
+            </span>
+            {view.room.structureUrl === "auto" && (
+              <button className="shrink-0 text-[13px] text-marigold" disabled={busy || view.room.setup.auto.state === "running"} onClick={() => run(() => roomApi.auto(id, true))}>
+                {view.room.setup.auto.state === "running" ? "만드는 중" : "다시 만들기"}
+              </button>
+            )}
             <button className="shrink-0 text-[13px] text-muted" disabled={busy} onClick={() => run(() => roomApi.structureUrl(id, ""))}>
               끊기
             </button>
@@ -680,6 +695,11 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
           <>
             <input className={inputClass} value={structure} onChange={(e) => setStructure(e.target.value)} placeholder="https://raw.githubusercontent.com/…/structure.json" />
             <div className="flex gap-2">
+              {view.room.repo && (
+                <Button tone="quiet" className="h-10" disabled={busy} onClick={() => run(() => roomApi.auto(id, true))}>
+                  저장소에서
+                </Button>
+              )}
               <Button tone="quiet" className="h-10 flex-1" disabled={busy || !structure.trim()} onClick={() => run(() => roomApi.structureUrl(id, structure))}>
                 가져오기
               </Button>

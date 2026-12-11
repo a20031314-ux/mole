@@ -4,9 +4,10 @@
  * 새 방에서 소프트웨어 프로젝트를 갖추는 순서: ① 편집 환경 → ② 저장소 → ③ 데모 → ④ 구조도.
  * 단계마다 "끝났는지"는 사람이 누르는 게 아니라 방 상태로 판단한다(자동 확인):
  *   ① 에이전트를 골랐음(Claude Code 또는 없음)
- *   ② 저장소를 적었고 그 저장소의 웹훅 이벤트(ping 등)를 한 번이라도 받았음
- *   ③ 데모 주소가 있음(직접 적거나, 웹훅이 Production 배포 성공을 받아 채움)
- *   ④ 구조도를 한 번이라도 가져왔음
+ *   ② 저장소를 적었고 서버가 GitHub API로 읽었거나(repoOkAt) 그 저장소의 웹훅 이벤트를 받았음(hookAt)
+ *   ③ 데모 주소가 있음(직접 적거나, 자동: 저장소 홈페이지 → Production 배포 주소, 웹훅의 Production 배포 성공)
+ *   ④ 구조도를 한 번이라도 가져왔음(자동: 저장소의 structure.json, 없으면 AI가 코드를 읽어 생성 — roomAuto.ts)
+ * 저장소를 적으면 서버가 ②③④를 알아서 한다(auto). 웹훅은 PR·미리보기 추적용(선택).
  * "코드 없는 프로젝트"(skip)면 시작 카드를 접는다. 설정 ⋯에서 다시 켤 수 있다.
  *
  * 에이전트 편집 환경은 저장소 안에서 돈다(Claude Code GitHub Actions — 이슈·PR에서 @claude).
@@ -25,9 +26,31 @@ export type RoomSetup = {
   hookAt: number;
   /** 코드 없는 프로젝트 — 시작 카드 접기. */
   skip: boolean;
+  /** 서버가 GitHub API로 저장소를 처음 읽은 시각. 0 = 아직. */
+  repoOkAt: number;
+  /** 저장소 자동 준비(데모 찾기·구조도 만들기) 상태. */
+  auto: AutoState;
 };
 
-export const emptySetup = (): RoomSetup => ({ agent: "", model: "claude-sonnet-5-5", hookAt: 0, skip: false });
+export type AutoPhase = "" | "running" | "done" | "failed";
+export type AutoState = {
+  state: AutoPhase;
+  at: number;
+  /** 마지막 실패 이유(REPO_NO_ACCESS · AI_NOT_SET · AI_LIMIT · AI_FAILED · STRUCTURE_EMPTY). 데모를 못 찾은 것은 실패가 아님. */
+  error: string;
+  /** 구조도 출처: file = 저장소의 structure.json, ai = 코드를 읽어 생성. */
+  source: "" | "file" | "ai";
+  /** 데모 출처: homepage = 저장소 홈페이지, deploy = Production 배포. */
+  demo: "" | "homepage" | "deploy";
+};
+
+export const emptyAuto = (): AutoState => ({ state: "", at: 0, error: "", source: "", demo: "" });
+export const emptySetup = (): RoomSetup => ({ agent: "", model: "claude-sonnet-5-5", hookAt: 0, skip: false, repoOkAt: 0, auto: emptyAuto() });
+
+/** 자동 준비를 (다시) 돌려도 되나 — 돌고 있는 중이면 5분 동안은 겹치지 않게. */
+export function autoCanRun(auto: AutoState, now: number): boolean {
+  return auto.state !== "running" || now - auto.at > 5 * 60_000;
+}
 
 export type SetupStep = "agent" | "repo" | "demo" | "structure";
 export const SETUP_STEPS: readonly SetupStep[] = ["agent", "repo", "demo", "structure"];
@@ -38,7 +61,7 @@ type SetupInput = { setup: RoomSetup; repo: string; demoUrl: string; structureUr
 export function setupState(room: SetupInput): Record<SetupStep, boolean> {
   return {
     agent: room.setup.agent !== "",
-    repo: Boolean(room.repo) && room.setup.hookAt > 0,
+    repo: Boolean(room.repo) && (room.setup.hookAt > 0 || room.setup.repoOkAt > 0),
     demo: Boolean(room.demoUrl),
     structure: Boolean(room.structureUrl) && room.hasStructure,
   };
