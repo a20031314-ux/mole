@@ -1574,6 +1574,56 @@
       ]
     },
     {
+      "id": "iap",
+      "label": "앱 안 결제(스토어 구독·상품)",
+      "summary": "앱 안 디지털 상품을 Google Play·App Store 결제로, 서버가 권한 확인",
+      "description": "앱 안 결제 — 스토어 빌드에서 디지털 상품(구독·포인트·잠금 해제)을 Google Play·App Store 결제로(RevenueCat). 서버가 RevenueCat에서 직접 확인, 한 번 산 것은 거래마다 한 번 지급. 웹은 pay(PG).",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "iap.status",
+          "name": "status",
+          "label": "status",
+          "args": "",
+          "result": "{ configured, test, entitlements: [{ id, productId, expiresAt }] | null }",
+          "note": "null = 지금 알 수 없음(키 없음·RevenueCat 장애)",
+          "admin": false
+        },
+        {
+          "id": "iap.claim",
+          "name": "claim",
+          "label": "claim",
+          "args": "",
+          "result": "{ configured, test, purchases: [{ transactionId, productId, purchasedAt, sandbox }] | null }",
+          "note": "",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/iap/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/iap/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/iapStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/iap/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/iapStore.test.ts"
+        }
+      ]
+    },
+    {
       "id": "comp",
       "label": "대회(대진표·순위표)",
       "summary": "토너먼트·리그 대진, 결과 입력, 공개 순위표",
