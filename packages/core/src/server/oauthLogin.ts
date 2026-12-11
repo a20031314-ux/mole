@@ -1,6 +1,6 @@
 import { createPublicKey, randomBytes, verify as verifySignature, type JsonWebKey } from "node:crypto";
 import { kvDelete, kvGetJson, kvSetJson } from "./kv.ts";
-import type { OAuthProvider } from "../account/shared.ts";
+import { cleanBirth, type Birth, type OAuthProvider } from "../account/shared.ts";
 
 /**
  * 바깥 로그인(웹): Apple · 카카오 · GitHub. 주소를 그쪽으로 옮겼다가 우리 콜백으로 돌아온다.
@@ -17,6 +17,7 @@ import type { OAuthProvider } from "../account/shared.ts";
  * 키(환경 변수)
  *   APPLE_CLIENT_ID     Apple Services ID(웹 로그인용 식별자). id_token만 확인하므로 비밀 키(.p8)는 필요 없다.
  *   KAKAO_REST_API_KEY  카카오 앱 REST API 키 (+ 선택 KAKAO_CLIENT_SECRET)
+ *                       동의항목에 생일·출생 연도를 켜 두면 첫 로그인 때 함께 묻고, 받은 값으로 생일을 미리 채운다(scope를 따로 보내지 않음 — 콘솔 설정을 따름).
  *   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET  GitHub OAuth App
  * 콜백 주소: <사이트>/api/account/oauth/<apple|kakao|github> — 각 콘솔에 그대로 등록.
  */
@@ -106,7 +107,7 @@ export async function takeOAuthState(state: unknown, provider: OAuthProvider): P
   return row.provider === provider ? row : null;
 }
 
-export type OAuthIdentity = { sub: string; email: string | null; name: string | null; label: string };
+export type OAuthIdentity = { sub: string; email: string | null; name: string | null; label: string; birth?: Birth | null };
 
 // ── Apple ─────────────────────────────────────────────────────
 
@@ -198,7 +199,16 @@ export async function kakaoIdentity(code: string, redirectUri: string): Promise<
 
 type KakaoUser = {
   id?: unknown;
-  kakao_account?: { email?: unknown; is_email_valid?: unknown; is_email_verified?: unknown; profile?: { nickname?: unknown } };
+  kakao_account?: {
+    email?: unknown;
+    is_email_valid?: unknown;
+    is_email_verified?: unknown;
+    profile?: { nickname?: unknown };
+    /** 동의항목 "생일"(MMDD)·"출생 연도"(YYYY, 비즈 앱만) — 콘솔에서 켜고 사람이 동의했을 때만 온다. */
+    birthday?: unknown;
+    birthday_type?: unknown;
+    birthyear?: unknown;
+  };
   properties?: { nickname?: unknown };
 };
 
@@ -207,7 +217,10 @@ export function readKakaoUser(user: KakaoUser): OAuthIdentity | null {
   const account = user.kakao_account ?? {};
   const email = account.is_email_valid === true && account.is_email_verified === true && typeof account.email === "string" ? account.email.trim().toLowerCase() : null;
   const nickname = typeof account.profile?.nickname === "string" ? account.profile.nickname : typeof user.properties?.nickname === "string" ? user.properties.nickname : null;
-  return { sub: String(user.id), email, name: nickname, label: nickname ?? "" };
+  // 음력 생일은 양력으로 바꾸지 않고 버린다(해마다 날짜가 달라짐).
+  const solar = account.birthday_type === undefined || account.birthday_type === "SOLAR";
+  const birth = cleanBirth(account.birthyear, solar ? account.birthday : undefined);
+  return { sub: String(user.id), email, name: nickname, label: nickname ?? "", birth };
 }
 
 // ── GitHub ────────────────────────────────────────────────────

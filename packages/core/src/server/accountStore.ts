@@ -12,6 +12,7 @@ import {
   RECOVERY_ALPHABET,
   RECOVERY_LENGTH,
   isReservedHandle,
+  type Birth,
   type OAuthProvider,
   EMAIL_CODE_LENGTH,
   EMAIL_CODE_TTL_SECONDS,
@@ -61,6 +62,8 @@ export type AccountRecord = {
   /** 복구 코드 해시(지금 것 하나)와 만든 시각. */
   recoveryHash?: string | null;
   recoveryAt?: string | null;
+  /** 생일(카카오가 준 것 또는 본인이 넣은 것). */
+  birth?: Birth | null;
   /** 등록한 패스키 수(passkeyStore가 고침). */
   passkeys?: number;
   /** hidden: 사람 목록에서 숨김(없으면 보임). */
@@ -137,6 +140,7 @@ export async function toPublic(record: AccountRecord): Promise<PublicAccount> {
     links: Object.fromEntries(Object.entries(record.links ?? {}).map(([provider, link]) => [provider, link?.label ?? ""])),
     passkeys: record.passkeys ?? 0,
     recoveryAt: record.recoveryAt ?? null,
+    birth: record.birth ?? null,
     profile: {
       nickname: record.profile.nickname,
       bio: record.profile.bio,
@@ -153,7 +157,7 @@ export type LoginIdentity =
   | { kind: "google"; sub: string; email: string | null; name: string | null }
   | { kind: "email"; email: string }
   /** 바깥 로그인(apple·kakao·github). email은 그쪽이 확인한 것만. label은 연결 목록에 보일 이름. */
-  | { kind: OAuthProvider; sub: string; email: string | null; name: string | null; label: string };
+  | { kind: OAuthProvider; sub: string; email: string | null; name: string | null; label: string; birth?: Birth | null };
 
 /**
  * 로그인한 신원으로 계정을 찾거나 만든다.
@@ -197,6 +201,13 @@ export async function findOrCreateAccount(
       await kvSetJson(emailKey(email), existing.id);
       changed = true;
     }
+    if (identity.kind !== "google" && identity.kind !== "email" && identity.birth) {
+      const merged = fillBirth(existing.birth, identity.birth);
+      if (merged !== existing.birth) {
+        existing.birth = merged;
+        changed = true;
+      }
+    }
     if (changed) await kvSetJson(accountKey(existing.id), existing);
     return { account: existing, created: false };
   }
@@ -211,7 +222,7 @@ export async function findOrCreateAccount(
     email,
     googleSub: identity.kind === "google" ? identity.sub : null,
     ...(identity.kind !== "google" && identity.kind !== "email"
-      ? { links: { [identity.kind]: { sub: identity.sub, label: identity.label, at: now.toISOString() } } }
+      ? { links: { [identity.kind]: { sub: identity.sub, label: identity.label, at: now.toISOString() } }, birth: identity.birth ?? null }
       : {}),
     profile: {
       nickname: identity.kind !== "email" ? defaultNickname(identity.name) : "",
@@ -329,6 +340,21 @@ export async function redeemRecoveryCode(code: string): Promise<AccountRecord | 
 /** 계정 줄 저장(다른 저장소가 계정 줄의 한 칸을 고칠 때 — passkeyStore). */
 export async function writeAccount(record: AccountRecord): Promise<void> {
   await kvSetJson(accountKey(record.id), record);
+}
+
+/** 비어 있는 칸만 채운다(사람이 넣은 값을 덮지 않음). 바뀐 게 없으면 같은 객체. */
+export function fillBirth(current: Birth | null | undefined, given: Birth): Birth | null {
+  const year = current?.year ?? given.year;
+  const monthDay = current?.monthDay ?? given.monthDay;
+  if (current && current.year === year && current.monthDay === monthDay) return current;
+  return year === null && monthDay === null ? (current ?? null) : { year, monthDay };
+}
+
+/** 본인이 넣은 생일(빈 값이면 지움). */
+export async function saveBirth(record: AccountRecord, birth: Birth | null): Promise<AccountRecord> {
+  const updated: AccountRecord = { ...record, birth };
+  await kvSetJson(accountKey(record.id), updated);
+  return updated;
 }
 
 function defaultNickname(name: string | null): string {

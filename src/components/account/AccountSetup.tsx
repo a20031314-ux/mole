@@ -8,16 +8,17 @@ import {
   fetchAuthConfig,
   passkeySupported,
   registerPasskey,
+  saveBirth,
   saveHandle,
   startOAuth,
   type HandleCheck,
 } from "@community/core/account/client.ts";
 import { HANDLE_MAX, normalizeHandle, type OAuthProvider, type PublicAccount } from "@community/core/account/shared.ts";
-import { Button, ErrorLine } from "../ui";
+import { Button, ErrorLine, Field, inputClass } from "../ui";
 import { FingerprintIcon } from "./FingerprintIcon";
 
 /**
- * 계정 지키기(손님으로 시작한 뒤): 아이디(@핸들) → 지문·얼굴(패스키) → 복구 코드·예비 로그인.
+ * 계정 지키기(손님으로 시작한 뒤): 아이디(@핸들) → 생일(빈 칸이 있을 때만, 카카오가 준 값은 미리 채움) → 지문·얼굴(패스키) → 복구 코드·예비 로그인.
  * 앱이 첫 화면 다음에 띄운다(예: 핸들이 없는 계정). 패스키를 못 쓰는 기기는 그 단계를 건너뛴다.
  * 각 단계는 따로도 쓴다(LoginManage의 아이디 바꾸기 = HandleStep).
  */
@@ -31,7 +32,8 @@ export function AccountSetup({
   onHandleSaved?: () => void;
   onDone: () => void;
 }) {
-  const [picked, setStep] = useState<"handle" | "passkey" | "recovery">(account.handle ? "passkey" : "handle");
+  const birthDone = Boolean(account.birth?.year && account.birth.monthDay);
+  const [picked, setStep] = useState<"handle" | "birth" | "passkey" | "recovery">(account.handle ? (birthDone ? "passkey" : "birth") : "handle");
   const [canPasskey, setCanPasskey] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -52,9 +54,15 @@ export function AccountSetup({
             submitLabel="다음"
             onSaved={() => {
               onHandleSaved?.();
-              setStep("passkey");
+              setStep(birthDone ? "passkey" : "birth");
             }}
           />
+        </>
+      )}
+      {step === "birth" && (
+        <>
+          <h1 className="mb-8 font-serif text-[32px] leading-tight">생일</h1>
+          <BirthStep account={account} submitLabel="다음" onDone={() => setStep("passkey")} skippable />
         </>
       )}
       {step === "passkey" && canPasskey && <PasskeyStep onDone={() => setStep("recovery")} />}
@@ -154,6 +162,87 @@ export function HandleStep({
       <Button className="mt-auto w-full" disabled={busy || !(state === "ok" || state === "mine")}>
         {submitLabel}
       </Button>
+    </form>
+  );
+}
+
+/** 생일: 태어난 해 · 월 · 일. 바깥 로그인이 준 값은 미리 채워져 있다. 본인만 보인다. */
+export function BirthStep({
+  account,
+  submitLabel = "저장",
+  skippable = false,
+  onDone,
+}: {
+  account: PublicAccount;
+  submitLabel?: string;
+  skippable?: boolean;
+  onDone: () => void;
+}) {
+  const thisYear = new Date().getFullYear();
+  const given = account.birth ?? null;
+  const [year, setYear] = useState<string>(given?.year ? String(given.year) : "");
+  const [month, setMonth] = useState<string>(given?.monthDay ? String(Number(given.monthDay.slice(0, 2))) : "");
+  const [day, setDay] = useState<string>(given?.monthDay ? String(Number(given.monthDay.slice(2))) : "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const days = month ? new Date(Date.UTC(Number(year) || 2000, Number(month), 0)).getUTCDate() : 31;
+  const ready = Boolean(year || (month && day)) && !(month && !day) && !(day && !month);
+
+  return (
+    <form
+      className="flex flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setBusy(true);
+        setError(null);
+        const monthDay = month && day ? `${month.padStart(2, "0")}${day.padStart(2, "0")}` : null;
+        saveBirth(year ? Number(year) : null, monthDay)
+          .then(onDone)
+          .catch(setError)
+          .finally(() => setBusy(false));
+      }}
+    >
+      <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-3">
+        <Field label="해">
+          <select className={inputClass} value={year} onChange={(e) => setYear(e.target.value)}>
+            <option value="">—</option>
+            {Array.from({ length: 100 }, (_, i) => thisYear - 10 - i).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="월">
+          <select className={inputClass} value={month} onChange={(e) => setMonth(e.target.value)}>
+            <option value="">—</option>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="일">
+          <select className={inputClass} value={Number(day) > days ? "" : day} onChange={(e) => setDay(e.target.value)}>
+            <option value="">—</option>
+            {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <ErrorLine error={error} />
+      <Button className="mt-auto w-full" disabled={busy || !ready}>
+        {submitLabel}
+      </Button>
+      {skippable && (
+        <button type="button" className="mt-3 py-2 text-[14px] text-muted" onClick={onDone}>
+          나중에
+        </button>
+      )}
     </form>
   );
 }

@@ -144,7 +144,7 @@ test("Apple id_token 내용: 발급자·대상·만료·nonce가 맞아야 하�
 test("카카오 사용자: 확인된 이메일만, 닉네임은 이름·보일 이름으로", () => {
   assert.deepEqual(
     oauth.readKakaoUser({ id: 42, kakao_account: { email: "K@ex.com", is_email_valid: true, is_email_verified: true, profile: { nickname: "모래" } } }),
-    { sub: "42", email: "k@ex.com", name: "모래", label: "모래" },
+    { sub: "42", email: "k@ex.com", name: "모래", label: "모래", birth: null },
   );
   assert.equal(oauth.readKakaoUser({ id: 42, kakao_account: { email: "k@ex.com", is_email_valid: true, is_email_verified: false } })?.email, null);
   assert.equal(oauth.readKakaoUser({}), null);
@@ -277,4 +277,31 @@ test("패스키: 계정을 지우면 패스키도 사라진다", async () => {
   const start = await passkeys.loginOptions(ctx);
   assert.ok(!("error" in start));
   assert.deepEqual(await passkeys.loginWithPasskey(start.challengeId, device.login(start.options.challenge), ctx), { error: "PASSKEY_UNKNOWN" });
+});
+
+// ── 생일 ─────────────────────────────────────────────────────
+
+test("생일: 모양 검사·만 나이, 카카오 값(양력만)으로 빈 칸만 채움", async () => {
+  const now = new Date(2026, 11, 11);
+  assert.deepEqual(shared.cleanBirth(1999, "0315", now), { year: 1999, monthDay: "0315" });
+  assert.deepEqual(shared.cleanBirth("2000", "0229", now), { year: 2000, monthDay: "0229" });
+  assert.deepEqual(shared.cleanBirth(2001, "0229", now), { year: 2001, monthDay: null });
+  assert.deepEqual(shared.cleanBirth(null, "1231", now), { year: null, monthDay: "1231" });
+  assert.equal(shared.cleanBirth(1800, "1340", now), null);
+  assert.equal(shared.ageOf({ year: 2000, monthDay: "1211" }, now), 26);
+  assert.equal(shared.ageOf({ year: 2000, monthDay: "1212" }, now), 25);
+  assert.equal(shared.ageOf({ year: 2000, monthDay: null }, now), null);
+
+  const kakao = oauth.readKakaoUser({ id: 77, kakao_account: { birthday: "0315", birthday_type: "SOLAR", birthyear: "1999" } });
+  assert.deepEqual(kakao?.birth, { year: 1999, monthDay: "0315" });
+  assert.deepEqual(oauth.readKakaoUser({ id: 77, kakao_account: { birthday: "0315", birthday_type: "LUNAR" } })?.birth, null);
+  assert.deepEqual(oauth.readKakaoUser({ id: 77, kakao_account: { birthday: "0315" } })?.birth, { year: null, monthDay: "0315" });
+
+  // 처음: 카카오가 월일만 → 본인이 해를 넣음 → 다음 로그인 때 카카오 값이 덮지 않음
+  const first = await store.findOrCreateAccount({ kind: "kakao", sub: "b1", email: null, name: null, label: "", birth: { year: null, monthDay: "0315" } }, "");
+  assert.deepEqual(first.account.birth, { year: null, monthDay: "0315" });
+  const mine = await store.saveBirth(first.account, { year: 1998, monthDay: "0316" });
+  const again = await store.findOrCreateAccount({ kind: "kakao", sub: "b1", email: null, name: null, label: "", birth: { year: 1999, monthDay: "0315" } }, "");
+  assert.deepEqual(again.account.birth, mine.birth);
+  assert.deepEqual(store.fillBirth({ year: null, monthDay: "0315" }, { year: 1999, monthDay: "0101" }), { year: 1999, monthDay: "0315" });
 });
