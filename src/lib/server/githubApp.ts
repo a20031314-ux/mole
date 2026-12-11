@@ -72,7 +72,13 @@ let cached: { token: string; until: number } | null = null;
 export async function hostToken(env: Record<string, string | undefined> = process.env): Promise<string | null> {
   if (!hostingReady(env)) return null;
   if (cached && cached.until > Date.now()) return cached.token;
-  const jwt = appJwt(env);
+  let jwt: string;
+  try {
+    jwt = appJwt(env);
+  } catch (error) {
+    console.error("[githubApp] GITHUB_APP_PRIVATE_KEY를 읽지 못함", error instanceof Error ? error.message : error);
+    return null;
+  }
   const install = await githubCall<{ id: number }>(jwt, `/orgs/${encodeURIComponent(hostOrg(env))}/installation`, { bearer: true });
   if (!install.ok) {
     console.error("[githubApp] installation", install.status, install.error);
