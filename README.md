@@ -3,7 +3,7 @@
 대학생 프로젝트 플랫폼. 아이디어로 사람을 모으고(사람 찾기·역할 자리), 프로젝트 방에서 요청·공개회의·후보 고르기(데모를 직접 써 보고 고름)로 같이 고친다. 자금(선구매·지분)은 웹에서만.
 
 이 저장소는 앱공방 엔진(`a20031314-ux/appgongbang-engine`)을 바탕으로 한 **mole 앱 저장소**다.
-- mole만의 것: 이름·앱 id·문구·켤 기능(`brand.config.ts`), 색(`src/brand.css`), mole 데모 씨앗(`scripts/ideas-demo-seed.py`·`scripts/ideas_demo_art.py`).
+- mole만의 것: 이름·앱 id·문구·켤 기능·로고 주소(`brand.config.ts`), 색·제목 글꼴(`src/brand.css` — 흑백 고대비), 로고·앱 아이콘(`public/brand/` 마크·로고 SVG와 아이콘 PNG, 파비콘 `src/app/icon.svg`·`favicon.ico`), mole 데모 씨앗(`scripts/ideas-demo-seed.py`·`scripts/ideas_demo_art.py`).
 - 범용 기능(모듈·코어)은 **엔진에서 먼저 고치고** 여기로 가져온다 — 다른 앱도 같은 모듈을 켤 수 있게.
   ```
   git fetch engine
@@ -123,7 +123,7 @@
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
 - **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`·`pay`·`comp`·`venture`·`ideas`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
 - **홈 화면 설치(웹앱)**: 화면이 가게 설정을 받으면 `<link rel="manifest">`·`apple-touch-icon`을 그 가게 주소로 걸고 `public/sw.js`(캐시 없는 최소 서비스 워커, 운영 빌드에서만)를 등록 → 안드로이드 크롬은 "앱 설치", 아이폰은 홈 화면에 추가하면 가게 이름·아이콘으로 설치(`src/lib/install.ts`). **`/install?t=<가게>`**는 네이버 플레이스·카톡·매장 QR에 거는 설치 안내: 앱 안 브라우저(네이버·카톡 등)면 바깥 브라우저로 다시 열기(안드로이드 크롬 intent·카톡 openExternal, iOS 네이버는 링크 복사 + Safari로 열기 단계), 크롬은 설치 버튼, Safari는 공유 → 홈 화면에 추가 단계. 앱(Capacitor) 안에서는 하지 않고, `/install`은 앱 빌드에서 뺌.
-- **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음.
+- **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음. 로고: `brand.config.ts` `logo`(마크 SVG·아이콘 PNG, `src/lib/brandLogo.ts`)가 있으면 PC 왼쪽 메뉴·웹 머리줄 이름 옆에 마크(`BrandMark`, 글자색으로 칠함), 아이콘 기본값도 그 PNG. 제목 글꼴(`font-serif`)은 `brand.css`의 `--font-display`가 있으면 그것(없으면 고운바탕).
 
 | 키 | 내용 | 수명 |
 |---|---|---|
@@ -255,7 +255,7 @@
 | `GET /api/billing/cron` | 결제일이 된 가게 결제(Vercel 크론, `CRON_SECRET`) |
 | `GET /api/tenant` | 지금 가게의 화면 설정(이름·설명·첫 화면 문구·색·켠 모듈·아이콘 버전), 로그인 없이 |
 | `GET /api/tenant/manifest` | 홈 화면 설치 설정(웹 앱 manifest: 가게 이름·색·시작 주소 `/?t=<가게>`·아이콘), 로그인 없이 |
-| `GET /api/tenant/icon?s=192\|512\|180` | 가게 아이콘 — 올린 것, 없으면 가게 색 바탕 + 영문 첫 글자(한글 이름이면 동그라미) |
+| `GET /api/tenant/icon?s=192\|512\|180` | 가게 아이콘 — 올린 것, 없으면 앱 로고 PNG(`brand.config.ts` `logo.icon`, 이름을 바꾼 가게는 빼고 — 그 주소로 302), 그것도 없으면 가게 색 바탕 + 영문 첫 글자(한글 이름이면 동그라미) |
 
 자세한 요청·응답은 각 `route.ts` 머리 주석에 있습니다.
 
@@ -350,10 +350,10 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 폴더
 
 ```
-brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능 (화이트라벨)
+brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능·로고 (화이트라벨)
 packages/core/src/                      공용 코어 — 계정·메시지·단체방·차단신고·인증·정지·저장소·라우트 (docs/CORE.md)
 src/
-  brand.css                             색
+  brand.css                             색·제목 글꼴(--font-display)
   app/
     page.tsx, layout.tsx, globals.css   화면 틀
     api/account/**  api/dm/  api/social/  api/verify/   코어 라우트를 다시 내보냄
