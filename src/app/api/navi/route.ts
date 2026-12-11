@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
 import { isOpsRequest } from "@community/core/server/opsAuth.ts";
-import { DEFAULT_TENANT, currentTenant } from "@community/core/server/tenant.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant } from "@community/core/server/tenantStore.ts";
 import { tenantRole } from "@community/core/server/staffStore.ts";
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
  *   ask { question, here?, hints? }    → { answer, places, left }   AI(Haiku)에게 자리 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌
  *                                        hints = 자리 id → 도움말 소제목(화면이 public/help에서 읽은 것, 지도에 있는 자리만 씀)
  *
- * 권한: 앱 화면 = 켠 모듈의 화면, 관리자 탭 = 내 역할로 볼 수 있는 탭(lib/roles.ts), 운영자 = 헤더 x-ops-key가 맞거나 기본 가게 주인.
+ * 권한: 앱 화면 = 켠 모듈의 화면, 관리자 탭 = 내 역할로 볼 수 있는 탭(lib/roles.ts), 운영자 = 헤더 x-ops-key가 맞을 때(운영자 화면에서 넣은 키 — 같은 탭이면 앱·관리자 화면의 말풍선도 싣는다).
  * 운영자 화면(x-ops-key)에서는 모듈이 꺼져 있어도 쓴다. 지갑 = 사람(user-<계정>), 계정 없이 운영자 키만이면 ops.
  */
 
@@ -31,11 +31,9 @@ const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(
 async function accessOf(request: NextRequest, accountId: string | null): Promise<Access> {
   const config = await currentTenantConfig();
   const screens = (structure.screens ?? []).filter((s) => !s.feature || config.modules[s.feature]).map((s) => s.id);
-  const tenantId = currentTenant();
-  const role = accountId ? await tenantRole(await readTenant(tenantId), accountId) : null;
+  const role = accountId ? await tenantRole(await readTenant(currentTenant()), accountId) : null;
   const admin = role ? adminTabsFor(role, config.modules, config.kind).map((t) => t.id) : [];
-  const ops = isOpsRequest(request) || (tenantId === DEFAULT_TENANT && role === "owner");
-  return { screens, admin, ops };
+  return { screens, admin, ops: isOpsRequest(request) };
 }
 
 async function handlePOST(request: NextRequest) {
