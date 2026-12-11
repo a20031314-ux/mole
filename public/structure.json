@@ -2833,6 +2833,12 @@
           "actions": []
         },
         {
+          "id": "ideas.help",
+          "label": "도움말",
+          "path": "src/components/Help.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.setuppane",
           "label": "방 시작 단계",
           "path": "src/components/ideas/SetupPane.tsx",
