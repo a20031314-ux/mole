@@ -25,6 +25,8 @@ export const brand = {
     /** 공동창업 프로젝트(선구매·지분·실적) — 웹에서만. pay가 필요. */
     venture: true,
     pay: true,
+    /** 이동식 에이전트 채팅 — 어느 화면에나 떠 있는 말풍선, 찾는 곳을 물으면 그 화면·칸을 열어 줌. */
+    navi: true,
     dating: false,
     meet: false,
   },
