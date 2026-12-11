@@ -129,6 +129,10 @@ const MESSAGES: Record<string, string> = {
   USERNAME_INVALID: "아이디는 영문·숫자 4~20자예요.",
   PASSWORD_WEAK: "비밀번호는 8자 이상이에요.",
   TOO_MANY_TRIES: "너무 많이 시도했어요. 잠시 뒤 다시 해 주세요.",
+  TOO_MANY_OPEN: "입금 기다리는 신청이 너무 많아요. 먼저 입금하거나 취소해 주세요.",
+  DEPOSIT_BUSY: "지금은 충전 신청이 밀려 있어요. 잠시 뒤 다시 해 주세요.",
+  DEPOSIT_OFF: "충전 신청이 꺼져 있어요.",
+  ALREADY_PAID: "이미 입금 확인한 신청이에요.",
   INVALID_EMAIL: "이메일 주소를 확인해 주세요.",
   WRONG_CODE: "코드가 맞지 않아요.",
   CODE_EXPIRED: "코드가 만료됐어요. 다시 받아 주세요.",
@@ -297,6 +301,9 @@ const MESSAGES: Record<string, string> = {
   KEYS_SECRET_MISSING: "키 금고 열쇠(KEYS_SECRET)가 없어요. 먼저 Vercel에 넣어 주세요.",
   ENV_ONLY: "이 키는 Vercel 환경 변수로만 넣어요.",
   UNKNOWN_KEY: "없는 키예요.",
+  CREDITS_SHORT: "크레딧이 모자라요.",
+  NAVI_AI_OFF: "AI가 꺼져 있어요.",
+  NAVI_AI_FAILED: "AI가 답하지 못했어요. 다시 눌러 주세요.",
 };
 
 export function errorText(error: unknown): string {

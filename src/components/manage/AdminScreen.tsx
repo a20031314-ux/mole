@@ -11,7 +11,8 @@ import type { ReportView } from "@/lib/server/manage";
 import type { PublicTenantConfig } from "@/lib/server/tenantConfig";
 import { BillingSummary, BrandForm, InstallForm, MemberList, PushForm, ReportList, Section, StaffForm, Tabs, UsageTable, type MemberRow, type PublicBilling, type PushPanel, type StaffView, type UsageMonth } from "./parts";
 import type { TenantRole } from "@community/core/server/staffStore.ts";
-import { can, ROLE_LABELS, type Area } from "@/lib/roles";
+import { can, ROLE_LABELS } from "@/lib/roles";
+import { adminTabsFor, isAdminTab, type AdminTab } from "@/lib/adminTabs";
 import { billingClientReady, issueBillingKey, takeReturnedBillingKey } from "@community/core/billing/client.ts";
 import { Button, ErrorLine } from "../ui";
 import { iconPath, installPath } from "@/lib/install";
@@ -22,14 +23,16 @@ import { BookAdmin } from "./BookAdmin";
 import { PayAdmin } from "./PayAdmin";
 import { AgentsAdmin } from "./AgentsAdmin";
 import { VentureAdmin } from "./VentureAdmin";
-import { INDUSTRIES, orderBy } from "@/lib/industry";
+import { INDUSTRIES } from "@/lib/industry";
+import { AgentChat } from "../navi/AgentChat";
+import { onNaviGo } from "@/lib/navi/client";
 
 /**
  * 가게 관리자 화면(/admin?t=<가게>): 학습(학습 모듈이 켜진 가게), 기록(기록 모듈), 프로젝트(공동창업 모듈), 브랜드 고치기, 회원·가게 안 정지, 신고 보기, 켠 모듈 보기.
  * 로그인은 앱(/?t=<가게>)에서 한 것을 같이 쓴다(같은 주소의 저장 토큰).
  */
 type Me = { tenant: TenantRecord; config: PublicTenantConfig; modules: ModuleDef[]; role: TenantRole };
-type Tab = "learn" | "record" | "comp" | "book" | "pay" | "venture" | "agents" | "brand" | "people" | "staff" | "push" | "reports" | "usage" | "billing";
+type Tab = AdminTab;
 
 const noSubscribe = () => () => {};
 
@@ -59,6 +62,9 @@ export function AdminScreen() {
   const [version, setVersion] = useState(0);
   const load = useCallback(async () => setVersion((v) => v + 1), []);
 
+  // 이동식 에이전트 채팅이 같은 화면 안에서 탭을 열 때.
+  useEffect(() => onNaviGo((go) => isAdminTab(go.tab) && setTab(go.tab)), []);
+
   useEffect(() => {
     if (!account || !tenant) return;
     let alive = true;
@@ -68,8 +74,12 @@ export function AdminScreen() {
         // 관리자 화면도 가게 색으로(brand.css 토큰).
         for (const [token, value] of Object.entries(next.config.colors)) document.documentElement.style.setProperty(`--${token}`, value);
         setMe((before) => {
-          // 처음 들어올 때만: 이 역할이 볼 수 있는 첫 탭(학습 → 기록 → 가게 꾸미기 → 회원 …).
-          if (!before) setTab(tabsFor(next)[0]?.id ?? "people");
+          // 처음 들어올 때만: 주소 `?tab=`(이동식 에이전트 채팅이 연 탭)이 볼 수 있는 탭이면 그것, 아니면 첫 탭(학습 → 기록 → 가게 꾸미기 → 회원 …).
+          if (!before) {
+            const shown = tabsFor(next);
+            const want = new URLSearchParams(window.location.search).get("tab");
+            setTab(shown.find((t) => t.id === want)?.id ?? shown[0]?.id ?? "people");
+          }
           return next;
         });
         setError(null);
@@ -291,6 +301,7 @@ export function AdminScreen() {
         </Section>
       )}
       {tab === "reports" && <Section title="신고">{reports === null ? <p className="text-muted">…</p> : <ReportList reports={reports} />}</Section>}
+      {me.config.modules.navi && <AgentChat where="admin" here={tab} />}
     </main>
   );
 }
@@ -304,26 +315,7 @@ function Center({ text, children }: { text: string; children?: React.ReactNode }
   );
 }
 
-const TAB_DEFS: { id: Tab; label: string; area: Area; module?: string }[] = [
-  { id: "learn", label: "학습", area: "learn", module: "learn" },
-  { id: "record", label: "기록", area: "record", module: "record" },
-  { id: "comp", label: "대회", area: "comp", module: "comp" },
-  { id: "book", label: "예약", area: "book.desk", module: "book" },
-  { id: "pay", label: "청구", area: "pay", module: "pay" },
-  { id: "venture", label: "프로젝트", area: "venture", module: "venture" },
-  { id: "agents", label: "AI 사용자", area: "agents", module: "agents" },
-  { id: "brand", label: "가게 꾸미기", area: "brand" },
-  { id: "people", label: "회원", area: "members" },
-  { id: "staff", label: "직원", area: "staff" },
-  { id: "push", label: "알림", area: "push" },
-  { id: "reports", label: "신고", area: "reports" },
-  { id: "usage", label: "사용량", area: "usage" },
-  { id: "billing", label: "결제", area: "billing" },
-];
-
-/** 켠 모듈 + 내 역할로 볼 수 있는 탭(src/lib/roles.ts), 업종 순서·숨김·이름(src/lib/industry.ts). */
+/** 켠 모듈 + 내 역할로 볼 수 있는 탭(src/lib/adminTabs.ts). */
 function tabsFor(me: Me): { id: Tab; label: string }[] {
-  const ui = INDUSTRIES[me.config.kind] ?? INDUSTRIES.default;
-  const shown = TAB_DEFS.filter((t) => (!t.module || me.config.modules[t.module]) && can(me.role, t.area) && !ui.adminHidden.includes(t.id));
-  return orderBy(shown, (t) => t.id, ui.adminTabs).map(({ id, label }) => ({ id, label: id === "people" ? ui.words.peopleTab : label }));
+  return adminTabsFor(me.role, me.config.modules, me.config.kind);
 }

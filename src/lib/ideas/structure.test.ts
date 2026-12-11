@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildStructure, localImports, parseActions, parseClient, parseModules, parseRenders, parseTabs, partLabel } from "../../../scripts/structure.ts";
+import { buildStructure, localImports, parseActions, parseClient, parseModules, parseRenders, parseTabs, partLabel, isOverlay } from "../../../scripts/structure.ts";
 
 test("모듈 목록·탭·동작 줄을 읽는다", () => {
   const mods = parseModules(`export const MODULES = [\n  {\n    id: "a",\n    label: "가",\n    summary: "요약",\n    requires: ["pay"],\n  },\n];`);
@@ -34,6 +34,10 @@ test("화면: 탭 → 컴포넌트 → 가져오는 화면 파일, 메서드 →
   assert.deepEqual(api, { "ideasApi.post": ["ideas.post"], "clubApi.home": ["club.home"], "clubApi.decide": ["club.approve", "club.kick"] });
   assert.equal(partLabel(`"use client";\n/**\n * 프로젝트 방(카드 멤버): 대화\n */`, "Room"), "프로젝트 방");
   assert.equal(partLabel(`/** 동호회 홈 탭: 가입 */`, "Club"), "동호회 홈");
+  assert.equal(partLabel(`/**\n * 사용자 화면 = 멤버가 아닌 사람이 보는 곳\n */`, "PublicProject"), "사용자 화면");
+  assert.equal(isOverlay(`<div className="fixed inset-0 z-40 flex">`), true);
+  assert.equal(isOverlay("<div className={`fixed inset-y-0 right-0 ${a}`}>"), true);
+  assert.equal(isOverlay(`<div className="fixed bottom-0 inset-x-0">`), false);
 });
 
 test("지금 엔진 코드에서 화면 구조가 나온다(아이디어 탭 안에 프로젝트 방)", () => {
@@ -43,4 +47,11 @@ test("지금 엔진 코드에서 화면 구조가 나온다(아이디어 탭 안
   assert.equal(ideas.open, "?tab=ideas");
   assert.ok(ideas.parts.some((p) => p.label === "프로젝트 방" && p.actions.includes("ideas.room.say")));
   assert.ok(ideas.parts[0].actions.includes("ideas.card.start"));
+  // 트리: 맨 위는 탭 화면 하나, 방은 그 밑 하위 화면, 회의는 방 밑
+  const byId = new Map(ideas.parts.map((p) => [p.id, p]));
+  assert.equal(ideas.parts.filter((p) => p.parent === null).length, 1);
+  assert.equal(byId.get("ideas.room")?.parent, "ideas.ideas");
+  assert.equal(byId.get("ideas.room")?.kind, "screen");
+  assert.equal(byId.get("ideas.meeting")?.parent, "ideas.room");
+  for (const p of ideas.parts) if (p.parent) assert.ok(ideas.parts.findIndex((q) => q.id === p.parent) < ideas.parts.indexOf(p), "부모가 앞에");
 });
