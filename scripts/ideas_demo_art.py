@@ -4,11 +4,13 @@ scripts/ideas-demo-seed.py가 카드 모양(card.look)에 넣는다. 그림을 P
 """
 import base64
 import os
-MARK = '<g transform="translate(14 12) scale(0.6)"><path d="M34 60 Q60 22 86 60 Z" fill="#F2B544"></path><path d="M60 93 V62" stroke="#F2B544" stroke-width="8" stroke-linecap="round"></path><path d="M22 86 Q60 116 98 86" fill="none" stroke="#F2B544" stroke-width="8" stroke-linecap="round"></path><circle cx="22" cy="86" r="11" fill="#F5EFE7"></circle><circle cx="60" cy="101" r="11" fill="#F5EFE7"></circle><circle cx="98" cy="86" r="11" fill="#F5EFE7"></circle></g>'
+# mole 카드 아이콘 = 앱 로고 마크(public/brand/mark.svg, 글자색을 따름 → 흰색)
+_MARK_SVG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "brand", "mark.svg"), encoding="utf-8").read()
+MARK = '<g color="#ffffff" transform="translate(50 50) scale(0.106)">' + _MARK_SVG[_MARK_SVG.index(">") + 1 : _MARK_SVG.rindex("</svg>")] + "</g>"
 ICONS = {
  "school": '<rect width="100" height="100" rx="22" fill="#2F4F78"></rect><rect x="24" y="26" width="52" height="40" rx="8" fill="#F5EFE7"></rect><path d="M36 64 L32 78 L48 64 Z" fill="#F5EFE7"></path><path d="M33 39 H67 M33 47 H67 M33 55 H55" stroke="#2F4F78" stroke-width="4" stroke-linecap="round"></path>',
  "book": '<rect width="100" height="100" rx="22" fill="#2F5D45"></rect><rect x="22" y="60" width="56" height="13" rx="3" fill="#F5EFE7"></rect><rect x="27" y="45" width="48" height="13" rx="3" fill="#C9E4C5"></rect><rect x="22" y="30" width="52" height="13" rx="3" fill="#F2B544"></rect>',
- "mole": '<rect x="1" y="1" width="98" height="98" rx="22" fill="#221B16" stroke="#4A3E34" stroke-width="2"></rect>' + MARK,
+ "mole": '<rect x="1" y="1" width="98" height="98" rx="22" fill="#000000" stroke="#2b2b2b" stroke-width="2"></rect>' + MARK,
  "schedule": '<rect width="100" height="100" rx="22" fill="#5B3A6E"></rect><rect x="24" y="27" width="52" height="48" rx="8" fill="#F5EFE7"></rect><rect x="24" y="27" width="52" height="13" rx="6" fill="#E3C8F0"></rect><path d="M38 59 l7 7 l14 -14" stroke="#5B3A6E" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>',
  "meal": '<rect width="100" height="100" rx="22" fill="#7A4A2A"></rect><path d="M22 52 H78 A28 28 0 0 1 22 52 Z" fill="#F5EFE7"></path><path d="M40 28 q4 6 0 12 M50 24 q4 6 0 12 M60 28 q4 6 0 12" stroke="#F2B544" stroke-width="4" fill="none" stroke-linecap="round"></path>',
 }

@@ -60,6 +60,8 @@ test("전체 구조도: 화면 → 기능 → 함께 쓰는 기능, 고르면 �
 test("데모에서 화면 열기 주소: 가게 쿼리는 두고 탭만 덮어쓴다", () => {
   assert.equal(demoAddress("https://a.app/?t=shop", "?tab=ideas"), "https://a.app/?t=shop&tab=ideas");
   assert.equal(demoAddress("https://a.app/?tab=me", "?tab=venture"), "https://a.app/?tab=venture");
+  assert.equal(demoAddress("https://a.app/?t=shop", "/settings"), "https://a.app/settings?t=shop");
+  assert.equal(demoAddress("https://a.app/", "/m?x=1"), "https://a.app/m?x=1");
   assert.equal(demoAddress("https://a.app/x", ""), "https://a.app/x");
   assert.equal(demoAddress("이상한 주소", "?tab=me"), "이상한 주소");
 });

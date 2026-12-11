@@ -3,6 +3,7 @@
 
 @import "../brand.css";
 
+/* 제목 글꼴: 앱이 brand.css에 --font-display를 두면 그것, 없으면 고운바탕. */
 @theme inline {
   --color-night: var(--night);
   --color-surface: var(--surface);
@@ -12,7 +13,7 @@
   --color-marigold: var(--marigold);
   --color-rose: var(--rose);
   --font-sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
-  --font-serif: "Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", serif;
+  --font-serif: var(--font-display, "Gowun Batang", "Nanum Myeongjo", "AppleMyungjo", serif);
 }
 
 html,

@@ -89,7 +89,7 @@ export const MODULES: readonly ModuleDef[] = [
     label: "아이디어·사람 찾기",
     summary: "아이디어 글·사람 찾기(태그 맞는 사람에게 바로 알림), 역할 자리로 팀 모으기",
     billing: "monthly",
-    keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
+    keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "IDEAS_STRUCT_MODEL", "GITHUB_TOKEN", "ANTHROPIC_API_BASE"],
   },
   {
     id: "venture",

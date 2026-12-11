@@ -13,7 +13,13 @@ export const brand = {
   /** 안드로이드·iOS 앱 id. 첫 업로드 전에 정한다. */
   appId: "com.a20031314.mole",
   /** 휴대폰 상단 막대 색 — src/brand.css의 --night와 같게. */
-  themeColor: "#15110E",
+  themeColor: "#000000",
+  /**
+   * 로고(lib/brandLogo.ts) — 마크 SVG와 앱 아이콘 PNG 앞부분(public/brand/icon-192·512·180.png).
+   * 원본: 사용자가 준 흑백 로고(테 + 고리 셋 + 가운데 점, 아래 "mole"). 마크·글자 모두 벡터(public/brand/logo.svg).
+   * 파비콘은 src/app/icon.svg·favicon.ico(작은 크기용 굵은 선).
+   */
+  logo: { mark: "/brand/mark.svg", icon: "/brand/icon" },
   /** 로그인 첫 화면 큰 글(줄마다 하나). */
   headline: ["mole"],
   /** 로그인 끄기(손님 모드): 로그인 화면 없이 기기마다 손님 계정을 자동으로. 환경 변수 GUEST_LOGIN이 있으면 그것이 이긴다. */

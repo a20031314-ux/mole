@@ -30,6 +30,8 @@ import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
 import { RAIL_W, useWide } from "@/lib/wide";
+import { logoFor } from "@/lib/brandLogo";
+import { BrandMark } from "./BrandMark";
 
 type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
 /** PC 넓은 화면에서 웹 페이지처럼 가로를 다 쓰는 탭(머리줄은 그 화면이 그림). */
@@ -89,6 +91,7 @@ export function App() {
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const wide = useWide();
+  const logo = logoFor(tenant.config.name);
   // 넓은 화면에서 머리줄·여러 열을 스스로 그리는 탭(가로를 다 씀).
   const page = wide && PAGE_TABS.includes(tab);
 
@@ -178,7 +181,12 @@ export function App() {
       className={wide ? "flex shrink-0 flex-col gap-1 border-r border-line px-3 py-6" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
       aria-label="탭"
     >
-      {wide && <p className="px-3 pb-5 font-serif text-[24px] text-marigold">{tenant.config.name}</p>}
+      {wide && (
+        <p className="flex items-center gap-2.5 px-3 pb-5 font-serif text-[24px] text-marigold">
+          {logo && <BrandMark src={logo.mark} size={30} />}
+          {tenant.config.name}
+        </p>
+      )}
       {TABS.map((t) => {
         const on = t.id === tab;
         return (
