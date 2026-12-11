@@ -12,6 +12,7 @@ import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { RoundPane } from "./Round";
 import { GroupTabs } from "./GroupTabs";
+import { HelpButton } from "../Help";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
@@ -27,7 +28,7 @@ import { useWide } from "@/lib/wide";
  *   의견:   요청 · 회의 · 대화
  *   만들기: 할 일 · 화면 · 기능 · 전체(구조도)   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
  *   기록:   결정·기여·타임라인
- * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
+ * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼. 그 왼쪽 "?"는 도움말(public/help/ideas.room.md, 지금 칸부터).
  * 시작 단계(편집 환경 → 저장소 → 데모 → 구조도, SetupPane)가 남은 방은 처음 열면 "시작"부터, 큰 칸 위에 "시작 n/4" 줄.
  * "코드 없는 프로젝트"로 접으면 설정에서 다시 켤 수 있다.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
@@ -287,9 +288,12 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
         )
       }
       action={
+        <>
+        <HelpButton screen="ideas.room" section={SUB_LABEL[section]} />
         <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? home : "setup", null)}>
           <Icon.more className="h-6 w-6" />
         </button>
+        </>
       }
     >
       {section !== "setup" && (
