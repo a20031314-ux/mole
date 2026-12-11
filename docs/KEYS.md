@@ -95,3 +95,14 @@
 | 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
 |---|---|---|---|---|---|---|---|
 | `GITHUB_TOKEN` | 직접 발급(비밀) | 선택 | 모듈 ideas | 키 시트·환경 변수 | 아이디어 프로젝트 방 저장소 자동 준비(데모 주소 찾기·구조도 만들기)에서 비공개 저장소 읽기. 읽기 전용 토큰 | 공개 저장소만 읽음(시간당 60번), 비공개 저장소는 "저장소를 읽을 수 없음" | [GitHub → Settings → Developer settings → Fine-grained tokens(Contents·Metadata·Deployments 읽기)](https://github.com/settings/personal-access-tokens/new) · `github_pat_… 또는 ghp_…` |
+
+## 에이전트 채팅
+
+| 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
+|---|---|---|---|---|---|---|---|
+| `AGENT_KEYS_SECRET` | 자동 생성 | 기능 | 모듈 ideas | 환경 변수 | 프로젝트 방 에이전트 채팅에 사람이 넣은 Claude 키·GitHub 토큰을 저장소에 암호화해 두는 열쇠(32자 이상) | 에이전트 채팅 연결이 안 됨(연결 버튼이 오류) | 무작위 32바이트 · 바꾸면 사람들이 키를 다시 넣어야 한다 |
+| `GITHUB_APP_ID` | 직접 발급(비밀) | 선택 | 모듈 ideas | 환경 변수 | mole이 맡는 저장소: 서비스 GitHub 조직에 프로젝트 저장소를 만들고 읽고 쓰는 GitHub App의 id | "mole에 저장소 만들기"가 숨고 내 GitHub 저장소(토큰)만 이음 | [GitHub 조직 Settings → Developer settings → GitHub Apps → New(권한 Administration·Contents·Pull requests 쓰기) → 조직에 설치](https://github.com/settings/apps/new) · `숫자` |
+| `GITHUB_APP_PRIVATE_KEY` | 직접 발급(비밀) | 선택 | 모듈 ideas | 환경 변수 | 그 GitHub App의 비밀 키(PEM — 줄바꿈은 \n으로 적어도 됨) | GITHUB_APP_ID와 같음 | GitHub App 화면 → Private keys → Generate · `-----BEGIN RSA PRIVATE KEY-----…` |
+| `GITHUB_APP_ORG` | 설정값 | 선택 | 모듈 ideas | 환경 변수 | mole이 맡는 저장소를 둘 GitHub 조직 이름(앱을 이 조직에 설치) | GITHUB_APP_ID와 같음 |  |
+| `VERCEL` | 연결 버튼 | 선택 | 모듈 ideas | 환경 변수 | Vercel에서 돌고 있다는 표시 — 에이전트 작업 공간(Vercel Sandbox)을 OIDC로 켬 | VERCEL_OIDC_TOKEN이 없으면 작업 공간을 못 켬 |  |
+| `VERCEL_OIDC_TOKEN` | 연결 버튼 | 선택 | 모듈 ideas | 환경 변수 | 로컬에서 에이전트 작업 공간(Vercel Sandbox)을 켤 때(vercel env pull로 받음) | 로컬에서 에이전트 채팅 연결이 안 됨(배포에서는 저절로) |  |

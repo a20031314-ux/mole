@@ -2372,6 +2372,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/AgentPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/CardLookEditor.tsx"
         },
         {
@@ -2891,6 +2895,20 @@
           "label": "전체 구조도",
           "path": "src/components/ideas/structure/WholeMap.tsx",
           "actions": []
+        },
+        {
+          "id": "ideas.agentpane",
+          "label": "프로젝트 방 \"에이전트\" 칸",
+          "path": "src/components/ideas/AgentPane.tsx",
+          "actions": [
+            "agent.status",
+            "agent.poll",
+            "agent.pr",
+            "agent.connect",
+            "agent.say",
+            "agent.disconnect",
+            "agent.transfer"
+          ]
         },
         {
           "id": "ideas.publicproject",
