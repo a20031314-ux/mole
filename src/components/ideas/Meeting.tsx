@@ -7,7 +7,7 @@ import type { MeetingKind, MeetingRecord } from "@/lib/ideas/meeting";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 
 /**
- * 공개회의실: 외부 방송(유튜브는 끼워 넣기) + 채팅·건의(3초마다 새 것) + 띄운 데모.
+ * 회의(공개회의실에서 여는 생방송): 외부 방송(유튜브는 끼워 넣기) + 채팅·건의(3초마다 새 것) + 띄운 데모.
  * 진행자(카드 멤버): 데모 띄우기 · AI 정리(요청 초안) · 글 → 요청 · 숨기기 · 막기 · 끝내기(요약).
  * 방의 "회의" 칸(MeetPane)과 공개 화면의 "회의 중" 배너에서 연다.
  */

@@ -259,7 +259,7 @@ function publicScreens(room: Room, structure: { screens?: StructureScreenView[] 
   const source = room.structureUrl;
   if (!structure?.screens || !source) return [];
   const img = (image: string) => (!image ? "" : source === "self" ? `/${image}` : source.slice(0, source.lastIndexOf("/") + 1) + image);
-  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: img(s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label })) }));
+  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: img(s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) }));
 }
 
 async function roundBrief(cardId: string, now: number): Promise<{ title: string; status: Round["status"] } | null> {

@@ -2744,7 +2744,9 @@
             "ideas.hide",
             "ideas.remove",
             "ideas.card.start"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         },
         {
           "id": "ideas.room",
@@ -2769,7 +2771,34 @@
             "ideas.room.repo",
             "ideas.room.rotate",
             "ideas.room.paths"
-          ]
+          ],
+          "parent": "ideas.ideas",
+          "kind": "screen"
+        },
+        {
+          "id": "ideas.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.get",
+            "ideas.chat.say",
+            "ideas.chat.request",
+            "ideas.chat.hide"
+          ],
+          "parent": "ideas.ideas",
+          "kind": "screen"
+        },
+        {
+          "id": "ideas.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "part"
         },
         {
           "id": "ideas.cardlookeditor",
@@ -2777,13 +2806,9 @@
           "path": "src/components/ideas/CardLookEditor.tsx",
           "actions": [
             "ideas.card.look"
-          ]
-        },
-        {
-          "id": "ideas.projecttile",
-          "label": "카드 그림 타일",
-          "path": "src/components/ideas/ProjectTile.tsx",
-          "actions": []
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.requests",
@@ -2799,11 +2824,13 @@
             "ideas.req.take",
             "ideas.req.status",
             "ideas.req.pin"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.meeting",
-          "label": "공개회의실",
+          "label": "회의",
           "path": "src/components/ideas/Meeting.tsx",
           "actions": [
             "meet.get",
@@ -2819,7 +2846,9 @@
             "ideas.meet.draft.accept",
             "ideas.meet.summary",
             "ideas.meet.open"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "screen"
         },
         {
           "id": "ideas.round",
@@ -2834,13 +2863,17 @@
             "ideas.round.close",
             "ideas.round.extend",
             "ideas.round.decide"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.grouptabs",
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.setuppane",
@@ -2852,7 +2885,9 @@
             "ideas.room.repo",
             "ideas.room.demo",
             "ideas.room.structure.url"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.demopane",
@@ -2861,13 +2896,33 @@
           "actions": [
             "ideas.tried",
             "ideas.room.demo"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.featuremap",
           "label": "기능 구조도",
           "path": "src/components/ideas/structure/FeatureMap.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.screenmap",
+          "label": "화면 구조도",
+          "path": "src/components/ideas/structure/ScreenMap.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.wholemap",
+          "label": "전체 구조도",
+          "path": "src/components/ideas/structure/WholeMap.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.common",
@@ -2878,34 +2933,17 @@
             "ideas.room.auto",
             "ideas.room.structure.refresh",
             "ideas.room.structure.url"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
-          "id": "ideas.screenmap",
-          "label": "화면 구조도",
-          "path": "src/components/ideas/structure/ScreenMap.tsx",
-          "actions": []
-        },
-        {
-          "id": "ideas.wholemap",
-          "label": "전체 구조도",
-          "path": "src/components/ideas/structure/WholeMap.tsx",
-          "actions": []
-        },
-        {
-          "id": "ideas.publicproject",
-          "label": "사용자 화면",
-          "path": "src/components/ideas/PublicProject.tsx",
-          "actions": [
-            "ideas.public",
-            "ideas.wait",
-            "ideas.card.join",
-            "ideas.tried",
-            "ideas.chat.get",
-            "ideas.chat.say",
-            "ideas.chat.request",
-            "ideas.chat.hide"
-          ]
+          "id": "ideas.tree",
+          "label": "앱 지도 나무",
+          "path": "src/components/ideas/structure/Tree.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
+          "kind": "part"
         }
       ]
     },
@@ -2925,13 +2963,17 @@
             "pay.confirm",
             "venture.order",
             "venture.cancel"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         },
         {
           "id": "venture.venturechart",
           "label": "달마다 꺾은선 둘",
           "path": "src/components/venture/VentureChart.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "venture.venture",
+          "kind": "part"
         }
       ]
     },
@@ -2955,7 +2997,9 @@
             "club.post",
             "club.members",
             "club.mode"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         }
       ]
     },
@@ -2974,7 +3018,9 @@
             "book.home",
             "book.book",
             "book.cancel"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         }
       ]
     },
@@ -2994,13 +3040,17 @@
             "dating.likedMe",
             "dating.pass",
             "dating.like"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         },
         {
           "id": "discover.personcard",
           "label": "한 사람",
           "path": "src/components/PersonCard.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "discover.discover",
+          "kind": "part"
         }
       ]
     },
@@ -3020,13 +3070,17 @@
             "dating.likedMe",
             "dating.pass",
             "dating.like"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         },
         {
           "id": "likes.personcard",
           "label": "한 사람",
           "path": "src/components/PersonCard.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "likes.discover",
+          "kind": "part"
         }
       ]
     },
@@ -3055,7 +3109,9 @@
             "meet.close",
             "meet.chat",
             "meet.send"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         }
       ]
     },
@@ -3077,7 +3133,9 @@
             "dating.unmatch",
             "social.block",
             "social.report"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         }
       ]
     },
@@ -3095,13 +3153,17 @@
           "actions": [
             "social.blocked",
             "social.unblock"
-          ]
+          ],
+          "parent": null,
+          "kind": "part"
         },
         {
           "id": "me.nameeditor",
           "label": "이름만 받는 프로필",
           "path": "src/components/NameEditor.tsx",
-          "actions": []
+          "actions": [],
+          "parent": "me.mypage",
+          "kind": "part"
         },
         {
           "id": "me.profileeditor",
@@ -3112,7 +3174,9 @@
             "dating.photoAdd",
             "dating.photoOrder",
             "dating.photoRemove"
-          ]
+          ],
+          "parent": "me.mypage",
+          "kind": "part"
         }
       ]
     }
