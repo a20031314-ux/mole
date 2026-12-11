@@ -62,7 +62,7 @@ import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBra
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { ideasAiReady } from "@/lib/server/ideasAi";
-import { askWithCredits, creditsView } from "@/lib/server/ideasCredits";
+import { askWithCredits, creditsUsage, creditsView } from "@/lib/server/ideasCredits";
 import { labelAgents, onHumanChat, onHumanComment, onHumanPost } from "@/lib/server/agents";
 import { runAgentsLater } from "@/lib/server/agentsLater";
 import { hideChat, linkChatRequest, readChat, sayInChat } from "@/lib/server/publicChatStore";
@@ -123,6 +123,7 @@ export const dynamic = "force-dynamic";
  *                                       screens(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
  *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
+ *   credits.get { id }             → { left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft }  카드(팀) AI 크레딧 추이(멤버)
  * 요청(가게 회원 누구나 남기고 공감, 정리는 아래 권한) → 모두 { requests, canManage, canTake }
  *   req.list { id }                → { requests, canManage, canTake, aiReady, credits(카드 만든 사람·AI 있을 때 { left, prices }) }
  *   req.add { id, text, kind: change|bug, ref? }   하루 10개
@@ -504,6 +505,13 @@ async function handlePOST(request: NextRequest) {
     if (!card) return bad(request, "NOT_FOUND", 404);
     await markTried(card.id, me);
     return jsonWithCors(request, { ok: true });
+  }
+
+  if (action === "credits.get") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    if (!cardMembers(card).includes(me)) return bad(request, "NOT_MEMBER", 403);
+    return jsonWithCors(request, await creditsUsage(card.id, now));
   }
 
   if (action.startsWith("req.")) {

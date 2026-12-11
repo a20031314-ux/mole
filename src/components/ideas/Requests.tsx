@@ -143,7 +143,7 @@ export function RequestList({ cardId, onRef, version = 0 }: { cardId: string; on
           >
             AI 묶음 제안{view.credits && <CreditCost value={view.credits.prices.group} />}
           </Button>
-          {view.credits && <CreditLeft value={view.credits.left} />}
+          {view.credits && <CreditLeft cardId={cardId} value={view.credits.left} />}
         </div>
       )}
       <ErrorLine error={error} />

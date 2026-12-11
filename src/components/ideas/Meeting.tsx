@@ -126,7 +126,7 @@ export function MeetingScreen({ cardId, onClose }: { cardId: string; onClose: ()
               <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy} onClick={() => setSheet("demo")}>
                 데모
               </Button>
-              {state?.credits && <CreditLeft value={state.credits.left} />}
+              {state?.credits && <CreditLeft cardId={cardId} value={state.credits.left} />}
               {state?.aiReady && (
                 <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy || (state.credits !== null && state.credits.left < state.credits.prices.draft)} onClick={() => run(() => meetApi.draft(cardId))}>
                   AI 정리{state.credits && <CreditCost value={state.credits.prices.draft} />}

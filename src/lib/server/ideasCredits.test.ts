@@ -28,7 +28,7 @@ await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = server.address();
 process.env.ANTHROPIC_API_BASE = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 
-const { askWithCredits, creditsView } = await import("./ideasCredits.ts");
+const { askWithCredits, creditsUsage, creditsView } = await import("./ideasCredits.ts");
 const { AI_CREDITS, FREE_MONTHLY_CREDITS } = await import("../ideas/credits.ts");
 const { addCredits } = await import("@community/core/server/creditStore.ts");
 const { walletOfCard } = await import("../ideas/credits.ts");
@@ -69,4 +69,17 @@ test("크레딧이 모자라면 AI를 부르지 않는다", async () => {
   await addCredits(walletOfCard(card), 5);
   assert.equal((await creditsView(card)).left, 5);
   assert.ok((await askWithCredits(card, "summary", "p")).ok);
+});
+
+test("추이: 오늘 막대에 기능별로 쌓이고, 지금 속도로 남은 날", async () => {
+  process.env.ANTHROPIC_API_KEY = "test";
+  fail = false;
+  const card = "c-usage";
+  assert.ok((await askWithCredits(card, "draft", "p")).ok);
+  assert.ok((await askWithCredits(card, "group", "p")).ok);
+  const usage = await creditsUsage(card);
+  assert.equal(usage.days.length, 30);
+  assert.deepEqual(usage.days.at(-1)?.byFeature, { group: 1, draft: 1, summary: 0 });
+  assert.equal(usage.left, FREE_MONTHLY_CREDITS - 2);
+  assert.equal(usage.daysLeft, Math.floor((FREE_MONTHLY_CREDITS - 2) / (2 / 30)));
 });

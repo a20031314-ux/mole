@@ -2058,6 +2058,15 @@
           "admin": false
         },
         {
+          "id": "ideas.credits.get",
+          "name": "credits.get",
+          "label": "카드",
+          "args": "{ id }",
+          "result": "{ left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft }",
+          "note": "카드(팀) AI 크레딧 추이(멤버)",
+          "admin": false
+        },
+        {
           "id": "ideas.req.list",
           "name": "req.list",
           "label": "목록",
@@ -2797,9 +2806,11 @@
         },
         {
           "id": "ideas.credits",
-          "label": "AI 버튼 옆 크레딧 표시",
+          "label": "AI 크레딧 표시",
           "path": "src/components/ideas/Credits.tsx",
-          "actions": []
+          "actions": [
+            "ideas.credits.get"
+          ]
         },
         {
           "id": "ideas.meeting",

@@ -20,3 +20,19 @@ export const walletOfCard = (cardId: string) => `card-${cardId.replace(/[^A-Za-z
 
 /** 앱에 보내는 크레딧 상태: 남은 양과 기능별 값. */
 export type CreditsView = { left: number; prices: Record<AiFeature, number> };
+
+/** 추이 화면이 보는 날 수. */
+export const USAGE_DAYS = 30;
+
+/** 크레딧 추이(카드 멤버): 남은 양·무료/충전·날마다 기능별 사용·지금 속도로 남은 날(쓴 게 없으면 null). */
+export type CreditsUsage = {
+  left: number;
+  free: number;
+  paid: number;
+  monthlyFree: number;
+  prices: Record<AiFeature, number>;
+  days: { day: string; byFeature: Record<AiFeature, number> }[];
+  daysLeft: number | null;
+};
+
+export const AI_FEATURE_NAMES: Record<AiFeature, string> = { group: "요청 묶음", draft: "회의 정리", summary: "회의 요약" };

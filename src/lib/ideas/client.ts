@@ -6,7 +6,7 @@ import type { RequestKind, RequestStatus } from "./requests";
 import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
 import type { RoomSetup, SetupAgent, SetupModel } from "./setup";
-import type { CreditsView } from "./credits";
+import type { CreditsUsage, CreditsView } from "./credits";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
@@ -148,6 +148,10 @@ export type RequestView = {
 };
 export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean; credits: CreditsView | null };
 export type MergeSuggestion = { into: { id: string; text: string }; items: { id: string; text: string }[] };
+
+export const creditApi = {
+  usage: (id: string) => call<CreditsUsage>("credits.get", { id }),
+};
 
 export const requestApi = {
   list: (id: string) => call<RequestsView>("req.list", { id }),
