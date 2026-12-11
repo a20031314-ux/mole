@@ -27,9 +27,11 @@ import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant }
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
-import { useWide } from "@/lib/wide";
+import { RAIL_W, useWide } from "@/lib/wide";
 
 type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
+/** PC 넓은 화면에서 웹 페이지처럼 가로를 다 쓰는 탭(머리줄은 그 화면이 그림). */
+const PAGE_TABS: Tab[] = ["ideas"];
 
 const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
   { id: "ideas", label: "아이디어", icon: () => <Icon.bulb />, feature: "ideas" },
@@ -85,6 +87,8 @@ export function App() {
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const wide = useWide();
+  // 넓은 화면에서 머리줄·여러 열을 스스로 그리는 탭(가로를 다 씀).
+  const page = wide && PAGE_TABS.includes(tab);
 
   useEffect(() => {
     void loadTenantConfig();
@@ -162,25 +166,27 @@ export function App() {
   // 본인인증은 데이팅(추천·좋아요)에만 건다.
   const locked = dating && verify?.required && verify.state !== "verified";
 
-  // 하단 탭(휴대폰·앱) / 왼쪽 아이콘 막대(PC 넓은 화면). 같은 탭, 같은 순서, 아이콘만.
+  // 하단 탭(휴대폰·앱, 아이콘만) / 왼쪽 메뉴(PC 넓은 화면, 아이콘 + 이름). 같은 탭, 같은 순서.
   const nav = (
     <nav
-      style={wide ? undefined : { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
-      className={wide ? "flex w-[72px] shrink-0 flex-col items-center gap-2 border-r border-line py-5" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
+      style={wide ? { width: RAIL_W } : { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+      className={wide ? "flex shrink-0 flex-col gap-1 border-r border-line px-3 py-6" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
       aria-label="탭"
     >
+      {wide && <p className="px-3 pb-5 font-serif text-[24px] text-marigold">{tenant.config.name}</p>}
       {TABS.map((t) => {
         const on = t.id === tab;
         return (
           <button
             key={t.id}
-            aria-label={t.label}
-            title={t.label}
+            aria-label={wide ? undefined : t.label}
+            title={wide ? undefined : t.label}
             aria-current={on ? "page" : undefined}
             onClick={() => setTab(t.id)}
-            className={`flex justify-center ${wide ? `h-12 w-12 items-center rounded-xl ${on ? "bg-surface" : ""}` : "py-2"} ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
+            className={`flex ${wide ? `h-11 items-center gap-3 rounded-xl px-3 text-[15px] ${on ? "bg-surface font-semibold" : "hover:bg-surface/60"}` : "justify-center py-2"} ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
           >
             {t.icon(on)}
+            {wide && <span className={on ? "text-ink" : ""}>{t.label}</span>}
           </button>
         );
       })}
@@ -190,13 +196,15 @@ export function App() {
   return (
     <div className={wide ? "flex h-dvh w-full" : "mx-auto flex h-dvh w-full max-w-md flex-col"}>
       {wide && nav}
-      {/* 넓은 화면: 탭 내용은 가운데 읽기 좋은 폭(프로젝트 방처럼 넓게 쓰는 화면은 스스로 넓힌다). */}
-      <div className={wide ? "mx-auto flex h-dvh min-w-0 max-w-2xl flex-1 flex-col" : "contents"}>
+      {/* 넓은 화면: 아이디어는 가로를 다 쓰는 웹 페이지(머리줄·여러 열·옆 칸을 스스로 그림), 나머지 탭은 가운데 읽기 좋은 폭. */}
+      <div className={wide ? `mx-auto flex h-dvh min-w-0 flex-1 flex-col ${page ? "" : "max-w-3xl"}` : "contents"}>
       {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
-      <header className={`flex items-center justify-between gap-3 px-5 pb-3 ${tenant.config.demo ? "pt-3" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
-        <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
-        <HelpButton screen={tab} />
-      </header>
+      {!page && (
+        <header className={`flex items-center justify-between gap-3 px-5 pb-3 ${tenant.config.demo ? "pt-3" : wide ? "pt-8" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
+          <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
+          <HelpButton screen={tab} />
+        </header>
+      )}
 
       {locked && tab !== "me" ? (
         <div className="flex flex-1 flex-col items-start justify-center gap-4 px-6">

@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpButton } from "./Help";
 import { useCallback, useEffect, useState } from "react";
 import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
@@ -58,8 +59,10 @@ export function Ideas() {
     return id ? { id, room: false } : null;
   });
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // 둥근 + 버튼: 휴대폰은 하단 탭 위, 넓은 화면(PC 웹)은 오른쪽 아래 구석.
-  const fab = useWide() ? "fixed bottom-8 right-8" : "fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))]";
+  // 넓은 화면(PC 웹)은 머리줄(검색·글쓰기) + 여러 열 + 오른쪽 상세 칸. 휴대폰·앱은 둥근 + 버튼.
+  const wide = useWide();
+  const fab = "fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(16px,calc(50vw-208px))]";
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -85,6 +88,160 @@ export function Ideas() {
     } finally {
       setBusy(false);
     }
+  }
+
+  const overlays = (
+    <>
+        {composeOpen && (
+          <Compose
+            initialKind={view === "call" ? "call" : "idea"}
+            onClose={() => setComposeOpen(false)}
+            onDone={() => {
+              setComposeOpen(false);
+              reload();
+            }}
+          />
+        )}
+        {threadId && !wide && (
+          <Thread
+            key={threadId}
+            id={threadId}
+            canModerate={home?.canModerate ?? false}
+            now={home?.now ?? 0}
+            onClose={() => {
+              setThreadId(null);
+              reload();
+            }}
+            onStartCard={(post) => {
+              setThreadId(null);
+              setCardFrom(post);
+            }}
+          />
+        )}
+        {opened?.room && <RoomScreen key={opened.id} id={opened.id} onClose={() => setOpened(null)} onSwitch={(id) => setOpened({ id, room: true })} />}
+        {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
+        {cardFrom !== undefined && (
+          <CardForm
+            key={cardFrom?.id ?? "new"}
+            from={cardFrom}
+            onClose={() => setCardFrom(undefined)}
+            onDone={() => {
+              setCardFrom(undefined);
+              setView("cards");
+              reload();
+            }}
+          />
+        )}
+    </>
+  );
+
+  // 검색: 불러온 글·프로젝트 안에서 글·태그·이름으로 거른다.
+  const q = query.trim().toLowerCase();
+  const posts = (home?.posts ?? []).filter((p) => !q || `${p.text} ${p.tags.join(" ")} ${p.authorName}`.toLowerCase().includes(q));
+  const shownCards = (cards ?? []).filter((c) => !q || `${c.title} ${c.problem} ${c.creatorName}`.toLowerCase().includes(q));
+  const feed = view !== "cards" && view !== "skill";
+  // 오른쪽 상세 칸: 고른 글, 없으면 첫 글.
+  const picked = feed ? (posts.find((p) => p.id === threadId) ?? posts[0] ?? null) : null;
+
+  if (wide) {
+    const loaded = feed ? home !== null : view === "cards" ? cards !== null : home !== null;
+    const empty = loaded && (feed ? posts.length === 0 : view === "cards" ? shownCards.length === 0 : false);
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-8 pb-5 pt-8">
+          <h1 className="font-serif text-[28px]">아이디어</h1>
+          <nav className="flex flex-wrap gap-2">
+            {VIEWS.map((v) => (
+              <Chip key={v.id} on={view === v.id} onClick={() => setView(v.id)}>
+                {v.label}
+              </Chip>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3">
+            <HelpButton screen="ideas" />
+            {view !== "skill" && (
+              <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-muted focus-within:border-marigold">
+                <Icon.search className="h-5 w-5 shrink-0" />
+                <span className="sr-only">검색</span>
+                <input className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted/60 focus:outline-none" placeholder="검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+            )}
+            {feed && (
+              <Button className="h-11" onClick={() => setComposeOpen(true)}>
+                글쓰기
+              </Button>
+            )}
+            {view === "cards" && (
+              <Button className="h-11" onClick={() => setCardFrom(null)}>
+                프로젝트 만들기
+              </Button>
+            )}
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 py-6">
+            <ErrorLine error={error} />
+            {tag && feed && (
+              <button className="flex items-center gap-1 text-[14px] text-marigold" onClick={() => setTag("")}>
+                #{tag} <Icon.close className="h-4 w-4" />
+              </button>
+            )}
+            {view === "skill" && home && (
+              <div className="max-w-xl">
+                <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />
+              </div>
+            )}
+            {view === "cards" && <CardList cards={shownCards} grid onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
+            {feed && home && (
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-4">
+                {posts.map((post) => (
+                  <PostItem
+                    key={post.id}
+                    post={post}
+                    now={home.now}
+                    busy={busy}
+                    selected={picked?.id === post.id}
+                    onOpen={() => setThreadId(post.id)}
+                    onTag={setTag}
+                    onReact={(k) => run(() => ideasApi.react(post.id, k))}
+                  />
+                ))}
+              </ul>
+            )}
+            {empty && (
+              <div className="flex flex-col items-center gap-4 py-24 text-center">
+                <p className="font-serif text-[22px] text-muted">{q ? "검색 결과 없음" : feed ? "글 없음" : "프로젝트 없음"}</p>
+                {!q && feed && <Button onClick={() => setComposeOpen(true)}>글쓰기</Button>}
+                {!q && view === "cards" && <Button onClick={() => setCardFrom(null)}>프로젝트 만들기</Button>}
+                {q && (
+                  <Button tone="quiet" onClick={() => setQuery("")}>
+                    검색 지우기
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          {feed && picked && home && (
+            <aside className="min-h-0 w-[420px] shrink-0 overflow-y-auto border-l border-line px-6 py-6">
+              <Thread
+                key={picked.id}
+                id={picked.id}
+                inline
+                canModerate={home.canModerate}
+                now={home.now}
+                onClose={() => {
+                  setThreadId(null);
+                  reload();
+                }}
+                onStartCard={(post) => setCardFrom(post)}
+              />
+            </aside>
+          )}
+        </div>
+        {overlays}
+      </div>
+    );
   }
 
   return (
@@ -146,46 +303,7 @@ export function Ideas() {
         </button>
       )}
 
-      {composeOpen && (
-        <Compose
-          initialKind={view === "call" ? "call" : "idea"}
-          onClose={() => setComposeOpen(false)}
-          onDone={() => {
-            setComposeOpen(false);
-            reload();
-          }}
-        />
-      )}
-      {threadId && (
-        <Thread
-          key={threadId}
-          id={threadId}
-          canModerate={home?.canModerate ?? false}
-          now={home?.now ?? 0}
-          onClose={() => {
-            setThreadId(null);
-            reload();
-          }}
-          onStartCard={(post) => {
-            setThreadId(null);
-            setCardFrom(post);
-          }}
-        />
-      )}
-      {opened?.room && <RoomScreen key={opened.id} id={opened.id} onClose={() => setOpened(null)} onSwitch={(id) => setOpened({ id, room: true })} />}
-      {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
-      {cardFrom !== undefined && (
-        <CardForm
-          key={cardFrom?.id ?? "new"}
-          from={cardFrom}
-          onClose={() => setCardFrom(undefined)}
-          onDone={() => {
-            setCardFrom(undefined);
-            setView("cards");
-            reload();
-          }}
-        />
-      )}
+      {overlays}
     </div>
   );
 }
@@ -194,6 +312,7 @@ function PostItem({
   post,
   now,
   busy,
+  selected = false,
   onOpen,
   onTag,
   onReact,
@@ -201,12 +320,14 @@ function PostItem({
   post: PostView;
   now: number;
   busy: boolean;
+  /** 넓은 화면에서 오른쪽 상세 칸에 열린 글. */
+  selected?: boolean;
   onOpen: () => void;
   onTag: (tag: string) => void;
   onReact: (k: ReactKind) => void;
 }) {
   return (
-    <li className={`space-y-3 rounded-2xl border bg-surface p-4 ${post.kind === "call" ? "border-marigold/50" : "border-line"} ${post.hidden ? "opacity-50" : ""}`}>
+    <li className={`space-y-3 rounded-2xl border bg-surface p-4 ${selected ? "border-marigold" : post.kind === "call" ? "border-marigold/50" : "border-line"} ${post.hidden ? "opacity-50" : ""}`}>
       <button className="block w-full space-y-2 text-left" onClick={onOpen}>
         <div className="flex items-center gap-2 text-[13px] text-muted">
           {post.kind === "call" && <span className="font-semibold text-marigold">사람 찾기</span>}
@@ -315,7 +436,22 @@ function CommentLine({ c, now, onReply }: { c: CommentView; now: number; onReply
   );
 }
 
-function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; canModerate: boolean; now: number; onClose: () => void; onStartCard: (post: PostView) => void }) {
+/** 글 하나 + 댓글. 휴대폰은 시트, 넓은 화면은 오른쪽 상세 칸에 그대로(inline). */
+function Thread({
+  id,
+  canModerate,
+  now,
+  inline = false,
+  onClose,
+  onStartCard,
+}: {
+  id: string;
+  canModerate: boolean;
+  now: number;
+  inline?: boolean;
+  onClose: () => void;
+  onStartCard: (post: PostView) => void;
+}) {
   const [data, setData] = useState<{
     post: PostView;
     comments: CommentView[];
@@ -358,8 +494,8 @@ function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; ca
   }
 
   const post = data?.post;
-  return (
-    <Sheet open onClose={onClose}>
+  const body = (
+    <>
       {post ? (
         <div className="space-y-4">
           <div className="space-y-2">
@@ -468,6 +604,11 @@ function Thread({ id, canModerate, now, onClose, onStartCard }: { id: string; ca
       ) : (
         <ErrorLine error={error} />
       )}
+    </>
+  );
+  return inline ? body : (
+    <Sheet open onClose={onClose}>
+      {body}
     </Sheet>
   );
 }
@@ -560,9 +701,9 @@ function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: (
 }
 
 /** 프로젝트 목록: 그림 + 이름 + 한 줄 + 상태 하나(역할 자리는 카드를 열면). */
-function CardList({ cards, onOpen }: { cards: CardView[]; onOpen: (card: CardView) => void }) {
+function CardList({ cards, grid = false, onOpen }: { cards: CardView[]; grid?: boolean; onOpen: (card: CardView) => void }) {
   return (
-    <ul className="space-y-3">
+    <ul className={grid ? "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4" : "space-y-3"}>
       {cards.map((card) => {
         const open = card.roles.reduce((n, r) => n + Math.max(0, r.need - r.members.length), 0);
         const meta = card.joined ? "내 프로젝트" : card.status === "forming" && open > 0 ? `빈 자리 ${open}` : STATUS_LABEL[card.status];

@@ -2738,6 +2738,12 @@
           ]
         },
         {
+          "id": "ideas.help",
+          "label": "도움말",
+          "path": "src/components/Help.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.room",
           "label": "프로젝트 방",
           "path": "src/components/ideas/Room.tsx",
@@ -2830,12 +2836,6 @@
           "id": "ideas.grouptabs",
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
-          "actions": []
-        },
-        {
-          "id": "ideas.help",
-          "label": "도움말",
-          "path": "src/components/Help.tsx",
           "actions": []
         },
         {
