@@ -1,0 +1,2312 @@
+{
+ "version": 1,
+ "source": "english-chat-mvp-android scripts/structure.json + scripts/features.json",
+ "features": [
+  {
+   "id": "shell",
+   "label": "앱 틀",
+   "summary": "앱 틀 — 상단바·하단 탭·업데이트·새로워진 점·사용법",
+   "description": "배울 언어 국기 줄 · 처음 언어·튜터 고르기 · 사용법 · 새로워진 점 · 업데이트 알림 · AI 데이터 동의",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "shell.guide",
+     "name": "guide",
+     "label": "guide",
+     "args": "",
+     "result": "",
+     "note": "My 예전 기능(오늘 해볼 것·직접 묻기)을 뺀 빌드(`r278=1`, 2026-10-27)에는 그 두 칸을 빼고 번호를 다시 매긴다.",
+     "admin": false
+    },
+    {
+     "id": "shell.whats-new",
+     "name": "whats-new",
+     "label": "whats-new",
+     "args": "",
+     "result": "",
+     "note": "업데이트 배너가 보여 줄 \"바뀐 점\" — 아직 업데이트하지 않은 앱이 읽는다.",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/AiConsentGate.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/AppHome.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/FeatureMap.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/FullScreenLayer.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/GuideSheet.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/LanguagePick.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/LearningLanguageFlag.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/Providers.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ShellUpdate.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/TabIcons.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/UpdateNotice.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/WhatsNewSheet.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/guide/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/whats-new/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "label": "대화 탭",
+   "summary": "대화 탭 — AI 튜터 줄·1:1 메시지·단체방·팀",
+   "description": "AI 튜터 줄 · 1:1 메시지 · 단체방",
+   "tabs": [
+    {
+     "id": "talk",
+     "label": "대화"
+    }
+   ],
+   "actions": [
+    {
+     "id": "talk.dm",
+     "name": "dm",
+     "label": "dm",
+     "args": "",
+     "result": "",
+     "note": "1:1 메시지(시험 기능, rooms/dm.ts). 로그인한 사람만, 말하는 방과 같은 입장 코드.",
+     "admin": false
+    },
+    {
+     "id": "talk.groups",
+     "name": "groups",
+     "label": "groups",
+     "args": "",
+     "result": "",
+     "note": "단체방(워크스페이스 1단계, rooms/group.ts). 로그인한 사람만, 초대로만 들어온다.",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "people",
+     "kind": "shared",
+     "label": "튜터 문"
+    },
+    {
+     "to": "my",
+     "kind": "shared",
+     "label": "튜터 문"
+    },
+    {
+     "to": "call",
+     "kind": "shared",
+     "label": "통화 화면"
+    },
+    {
+     "to": "room",
+     "kind": "shared",
+     "label": "통화 화면"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/AiTutorRow.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/MateAsk.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/MessagesTab.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomDm.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomGroups.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/TeamSpace.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/dm/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/groups/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "chat",
+   "label": "AI 채팅",
+   "summary": "AI 채팅 (대화 → AI 튜터 줄)",
+   "description": "AI 채팅",
+   "tabs": [
+    {
+     "id": "talk",
+     "label": "대화"
+    }
+   ],
+   "actions": [
+    {
+     "id": "chat.chat",
+     "name": "chat",
+     "label": "chat",
+     "args": "",
+     "result": "",
+     "note": "natural이 corrected와 다를 때 왜 더 자연스러운지 한 줄(앱 언어). 맞게 쓴 줄에도 더 자연스러운 말을 알려 줌(2026-11-02).",
+     "admin": false
+    },
+    {
+     "id": "chat.chat.verify",
+     "name": "chat.verify",
+     "label": "chat/verify",
+     "args": "",
+     "result": "",
+     "note": "채팅 고친 문장 확인 — 싼 모델이 만든 교정을 확인 모델(llm.ts \"chatVerify\", high 등급)이 한 번 더 본다.",
+     "admin": false
+    },
+    {
+     "id": "chat.report",
+     "name": "report",
+     "label": "report",
+     "args": "",
+     "result": "",
+     "note": "Records a learner's report of AI-generated content. There is no moderation",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "call",
+     "kind": "shared",
+     "label": "내 줄 교정 보이기"
+    },
+    {
+     "to": "room",
+     "kind": "shared",
+     "label": "내 줄 교정 보이기"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/ChatHistoryPanel.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ChatWindow.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ExpressionPeek.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/MessageBubble.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ReportContentDialog.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/conversation/LineTools.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/chat/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/chat/verify/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/report/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "call",
+   "label": "AI 통화",
+   "summary": "AI 통화 (어디서나 뜨는 층 CallHost — 대화·사람 탭 📞)",
+   "description": "통화 설명 · 통화 · 통화 끝 화면 · 이렇게도 말할 수 있었어요 · 숙제 · 통화 기록",
+   "tabs": [
+    {
+     "id": "talk",
+     "label": "대화"
+    }
+   ],
+   "actions": [
+    {
+     "id": "call.roleplay.context",
+     "name": "roleplay.context",
+     "label": "roleplay/context",
+     "args": "",
+     "result": "",
+     "note": "튜터 요약을 쓸 목소리: 앱 언어 이름·학습 언어 이름·튜터 이름·말투(lib/tutorPersona.ts).",
+     "admin": false
+    },
+    {
+     "id": "call.roleplay.listen",
+     "name": "roleplay.listen",
+     "label": "roleplay/listen",
+     "args": "",
+     "result": "",
+     "note": "What the learner just said, as fast as it can be had.",
+     "admin": false
+    },
+    {
+     "id": "call.roleplay.practice",
+     "name": "roleplay.practice",
+     "label": "roleplay/practice",
+     "args": "",
+     "result": "",
+     "note": "Reading one attempt at a line the review handed them.",
+     "admin": false
+    },
+    {
+     "id": "call.roleplay.replay",
+     "name": "roleplay.replay",
+     "label": "roleplay/replay",
+     "args": "",
+     "result": "",
+     "note": "🎭 이렇게도 말할 수 있었어요(lib/roleplay/replay.ts, 2026-11-08): 끝난 통화 대본으로 대화 시뮬레이션 하나(2026-11-19).",
+     "admin": false
+    },
+    {
+     "id": "call.roleplay.review",
+     "name": "roleplay.review",
+     "label": "roleplay/review",
+     "args": "",
+     "result": "",
+     "note": "The model that looks back at a turn the learner got stuck on.",
+     "admin": false
+    },
+    {
+     "id": "call.roleplay.turn",
+     "name": "roleplay.turn",
+     "label": "roleplay/turn",
+     "args": "",
+     "result": "",
+     "note": "The model the tutor speaks through, apart from the one everything else uses.",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "my",
+     "kind": "shared",
+     "label": "따라 말하기 채점"
+    },
+    {
+     "to": "talk",
+     "kind": "shared",
+     "label": "통화 화면"
+    },
+    {
+     "to": "room",
+     "kind": "shared",
+     "label": "통화 화면"
+    },
+    {
+     "to": "chat",
+     "kind": "shared",
+     "label": "내 줄 교정 보이기"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/CallHost.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/CallList.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/RoleplayPast.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/RoleplayReview.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/RoleplayScreen.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/roleplay/CallParts.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/roleplay/CallRecap.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/roleplay/CallReplay.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/roleplay/TurnDiagBox.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/context/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/listen/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/practice/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/replay/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/review/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/roleplay/turn/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "speech",
+   "label": "말하기·통화 공용 부품",
+   "summary": "말하기·통화 공용 부품 — 한 줄 말해 보기, 통화 화면 조각·말풍선 얼굴 자리 (AI 통화·사람 통화·채팅·My가 같이 씀)",
+   "description": "",
+   "tabs": [
+    {
+     "id": "talk",
+     "label": "대화"
+    }
+   ],
+   "actions": [],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/speech/Attempt.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/speech/CallKit.tsx"
+    }
+   ]
+  },
+  {
+   "id": "sheet",
+   "label": "문장분석·표현 시트",
+   "summary": "문장분석·표현 시트 (여러 화면에서 열림)",
+   "description": "문장분석 · My에서 찾기 · 표현 시트",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "sheet.expression-ask",
+     "name": "expression-ask",
+     "label": "expression-ask",
+     "args": "",
+     "result": "",
+     "note": "Answer a question the learner typed about a part of a sentence.",
+     "admin": false
+    },
+    {
+     "id": "sheet.expression-insight",
+     "name": "expression-insight",
+     "label": "expression-insight",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "sheet.expression-units",
+     "name": "expression-units",
+     "label": "expression-units",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "sheet.learning-spans",
+     "name": "learning-spans",
+     "label": "learning-spans",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "sheet.translate",
+     "name": "translate",
+     "label": "translate",
+     "args": "",
+     "result": "",
+     "note": "The model answers in JSON, but not always as {\"translated\": \"…\"}: it can wrap it once more",
+     "admin": false
+    },
+    {
+     "id": "sheet.tts",
+     "name": "tts",
+     "label": "tts",
+     "args": "",
+     "result": "",
+     "note": "How long a cached line is worth keeping.",
+     "admin": false
+    },
+    {
+     "id": "sheet.vocab",
+     "name": "vocab",
+     "label": "vocab",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "sheet.vocab.gloss",
+     "name": "vocab.gloss",
+     "label": "vocab/gloss",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "my",
+     "kind": "shared",
+     "label": "사전 열기"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/AnalyzableEnglish.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/EnglishAnalysisProvider.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/EnglishAnalysisViewer.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ExpressionInsightProvider.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ExpressionInsightSheet.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/FindInMy.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/SelectableEnglishText.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/SentenceAskPanel.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/TTSButton.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/VocabPreviewProvider.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/VocabSenseList.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/VocabWordPreview.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/expression-ask/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/expression-insight/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/expression-units/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learning-spans/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/translate/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/tts/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/vocab/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/vocab/gloss/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "learner",
+   "label": "학습 기록 공통",
+   "summary": "학습 기록 공통 — 표현 장부·튜터 요약 (여러 화면이 같이 씀)",
+   "description": "",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "learner.learner.brief",
+     "name": "learner.brief",
+     "label": "learner/brief",
+     "args": "",
+     "result": "",
+     "note": "What the tutors are told about this learner in one learning language",
+     "admin": false
+    },
+    {
+     "id": "learner.learner.comprehension",
+     "name": "learner.comprehension",
+     "label": "learner/comprehension",
+     "args": "",
+     "result": "",
+     "note": "What the learner did with a tutor's line, sent from the sentence sheet:",
+     "admin": false
+    },
+    {
+     "id": "learner.learner.growth",
+     "name": "learner.growth",
+     "label": "learner/growth",
+     "args": "",
+     "result": "",
+     "note": "The My tab's growing elements for one learning language (learner/growth.ts).",
+     "admin": false
+    },
+    {
+     "id": "learner.learner.ledger",
+     "name": "learner.ledger",
+     "label": "learner/ledger",
+     "args": "",
+     "result": "",
+     "note": "The expression ledger for one learning language (learner/ledger.ts).",
+     "admin": false
+    },
+    {
+     "id": "learner.learner.next",
+     "name": "learner.next",
+     "label": "learner/next",
+     "args": "",
+     "result": "",
+     "note": "\"Try this\" for one learning language (learner/next.ts): what to do next,",
+     "admin": false
+    },
+    {
+     "id": "learner.learner.self-check",
+     "name": "learner.self-check",
+     "label": "learner/self-check",
+     "args": "",
+     "result": "",
+     "note": "The self-check last filled in for one learning language (learner/selfCheck.ts),",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/brief/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/comprehension/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/growth/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/ledger/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/next/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/learner/self-check/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "video",
+   "label": "영상 학습 탭",
+   "summary": "영상 학습 탭",
+   "description": "영상 학습",
+   "tabs": [
+    {
+     "id": "video",
+     "label": "영상 학습"
+    }
+   ],
+   "actions": [
+    {
+     "id": "video.content-discovery",
+     "name": "content-discovery",
+     "label": "content-discovery",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "video.content-discovery.avatar",
+     "name": "content-discovery.avatar",
+     "label": "content-discovery/avatar",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "video.content-discovery.channels",
+     "name": "content-discovery.channels",
+     "label": "content-discovery/channels",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "video.video-library",
+     "name": "video-library",
+     "label": "video-library",
+     "args": "",
+     "result": "",
+     "note": "This month's clips, so a new month does not need a new APK.",
+     "admin": false
+    },
+    {
+     "id": "video.video-subtitles.prepare",
+     "name": "video-subtitles.prepare",
+     "label": "video-subtitles/prepare",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "video.video-subtitles.prepare-from-stt",
+     "name": "video-subtitles.prepare-from-stt",
+     "label": "video-subtitles/prepare-from-stt",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "video.video-subtitles.transcribe-chunk",
+     "name": "video-subtitles.transcribe-chunk",
+     "label": "video-subtitles/transcribe-chunk",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/contentDiscovery/ContentDiscoveryPanel.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/CatalogLibrary.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/CurrentSubtitleCard.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/SavedVideoSessions.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/SegmentPlayButton.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/StudyMaterialsList.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/SubtitleDebugPanel.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/SubtitleGenerationStatus.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/VideoLearningTab.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/VideoPlayer.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/VideoUrlInput.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/videoLearning/VideoWatchFullscreenDock.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/content-discovery/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/content-discovery/avatar/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/content-discovery/channels/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/video-library/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/video-subtitles/prepare/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/video-subtitles/prepare-from-stt/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/video-subtitles/transcribe-chunk/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "label": "사람 탭",
+   "summary": "사람 탭 — 프로필 목록·게시판·사진",
+   "description": "튜터 프로필 · 사람 · 게시판 · 아이콘·짤",
+   "tabs": [
+    {
+     "id": "people",
+     "label": "사람"
+    }
+   ],
+   "actions": [
+    {
+     "id": "people.board",
+     "name": "board",
+     "label": "board",
+     "args": "",
+     "result": "",
+     "note": "게시판(rooms/board.ts). 로그인한 사람만 읽고 쓴다. 모델 호출 없음(번역은 /api/translate).",
+     "admin": false
+    },
+    {
+     "id": "people.icons",
+     "name": "icons",
+     "label": "icons",
+     "args": "",
+     "result": "",
+     "note": "사용자가 만든 아이콘·짤 묶음(rooms/icons.ts, hub/work/drafts/icons-2026-10-23.md).",
+     "admin": false
+    },
+    {
+     "id": "people.media",
+     "name": "media",
+     "label": "media",
+     "args": "",
+     "result": "",
+     "note": "사람 사이 사진(rooms/media.ts).",
+     "admin": false
+    },
+    {
+     "id": "people.social",
+     "name": "social",
+     "label": "social",
+     "args": "",
+     "result": "",
+     "note": "사람 사이: 공개 프로필 보기, 사람 목록, 팔로우·언팔로우, 차단·풀기, 신고.",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "talk",
+     "kind": "shared",
+     "label": "튜터 문"
+    },
+    {
+     "to": "my",
+     "kind": "shared",
+     "label": "튜터 문"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/AiTutorProfile.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/ProfileFrame.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/SuspendedNotice.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/BoardView.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/IconEditor.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/IconPacks.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/MediaImage.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/PeopleTab.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomPeople.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/board/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/icons/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/media/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/social/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "room",
+   "label": "Room 탭",
+   "summary": "Room 탭 — 말하는 방",
+   "description": "Room · 방 게임",
+   "tabs": [
+    {
+     "id": "rooms",
+     "label": "Room"
+    }
+   ],
+   "actions": [
+    {
+     "id": "room.rooms",
+     "name": "rooms",
+     "label": "rooms",
+     "args": "",
+     "result": "",
+     "note": "사용자끼리 말하는 방(시험 기능). 음성은 여기를 지나지 않는다 — 사람끼리",
+     "admin": false
+    },
+    {
+     "id": "room.rooms.fix",
+     "name": "rooms.fix",
+     "label": "rooms/fix",
+     "args": "",
+     "result": "",
+     "note": "말하는 방 내 줄 교정(2026-10-22, 사용자 결정) — 내 말이 끝나면 앱이 그 말의 조각들을 보낸다.",
+     "admin": false
+    },
+    {
+     "id": "room.rooms.game",
+     "name": "rooms.game",
+     "label": "rooms/game",
+     "args": "",
+     "result": "",
+     "note": "말하는 방 게임(2026-10-23): 라이어 게임·마피아. 규칙은 `rooms/liarGame.ts`·`rooms/mafiaGame.ts`, 저장은 `server/roomGameStore.ts`,",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "chat",
+     "kind": "shared",
+     "label": "내 줄 교정 보이기"
+    },
+    {
+     "to": "call",
+     "kind": "shared",
+     "label": "내 줄 교정 보이기"
+    },
+    {
+     "to": "talk",
+     "kind": "shared",
+     "label": "통화 화면"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomCall.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomGame.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomParts.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomView.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RoomsScreen.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/VideoStage.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/rooms/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/rooms/fix/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/rooms/game/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "random",
+   "label": "랜덤 연결",
+   "summary": "랜덤 연결 — 창구 Spin(성인인증·짝 맞추기, 웹만)",
+   "description": "랜덤 연결",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "random.random",
+     "name": "random",
+     "label": "random",
+     "args": "",
+     "result": "",
+     "note": "랜덤 연결(창구 Spin, lib/random/protocol.ts). 스위치 `RANDOM_ENABLED=1`이 없으면 상태만 \"off\"로 답하고 아무것도 잇지 않는다.",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/rooms/RandomScreen.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/random/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "my",
+   "label": "My 탭",
+   "summary": "My 탭 — 계정 카드·칸 셋 Logbank·Quizbank·Languagebank·첫 측정·소재 수업",
+   "description": "첫 측정 · AI 튜터 체험하기 · Logbank · 오늘의 학습 · 학습 타임라인 · 학습 수 · Quizbank · Languagebank · 넘겨 보기 · 글자·소리 · 소재 수업 · 같이 배우기 · 사전 주석 · 칸 설명",
+   "tabs": [
+    {
+     "id": "map",
+     "label": "My"
+    }
+   ],
+   "actions": [
+    {
+     "id": "my.curriculum",
+     "name": "curriculum",
+     "label": "curriculum",
+     "args": "",
+     "result": "",
+     "note": "The learner's study map for one language (?lang=) and how far through it",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.ask",
+     "name": "curriculum.ask",
+     "label": "curriculum/ask",
+     "args": "",
+     "result": "",
+     "note": "오늘 배운 것에 직접 묻기(My 오늘 할 것 끝, lib/curriculum/ask.ts). 라이트·플러스·프리미엄만(사용자 2026-10-28 \"유료만\"),",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.blank-note",
+     "name": "curriculum.blank-note",
+     "label": "curriculum/blank-note",
+     "args": "",
+     "result": "",
+     "note": "POST { language, ui, kind, sentence, answer, meaning?, context?, mine? } → { why, alts }",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.fixed-lesson",
+     "name": "curriculum.fixed-lesson",
+     "label": "curriculum/fixed-lesson",
+     "args": "",
+     "result": "",
+     "note": "고정 수업 읽기(만들지 않음): GET ?lang=en&ui=ko&frame=en-f1-03 → { fixed }, GET ?status=1 → 짝마다 만든 수,",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.frame-lesson",
+     "name": "curriculum.frame-lesson",
+     "label": "curriculum/frame-lesson",
+     "args": "",
+     "result": "",
+     "note": "GET ?lang=ja&ui=ko&frame=ja-f1-04 — 문장구조 수업(설명·주고받기, curriculum/frameLesson.ts). 틀마다 한 번 만들어",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.item-lesson",
+     "name": "curriculum.item-lesson",
+     "label": "curriculum/item-lesson",
+     "args": "",
+     "result": "",
+     "note": "GET ?lang=es&ui=ko&key=e|a ver (또는 g|2:1) — Stagebank 표현·문법 칸 수업(설명·주고받기, server/itemLesson.ts).",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.option-notes",
+     "name": "curriculum.option-notes",
+     "label": "curriculum/option-notes",
+     "args": "",
+     "result": "",
+     "note": "POST { language, ui, sentence, options[], answer } → { notes: [{ meaning, why }] }",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.qbank",
+     "name": "curriculum.qbank",
+     "label": "curriculum/qbank",
+     "args": "",
+     "result": "",
+     "note": "POST { language, ui, keys: [{ key, stage }], results: [{ key, text, correct, options?, picked? }] } — 자라는 문제은행(server/qbank.ts).",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.quiz-stats",
+     "name": "curriculum.quiz-stats",
+     "label": "curriculum/quiz-stats",
+     "args": "",
+     "result": "",
+     "note": "POST { language, fields: [\"g|2|3|0|0|ok\", \"gauge|0>1|3\", …] } — 퀴즈 측정(curriculum/quizStats.ts, 설계안 §9).",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.recall",
+     "name": "curriculum.recall",
+     "label": "curriculum/recall",
+     "args": "",
+     "result": "",
+     "note": "GET ?lang=ja&ui=ko&sets=ja-f1-01,ja-f1-01+ja-f1-03 — 꺼내 쓰기 문제(curriculum/recall.ts). 묶음(틀 하나 또는 둘)마다 한 번 만들어",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.script",
+     "name": "curriculum.script",
+     "label": "curriculum/script",
+     "args": "",
+     "result": "",
+     "note": "글자·소리 기초(curriculum/scripts) — 대화 단계 앞의 \"글자부터\".",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.scripts",
+     "name": "curriculum.scripts",
+     "label": "curriculum/scripts",
+     "args": "",
+     "result": "",
+     "note": "단계 대본 통과(My 단계 보기 \"대본으로 연습\", 2026-10-27).",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.spots",
+     "name": "curriculum.spots",
+     "label": "curriculum/spots",
+     "args": "",
+     "result": "",
+     "note": "POST { language, want: [{ ref: \"w|낱말#0\", type: \"form\"|\"meaning\", stage, g? }] } — 틀린 곳 고르기 문항 미리 만들기(server/spotMake.ts).",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.stages",
+     "name": "curriculum.stages",
+     "label": "curriculum/stages",
+     "args": "",
+     "result": "",
+     "note": "단계 범위(curriculum/stages) — 대화 예시로 시작 단계를 고르는 화면과 지도 위 \"목표 대화\".",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.typed-check",
+     "name": "curriculum.typed-check",
+     "label": "curriculum/typed-check",
+     "args": "",
+     "result": "",
+     "note": "POST { language, kind: \"blank\" | \"fix\", sentence, answer, typed } → { ok }",
+     "admin": false
+    },
+    {
+     "id": "my.curriculum.words",
+     "name": "curriculum.words",
+     "label": "curriculum/words",
+     "args": "",
+     "result": "",
+     "note": "GET ?lang=en&ui=ko&chunk=0 — 빈도 단어 묶음(curriculum/vocabBank.ts)의 50개 묶음 하나의 카드(예문·쓴 꼴·뜻·예문 뜻).",
+     "admin": false
+    },
+    {
+     "id": "my.notebook",
+     "name": "notebook",
+     "label": "notebook",
+     "args": "",
+     "result": "",
+     "note": "노트의 뼈대와 짚은 장면 카드(notes/notebook.ts, 저장 server/notebookStore.ts).",
+     "admin": false
+    }
+   ],
+   "links": [
+    {
+     "to": "call",
+     "kind": "shared",
+     "label": "퀴즈 문제 만들기"
+    },
+    {
+     "to": "talk",
+     "kind": "shared",
+     "label": "튜터 문"
+    },
+    {
+     "to": "people",
+     "kind": "shared",
+     "label": "튜터 문"
+    },
+    {
+     "to": "sheet",
+     "kind": "shared",
+     "label": "사전 열기"
+    }
+   ],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/notes/NotebookSection.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/BankFlip.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/DictNotes.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/Dictionary.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/ExpressionCard.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/FirstCheck.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/FixedExplain.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/FrameLesson.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/GrammarExplain.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/Growth.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/InlineQuiz.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/LanguageBank.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/LessonHost.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/LineParts.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/Logbank.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/QuizPlayer.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/Quizbank.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/ScriptPractice.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/StudyChips.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/StudyMapTab.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/TodayCards.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/studyMap/bankTone.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/ask/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/blank-note/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/fixed-lesson/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/frame-lesson/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/item-lesson/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/option-notes/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/curriculum/qbank/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "account",
+   "label": "계정·로그인",
+   "summary": "계정·로그인",
+   "description": "계정 카드·로그인",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "account.account.config",
+     "name": "account.config",
+     "label": "account/config",
+     "args": "",
+     "result": "",
+     "note": "어떤 로그인을 보여 줄지. 앱은 설정된 것만 버튼으로 띄운다 — 환경 변수를",
+     "admin": false
+    },
+    {
+     "id": "account.account.delete",
+     "name": "account.delete",
+     "label": "account/delete",
+     "args": "",
+     "result": "",
+     "note": "계정 삭제: 계정·이메일/Google 연결·프로필·사진을 지운다.",
+     "admin": false
+    },
+    {
+     "id": "account.account.email.start",
+     "name": "account.email.start",
+     "label": "account/email/start",
+     "args": "",
+     "result": "",
+     "note": "이메일로 6자리 코드를 보낸다. 주소 하나에 한 시간 5번까지.",
+     "admin": false
+    },
+    {
+     "id": "account.account.email.verify",
+     "name": "account.email.verify",
+     "label": "account/email/verify",
+     "args": "",
+     "result": "",
+     "note": "코드를 확인하고 로그인한다. 처음이면 계정을 만들고 이 기기의 기록을 계정에 묶는다.",
+     "admin": false
+    },
+    {
+     "id": "account.account.google",
+     "name": "account.google",
+     "label": "account/google",
+     "args": "",
+     "result": "",
+     "note": "Google 로그인: 앱이 받은 ID 토큰을 확인하고 로그인한다.",
+     "admin": false
+    },
+    {
+     "id": "account.account.me",
+     "name": "account.me",
+     "label": "account/me",
+     "args": "",
+     "result": "",
+     "note": "GET → { account } | 401 { error: SIGNED_OUT | ACCOUNT_GONE }",
+     "admin": false
+    },
+    {
+     "id": "account.account.password.change",
+     "name": "account.password.change",
+     "label": "account/password/change",
+     "args": "",
+     "result": "",
+     "note": "비밀번호 바꾸기 (로그인한 아이디 계정만).",
+     "admin": false
+    },
+    {
+     "id": "account.account.password.login",
+     "name": "account.password.login",
+     "label": "account/password/login",
+     "args": "",
+     "result": "",
+     "note": "아이디·비밀번호 로그인. 아이디가 없어도 비밀번호가 틀려도 같은 답.",
+     "admin": false
+    },
+    {
+     "id": "account.account.password.signup",
+     "name": "account.password.signup",
+     "label": "account/password/signup",
+     "args": "",
+     "result": "",
+     "note": "아이디·비밀번호로 가입하고 바로 로그인. 이 기기의 기록이 계정 기록이 된다.",
+     "admin": false
+    },
+    {
+     "id": "account.account.profile",
+     "name": "account.profile",
+     "label": "account/profile",
+     "args": "",
+     "result": "",
+     "note": "프로필 저장: 닉네임·자기소개·사진.",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/account/AccountCard.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/account/ProfileFacts.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/config/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/delete/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/email/start/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/email/verify/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/google/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/me/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/password/change/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/password/login/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/password/signup/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/account/profile/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "billing",
+   "label": "요금·포인트·광고",
+   "summary": "요금·포인트·광고",
+   "description": "결제 화면 · 광고",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "billing.ads.config",
+     "name": "ads.config",
+     "label": "ads/config",
+     "args": "",
+     "result": "",
+     "note": "앱이 광고를 어떻게 띄울지(billing/ads.ts). 구독자·광고 꺼짐이면 enabled=false라 앱은 아무것도 띄우지 않는다.",
+     "admin": false
+    },
+    {
+     "id": "billing.ads.ssv",
+     "name": "ads.ssv",
+     "label": "ads/ssv",
+     "args": "",
+     "result": "",
+     "note": "AdMob 보상형 광고의 서버 측 확인 콜백(AdMob 콘솔 → 광고 단위 rewarded_more_chats → 서버 측 확인 URL).",
+     "admin": false
+    },
+    {
+     "id": "billing.ads.txt",
+     "name": "ads.txt",
+     "label": "ads/txt",
+     "args": "",
+     "result": "",
+     "note": "/ads.txt(next.config.ts rewrites) — AdSense가 이 도메인의 판매자를 확인하는 파일. 클라이언트 id가 없으면 빈 글.",
+     "admin": false
+    },
+    {
+     "id": "billing.entitlement",
+     "name": "entitlement",
+     "label": "entitlement",
+     "args": "",
+     "result": "",
+     "note": "",
+     "admin": false
+    },
+    {
+     "id": "billing.points.sync",
+     "name": "points.sync",
+     "label": "points/sync",
+     "args": "",
+     "result": "",
+     "note": "보여 줄 구매 포인트(소수). 구독자는 꺼내 두고 남은 부분(쓴 만큼 깎기, entitlementStore spendMilli)을 더한다 —",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/BillingScreen.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/NativeAdSlot.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/PointStore.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/PointsIcon.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/WebAdSlot.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/ads/config/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/ads/ssv/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/ads/txt/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/entitlement/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/points/sync/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "invite",
+   "label": "친구 초대·보상",
+   "summary": "친구 초대·보상",
+   "description": "친구 초대",
+   "tabs": [
+    {
+     "id": "people",
+     "label": "사람"
+    }
+   ],
+   "actions": [
+    {
+     "id": "invite.invite",
+     "name": "invite",
+     "label": "invite",
+     "args": "",
+     "result": "",
+     "note": "친구 초대 링크.",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/invite/InviteButton.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/invite/InviteRewards.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/invite/InviteWelcome.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/invite/route.ts"
+    }
+   ]
+  },
+  {
+   "id": "feedback",
+   "label": "의견 보내기·반영 소식",
+   "summary": "의견 보내기·반영 소식",
+   "description": "의견 보내기",
+   "tabs": [],
+   "actions": [
+    {
+     "id": "feedback.feedback",
+     "name": "feedback",
+     "label": "feedback",
+     "args": "",
+     "result": "",
+     "note": "POST — a learner's feedback from the sheet: a note, a screenshot, or both.",
+     "admin": false
+    },
+    {
+     "id": "feedback.feedback.fixed",
+     "name": "feedback.fixed",
+     "label": "feedback/fixed",
+     "args": "",
+     "result": "",
+     "note": "POST — 의견함 카드가 반영·완료됐다. 앱을 운영하는 사람(의견함 정리 예약 작업)만,",
+     "admin": false
+    },
+    {
+     "id": "feedback.feedback.image",
+     "name": "feedback.image",
+     "label": "feedback/image",
+     "args": "",
+     "result": "",
+     "note": "One feedback screenshot, for the person who runs the app (header x-feedback-key).",
+     "admin": false
+    },
+    {
+     "id": "feedback.feedback.news",
+     "name": "feedback.news",
+     "label": "feedback/news",
+     "args": "",
+     "result": "",
+     "note": "GET ?ui=<앱 언어>&native=1 — 앱을 열 때 한 번: 내가 보낸 의견이 반영됐다는 소식.",
+     "admin": false
+    }
+   ],
+   "links": [],
+   "files": [
+    {
+     "kind": "screen",
+     "path": "src/components/FeedbackButton.tsx"
+    },
+    {
+     "kind": "screen",
+     "path": "src/components/FeedbackFixedSheet.tsx"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/feedback/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/feedback/fixed/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/feedback/image/route.ts"
+    },
+    {
+     "kind": "api",
+     "path": "src/app/api/feedback/news/route.ts"
+    }
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "id": "map",
+   "label": "My",
+   "feature": "my",
+   "image": "",
+   "open": "?screen=map",
+   "parts": [
+    {
+     "id": "map.first-check",
+     "label": "첫 측정",
+     "path": "src/components/studyMap/FirstCheck.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.tutor-demo",
+     "label": "AI 튜터 체험하기",
+     "path": "src/components/studyMap/StudyMapTab.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.logbank",
+     "label": "Logbank",
+     "path": "src/components/studyMap/Logbank.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.today-cards",
+     "label": "오늘의 학습",
+     "path": "src/components/studyMap/TodayCards.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.study-timeline",
+     "label": "학습 타임라인",
+     "path": "src/lib/curriculum/studyTimeline.ts",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.know-tag",
+     "label": "학습 수",
+     "path": "src/lib/curriculum/growthView.ts",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.quizbank",
+     "label": "Quizbank",
+     "path": "src/components/studyMap/Quizbank.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.languagebank",
+     "label": "Languagebank",
+     "path": "src/components/studyMap/LanguageBank.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.bank-flip",
+     "label": "넘겨 보기",
+     "path": "src/components/studyMap/BankFlip.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.letters",
+     "label": "글자·소리",
+     "path": "src/components/studyMap/ScriptPractice.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.lesson",
+     "label": "소재 수업",
+     "path": "src/components/studyMap/LessonHost.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    },
+    {
+     "id": "map.study-with",
+     "label": "같이 배우기",
+     "path": "src/components/studyMap/StudyChips.tsx",
+     "actions": [
+      "my.curriculum",
+      "my.curriculum.ask",
+      "my.curriculum.blank-note",
+      "my.curriculum.fixed-lesson",
+      "my.curriculum.frame-lesson",
+      "my.curriculum.item-lesson",
+      "my.curriculum.option-notes",
+      "my.curriculum.qbank",
+      "my.curriculum.quiz-stats",
+      "my.curriculum.recall",
+      "my.curriculum.script",
+      "my.curriculum.scripts",
+      "my.curriculum.spots",
+      "my.curriculum.stages",
+      "my.curriculum.typed-check",
+      "my.curriculum.words",
+      "my.notebook"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "talk",
+   "label": "대화",
+   "feature": "talk",
+   "image": "",
+   "open": "?screen=talk",
+   "parts": [
+    {
+     "id": "talk.tutor-row",
+     "label": "AI 튜터 줄",
+     "path": "src/components/AiTutorRow.tsx",
+     "actions": [
+      "talk.dm",
+      "talk.groups"
+     ]
+    },
+    {
+     "id": "talk.dm",
+     "label": "1:1 메시지",
+     "path": "src/components/rooms/RoomDm.tsx",
+     "actions": [
+      "talk.dm",
+      "talk.groups"
+     ]
+    },
+    {
+     "id": "talk.groups",
+     "label": "단체방",
+     "path": "src/components/rooms/RoomGroups.tsx",
+     "actions": [
+      "talk.dm",
+      "talk.groups"
+     ]
+    },
+    {
+     "id": "talk.ai-chat",
+     "label": "AI 채팅",
+     "path": "src/components/ChatWindow.tsx",
+     "actions": [
+      "chat.chat",
+      "chat.chat.verify",
+      "chat.report"
+     ]
+    },
+    {
+     "id": "talk.call-mode-info",
+     "label": "통화 설명",
+     "path": "src/components/roleplay/CallParts.tsx",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    },
+    {
+     "id": "talk.call-free",
+     "label": "통화",
+     "path": "src/components/CallHost.tsx",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    },
+    {
+     "id": "talk.call-end",
+     "label": "통화 끝 화면",
+     "path": "src/components/roleplay/CallParts.tsx",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    },
+    {
+     "id": "talk.call-replay",
+     "label": "이렇게도 말할 수 있었어요",
+     "path": "src/components/roleplay/CallReplay.tsx",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    },
+    {
+     "id": "talk.homework",
+     "label": "숙제",
+     "path": "src/lib/roleplay/homeworkQuiz.ts",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    },
+    {
+     "id": "talk.call-list",
+     "label": "통화 기록",
+     "path": "src/components/CallList.tsx",
+     "actions": [
+      "call.roleplay.context",
+      "call.roleplay.listen",
+      "call.roleplay.practice",
+      "call.roleplay.replay",
+      "call.roleplay.review",
+      "call.roleplay.turn"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "label": "사람",
+   "feature": "people",
+   "image": "",
+   "open": "?screen=people",
+   "parts": [
+    {
+     "id": "people.tutor-profile",
+     "label": "튜터 프로필",
+     "path": "src/components/AiTutorProfile.tsx",
+     "actions": [
+      "people.board",
+      "people.icons",
+      "people.media",
+      "people.social"
+     ]
+    },
+    {
+     "id": "people.people",
+     "label": "사람",
+     "path": "src/components/rooms/PeopleTab.tsx",
+     "actions": [
+      "people.board",
+      "people.icons",
+      "people.media",
+      "people.social"
+     ]
+    },
+    {
+     "id": "people.board",
+     "label": "게시판",
+     "path": "src/components/rooms/BoardView.tsx",
+     "actions": [
+      "people.board",
+      "people.icons",
+      "people.media",
+      "people.social"
+     ]
+    },
+    {
+     "id": "people.icons",
+     "label": "아이콘·짤",
+     "path": "src/components/rooms/IconPacks.tsx",
+     "actions": [
+      "people.board",
+      "people.icons",
+      "people.media",
+      "people.social"
+     ]
+    },
+    {
+     "id": "people.invite",
+     "label": "친구 초대",
+     "path": "src/components/invite/InviteButton.tsx",
+     "actions": [
+      "invite.invite"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rooms",
+   "label": "Room",
+   "feature": "room",
+   "image": "",
+   "open": "?screen=rooms",
+   "parts": [
+    {
+     "id": "rooms.rooms",
+     "label": "Room",
+     "path": "src/components/rooms/RoomsScreen.tsx",
+     "actions": [
+      "room.rooms",
+      "room.rooms.fix",
+      "room.rooms.game"
+     ]
+    },
+    {
+     "id": "rooms.room-game",
+     "label": "방 게임",
+     "path": "src/components/rooms/RoomGame.tsx",
+     "actions": [
+      "room.rooms",
+      "room.rooms.fix",
+      "room.rooms.game"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video",
+   "label": "영상 학습",
+   "feature": "video",
+   "image": "",
+   "open": "?screen=video",
+   "parts": [
+    {
+     "id": "video.video",
+     "label": "영상 학습",
+     "path": "src/components/videoLearning/VideoLearningTab.tsx",
+     "actions": [
+      "video.content-discovery",
+      "video.content-discovery.avatar",
+      "video.content-discovery.channels",
+      "video.video-library",
+      "video.video-subtitles.prepare",
+      "video.video-subtitles.prepare-from-stt",
+      "video.video-subtitles.transcribe-chunk"
+     ]
+    }
+   ]
+  }
+ ]
+}
