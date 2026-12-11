@@ -244,6 +244,18 @@ export function cleanDemoUrl(value: unknown): Clean<string> {
   }
 }
 
+/**
+ * 구조도 화면 캡처(structure.json의 상대 경로 structure/screens/<id>.png) → 보이는 주소.
+ * self = 이 서비스, https 주소 = 그 파일 옆, auto(저장소에서 가져온 structure.json) = 그 커밋의 public/ 옆.
+ */
+export function structureImage(room: Pick<Room, "structureUrl" | "repo" | "setup">, image: string): string {
+  const source = room.structureUrl;
+  if (!image || !source) return "";
+  if (source === "self") return `/${image}`;
+  if (source === "auto") return room.repo && room.setup.auto.source === "file" ? `https://raw.githubusercontent.com/${room.repo}/${room.setup.auto.sha || "HEAD"}/public/${image}` : "";
+  return source.slice(0, source.lastIndexOf("/") + 1) + image;
+}
+
 export type StructureScreenView = {
   id: string;
   label: string;

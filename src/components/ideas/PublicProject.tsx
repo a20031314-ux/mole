@@ -6,6 +6,7 @@ import { chatApi, ideasApi, lookSrc, requestApi, roomApi, type ChatMessageView, 
 import type { RoomRef } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Icon, Sheet, inputClass } from "../ui";
 import { GroupTabs } from "./GroupTabs";
+import { IntroPane, introTree } from "./Intro";
 import { MeetingScreen } from "./Meeting";
 import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
@@ -15,11 +16,11 @@ import { StructureTree } from "./structure/Tree";
  * 사용자 화면(멤버가 아닌 사람이 보는 프로젝트) — 두 층:
  *   머리(앱스토어 한 줄처럼): 아이콘(누르면 데모 열림) · 이름 · 상태(회의 중 · 써보고 싶어요 N) · [열기|받기]
  *                              상태 줄에 작게 써보고 싶어요(멤버면 방 열기) · 함께하기(빈 자리가 있으면 — 역할 고르기 시트)
- *   칸: 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면을 골라 "고치자" → 채팅에 건의) · 채팅(회의 중이면 회의실 먼저)
- * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 회의 중 → 채팅, 고르는 중인 후보 → 업데이트, 그 밖 → 업데이트(없으면 채팅).
+ *   칸: 소개(개요·기능 사용샷·데모·구조도 — Intro.tsx, 보기만) · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면을 골라 "고치자" → 채팅에 건의) · 채팅(회의 중이면 회의실 먼저)
+ * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 회의 중 → 채팅, 고르는 중인 후보 → 업데이트, 그 밖 → 소개.
  */
 
-type Tab = "updates" | "map" | "chat";
+type Tab = "intro" | "updates" | "map" | "chat";
 const UPDATE_LABEL: Record<string, string> = { merge: "반영됨", decision: "결정", note: "회의" };
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -77,11 +78,12 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
   const openDemo = () => void requestApi.tried(id).catch(() => {});
   const tabs: { id: Tab; label: string }[] = [
+    { id: "intro", label: "소개" },
     { id: "updates", label: "업데이트" },
     ...(view && view.screens.length > 0 ? [{ id: "map" as const, label: "구조도" }] : []),
     { id: "chat", label: "채팅" },
   ];
-  const first: Tab = view?.meeting ? "chat" : view?.round || (view?.updates.length ?? 0) > 0 ? "updates" : "chat";
+  const first: Tab = view?.meeting ? "chat" : view?.round ? "updates" : "intro";
   const current = tab ?? first;
 
   return (
@@ -143,6 +145,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
             <div className="shrink-0 pt-4">
               <GroupTabs items={tabs} value={current} onPick={setTab} />
             </div>
+            {current === "intro" && <IntroPane intro={view.intro} screens={introTree(view.intro, view.screens)} demoBase={demo} />}
             {current === "updates" && (
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-10 pt-4">
                 {view.round && <RoundPane cardId={id} />}

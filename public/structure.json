@@ -2040,6 +2040,33 @@
           "admin": false
         },
         {
+          "id": "ideas.room.intro.edit",
+          "name": "room.intro.edit",
+          "label": "서비스 소개 칸 고치기",
+          "args": "{ id, section: overview|demo|structure, value }",
+          "result": "",
+          "note": "서비스 소개 칸 고치기(value null = 자동으로 되돌림)",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.intro.edit",
+          "name": "room.intro.edit",
+          "label": "room.intro.edit",
+          "args": "{ id, section: feature, item: 화면, title?, text?, hidden?, reset? }",
+          "result": "",
+          "note": "{ section: features, reset: true }   기능 한 장 고치기·숨기기",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.intro.shot",
+          "name": "room.intro.shot",
+          "label": "사용샷 직접 올리기",
+          "args": "{ id, screen, image }",
+          "result": "",
+          "note": "사용샷 직접 올리기(data URL, 450KB 안 — 자동 캡처가 덮지 않음), image \"\" = 지우고 자동으로",
+          "admin": false
+        },
+        {
           "id": "ideas.public",
           "name": "public",
           "label": "공개 페이지",
@@ -2054,7 +2081,16 @@
           "label": "screens",
           "args": "",
           "result": "",
-          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }",
+          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개),",
+          "admin": false
+        },
+        {
+          "id": "ideas.intro",
+          "name": "intro",
+          "label": "intro",
+          "args": "",
+          "result": "",
+          "note": "(서비스 소개 — 개요·기능(사용샷)·데모·구조도, 자동 + 고친 칸, 숨긴 기능 빼고) }",
           "admin": false
         },
         {
@@ -2386,6 +2422,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/GroupTabs.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Intro.tsx"
         },
         {
           "kind": "screen",
@@ -2889,13 +2929,26 @@
           "kind": "part"
         },
         {
+          "id": "ideas.intro",
+          "label": "서비스 소개",
+          "path": "src/components/ideas/Intro.tsx",
+          "actions": [
+            "ideas.room.intro.edit",
+            "ideas.room.intro.shot"
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
           "id": "ideas.launchpane",
           "label": "방 \"만들기 › 출시\"",
           "path": "src/components/ideas/LaunchPane.tsx",
           "actions": [
             "ideas.room.launch",
             "ideas.room.setup"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.setuppane",

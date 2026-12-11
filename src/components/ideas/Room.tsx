@@ -12,6 +12,7 @@ import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { RoundPane } from "./Round";
 import { GroupTabs } from "./GroupTabs";
+import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
@@ -24,7 +25,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 4개(무엇을 하러 왔나) → 아래 세부 칩.
- *   써보기: 데모 · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
+ *   써보기: 데모 · 소개(개요·기능 사용샷·데모·구조도 — 자동, 칸마다 고침, Intro.tsx) · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
  *   의견:   요청 · 회의 · 대화
  *   만들기: 할 일 · 화면 · 기능 · 전체(구조도) · 출시   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
  *           출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
@@ -39,19 +40,20 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "launch" | "log" | "setup";
+type Section = "start" | "intro" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "launch" | "log" | "setup";
 type Group = "try" | "talk" | "make" | "log";
-const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
+const SOFTWARE_ONLY: Section[] = ["intro", "demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = ["screens", "features", "whole"];
 const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
-  { id: "try", label: "써보기", subs: ["demo", "round"] },
+  { id: "try", label: "써보기", subs: ["demo", "intro", "round"] },
   { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
   { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole", "launch"] },
   { id: "log", label: "기록", subs: ["log"] },
 ];
 const SUB_LABEL: Record<Section, string> = {
   demo: "데모",
+  intro: "소개",
   round: "후보",
   requests: "요청",
   meet: "회의",
@@ -348,6 +350,15 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
       </div>
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
       {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
+      {view && section === "intro" && (
+        <IntroPane
+          intro={view.intro}
+          screens={introTree(view.intro, view.structure?.screens ?? [])}
+          demoBase={view.room.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.room.demoUrl}
+          edit={{ cardId: id, busy, run, repo: view.room.repo, secret: view.room.secret, shotsUrl: view.shotsUrl }}
+          onScreen={openDemo}
+        />
+      )}
       {view && section === "round" && (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
           <RoundPane cardId={id} />
