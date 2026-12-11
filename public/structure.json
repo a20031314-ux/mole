@@ -1995,6 +1995,15 @@
           "admin": false
         },
         {
+          "id": "ideas.room.auto",
+          "name": "room.auto",
+          "label": "저장소 자동 준비 다시",
+          "args": "{ id, rebuild? }",
+          "result": "",
+          "note": "저장소 자동 준비 다시(데모 찾기·구조도 — rebuild면 구조도를 새로 만듦). 응답 뒤에 돌고 방의 setup.auto로 상태",
+          "admin": false
+        },
+        {
           "id": "ideas.room.setup",
           "name": "room.setup",
           "label": "시작 단계: 에이전트",
@@ -2792,6 +2801,7 @@
             "ideas.room.decide",
             "ideas.room.setup",
             "ideas.room.web",
+            "ideas.room.auto",
             "ideas.room.structure.url",
             "ideas.room.link.remove",
             "ideas.room.link.add",
@@ -2888,6 +2898,7 @@
           "path": "src/components/ideas/SetupPane.tsx",
           "actions": [
             "ideas.room.setup",
+            "ideas.room.auto",
             "ideas.room.repo",
             "ideas.room.demo",
             "ideas.room.structure.url"
@@ -2914,6 +2925,7 @@
           "path": "src/components/ideas/structure/common.tsx",
           "actions": [
             "ideas.room.owner",
+            "ideas.room.auto",
             "ideas.room.structure.refresh",
             "ideas.room.structure.url"
           ]

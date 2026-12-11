@@ -114,7 +114,7 @@ export function MapBar({ ctx, trail, mine }: { ctx: MapCtx; trail: { label: stri
           내 것만
         </button>
       )}
-      <button aria-label="다시 가져오기" className="shrink-0 text-muted" disabled={ctx.busy} onClick={() => ctx.run(() => roomApi.refreshStructure(ctx.view.card.id))}>
+      <button aria-label="다시 가져오기" className="shrink-0 text-muted" disabled={ctx.busy} onClick={() => ctx.run(() => (ctx.view.room.structureUrl === "auto" ? roomApi.auto(ctx.view.card.id, true) : roomApi.refreshStructure(ctx.view.card.id)))}>
         <Icon.refresh className="h-5 w-5" />
       </button>
     </div>

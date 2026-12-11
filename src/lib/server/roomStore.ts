@@ -26,7 +26,7 @@ import {
   type TaskStatus,
   type TimelineEntry,
 } from "../ideas/room.ts";
-import { cleanSetupPatch, isProductionDeploy } from "../ideas/setup.ts";
+import { cleanSetupPatch, emptyAuto, isProductionDeploy } from "../ideas/setup.ts";
 
 /**
  * 프로젝트 방 저장소 — 가게마다 따로(TENANT_SCOPED "ideas").
@@ -45,10 +45,17 @@ const newId = () => randomBytes(8).toString("hex");
 
 export async function readRoom(cardId: string): Promise<Room> {
   const room = await kvGetJson<Room>(roomKey(cardId));
-  if (room) return { ...emptyRoom(cardId, room.secret), ...room };
+  if (room) return withDefaults(cardId, room);
   const fresh = emptyRoom(cardId, randomBytes(20).toString("hex"));
   await kvSetJson(roomKey(cardId), fresh);
   return fresh;
+}
+
+/** 저장된 방 + 새로 생긴 칸의 기본값(시작 단계 안쪽 칸까지). */
+function withDefaults(cardId: string, room: Room): Room {
+  const base = emptyRoom(cardId, room.secret);
+  const setup = { ...base.setup, ...room.setup };
+  return { ...base, ...room, setup: { ...setup, auto: { ...emptyAuto(), ...room.setup?.auto } } };
 }
 
 const writeRoom = (room: Room) => kvSetJson(roomKey(room.cardId), room);
@@ -62,6 +69,13 @@ async function update(cardId: string, change: (room: Room) => Clean<Room>): Prom
   const result = change(await readRoom(cardId));
   if (result.ok) await writeRoom(result.value);
   return result;
+}
+
+/** 다른 저장 모듈(roomAuto)이 방을 고칠 때: 읽고 → 바꾸고 → 쓰기. */
+export async function changeRoom(cardId: string, change: (room: Room) => Room): Promise<Room> {
+  const next = change(await readRoom(cardId));
+  await writeRoom(next);
+  return next;
 }
 
 export async function addTimeline(cardId: string, entry: Omit<TimelineEntry, "id">): Promise<void> {
@@ -178,7 +192,7 @@ export function setRepo(cardId: string, repo: unknown) {
     if (!cleaned.ok) return cleaned;
     // 저장소를 바꾸면 웹훅 연결 확인을 다시 받는다.
     const same = cleaned.value.toLowerCase() === room.repo.toLowerCase();
-    return { ok: true, value: { ...room, repo: cleaned.value, setup: same ? room.setup : { ...room.setup, hookAt: 0 } } };
+    return { ok: true, value: { ...room, repo: cleaned.value, setup: same ? room.setup : { ...room.setup, hookAt: 0, repoOkAt: 0, auto: emptyAuto() } } };
   });
 }
 
@@ -320,7 +334,7 @@ export async function webCardIds(): Promise<string[]> {
 /** 방이 있으면 읽고, 없으면 null(공개 페이지용 — 읽다가 방을 만들지 않는다). */
 export async function peekRooms(cardIds: string[]): Promise<(Room | null)[]> {
   const rows = await kvGetJsonMany<Room>(cardIds.map(roomKey));
-  return rows.map((room, i) => (room ? { ...emptyRoom(cardIds[i], room.secret), ...room } : null));
+  return rows.map((room, i) => (room ? withDefaults(cardIds[i], room) : null));
 }
 
 export function setDemoUrl(cardId: string, url: unknown) {
@@ -348,6 +362,11 @@ export function setOwner(cardId: string, nodeId: string, account: string | null)
   });
 }
 
+/** 가져오거나 만든 구조도를 저장(roomAuto). */
+export async function saveStructure(cardId: string, cached: CachedStructure): Promise<void> {
+  await kvSetJson(structKey(cardId), cached);
+}
+
 export async function readStructure(cardId: string): Promise<CachedStructure | null> {
   return kvGetJson<CachedStructure>(structKey(cardId));
 }
@@ -359,6 +378,11 @@ export async function readStructure(cardId: string): Promise<CachedStructure | n
 export async function refreshStructure(cardId: string, origin: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<Clean<CachedStructure>> {
   const room = await readRoom(cardId);
   if (!room.structureUrl) return { ok: false, error: "NO_STRUCTURE" };
+  // "auto" = 저장소에서 자동으로 가져오거나 만든 구조도 — 다시 만들기는 roomAuto가 맡는다(여기서는 지금 것).
+  if (room.structureUrl === "auto") {
+    const cached = await readStructure(cardId);
+    return cached ? { ok: true, value: cached } : { ok: false, error: "NO_STRUCTURE" };
+  }
   const url = room.structureUrl === "self" ? `${origin}/structure.json` : room.structureUrl;
   let text: string;
   try {

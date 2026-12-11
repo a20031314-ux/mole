@@ -1,16 +1,23 @@
 /*
  * 이 앱의 색 — 다른 앱을 만들 때 brand.config.ts와 함께 이 파일만 바꾼다.
  * 화면에서는 이 이름만 쓴다(bg-night, text-ink, bg-marigold …). 이름은 그대로 두고 값만 바꾼다.
- * mole: 흙빛 바탕 + 메리골드 버튼, 장미색은 하트·매칭에만.
+ * mole: 로고(public/brand/logo.svg)를 따라 검정 바탕 + 흰 글자·버튼의 흑백 고대비.
+ * marigold 자리는 "강조 흰색"(주 버튼·고른 칩·태그), ink는 그보다 한 톤 낮은 흰색. 장미색은 하트·매칭에만.
  */
 :root {
   color-scheme: dark;
-  --night: #15110E;
-  --surface: #221B16;
-  --line: #3A3029;
-  --ink: #F5EFE7;
-  --muted: #ADA194;
-  --marigold: #F2B544;
-  --rose: #FF8A9A;
+  --night: #000000;
+  --surface: #111111;
+  --line: #2b2b2b;
+  --ink: #ededed;
+  --muted: #8c8c8c;
+  --marigold: #ffffff;
+  --rose: #ff8a9a;
+  /* 제목 글꼴(globals.css font-serif): 로고 글자처럼 둥근 기하 산세리프 쪽 — 시스템 글꼴. */
+  --font-display: "SF Pro Rounded", ui-rounded, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
 }
 
+/* 로고 교차점의 흰 빛 — 꽉 찬 강조색(주 버튼·뜬 + 버튼·점)에만 은은하게. */
+.bg-marigold {
+  box-shadow: 0 0 22px -6px rgb(255 255 255 / 0.45);
+}
