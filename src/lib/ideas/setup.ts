@@ -14,6 +14,8 @@
  * 방은 저장소에 넣을 글(AGENTS.md 초안·워크플로 파일)만 만들어 준다. 키는 팀 것(저장소 Secrets).
  */
 
+import { ENGINE_REPO, type Diagnosis } from "./launch.ts";
+
 export type SetupAgent = "" | "claude" | "none";
 export const SETUP_AGENTS: readonly SetupAgent[] = ["claude", "none"];
 export const SETUP_MODELS = ["claude-sonnet-5-5", "claude-opus-5-5"] as const;
@@ -30,6 +32,8 @@ export type RoomSetup = {
   repoOkAt: number;
   /** 저장소 자동 준비(데모 찾기·구조도 만들기) 상태. */
   auto: AutoState;
+  /** 저장소 진단(구상·제작 중·웹만·앱 — launch.ts). null = 아직. */
+  launch: Diagnosis | null;
 };
 
 export type AutoPhase = "" | "running" | "done" | "failed";
@@ -58,7 +62,7 @@ export const emptyAuto = (): AutoState => ({ state: "", at: 0, error: "", source
 export function syncCheckDue(auto: AutoState, now: number): boolean {
   return auto.state === "done" && now - auto.checkedAt > 10 * 60_000;
 }
-export const emptySetup = (): RoomSetup => ({ agent: "", model: "claude-sonnet-5-5", hookAt: 0, skip: false, repoOkAt: 0, auto: emptyAuto() });
+export const emptySetup = (): RoomSetup => ({ agent: "", model: "claude-sonnet-5-5", hookAt: 0, skip: false, repoOkAt: 0, auto: emptyAuto(), launch: null });
 
 /** 자동 준비를 (다시) 돌려도 되나 — 돌고 있는 중이면 5분 동안은 겹치지 않게. */
 export function autoCanRun(auto: AutoState, now: number): boolean {
@@ -152,6 +156,8 @@ export function agentWorkflow(model: SetupModel): string {
     "  claude:",
     "    if: contains(github.event.comment.body, '@claude') || (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))",
     "    runs-on: ubuntu-latest",
+    "    env:",
+    "      ENGINE_TOKEN: ${{ secrets.ENGINE_TOKEN }}",
     "    permissions:",
     "      contents: write",
     "      pull-requests: write",
@@ -161,10 +167,18 @@ export function agentWorkflow(model: SetupModel): string {
     "      - uses: actions/checkout@v4",
     "        with:",
     "          fetch-depth: 1",
+    "      # 엔진 사본(선택) — Secrets에 ENGINE_TOKEN(엔진 저장소 읽기)을 넣으면 앱 뼈대·모듈 추가가 엔진 코드를 바탕으로 쓴다.",
+    "      - if: env['ENGINE_TOKEN'] != ''",
+    "        uses: actions/checkout@v4",
+    "        with:",
+    `          repository: ${ENGINE_REPO}`,
+    "          token: ${{ env['ENGINE_TOKEN'] }}",
+    "          path: .engine",
+    "          fetch-depth: 1",
     "      - uses: anthropics/claude-code-action@v1",
     "        with:",
     "          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}",
-    `          claude_args: --model ${model}`,
+    `          claude_args: --model ${model} --allowedTools "Bash(npm:*),Bash(npx:*),Bash(cp:*),Bash(mv:*),Bash(mkdir:*)"`,
     "",
   ].join("\n");
 }

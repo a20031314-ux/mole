@@ -229,3 +229,33 @@ test("structure.json이 없으면 코드 구조에서(AI 없이), push 뒤에는
     assert.ok((await readStructure(card))?.screens.some((s) => s.id === "settings" && s.label === "설정" && s.open === "/settings"));
   });
 });
+
+test("저장소 진단: 자동 준비 때 함께, 새 커밋이면 다시", async () => {
+  const { runDiagnose } = await import("./roomAuto.ts");
+  await runWithTenant("auto-diag", async () => {
+    const card = "d1";
+    await setRepo(card, "team/idea");
+    const docsOnly = fakeGithub({
+      "/repos/team/idea": { default_branch: "main", homepage: "" },
+      "/repos/team/idea/commits/main": { sha: "a".repeat(40) },
+      [`/repos/team/idea/git/trees/${"a".repeat(40)}`]: { tree: [{ path: "README.md", type: "blob" }, { path: "docs/plan.md", type: "blob" }] },
+    });
+    await runAutoSetup(card, { fetcher: docsOnly.fetcher, now: NOW, ask: async () => ({ ok: false, error: "AI_FAILED" }) });
+    const first = (await readRoom(card)).setup.launch;
+    assert.equal(first?.stage, "idea");
+    assert.equal(first?.sha, "a".repeat(40));
+
+    const withApp = fakeGithub({
+      "/repos/team/idea": { default_branch: "main" },
+      "/repos/team/idea/commits/main": { sha: "b".repeat(40) },
+      [`/repos/team/idea/git/trees/${"b".repeat(40)}`]: { tree: ["package.json", "capacitor.config.ts", "src/app/page.tsx", "src/a.ts", "src/b.ts"].map((path) => ({ path, type: "blob" })) },
+      [`/repos/team/idea/contents/package.json?ref=${"b".repeat(40)}`]: JSON.stringify({ dependencies: { next: "16", "@capacitor/core": "7" } }),
+      [`/repos/team/idea/contents/capacitor.config.ts?ref=${"b".repeat(40)}`]: "appId: 'com.team.idea'",
+    });
+    const next = await runDiagnose(card, { fetcher: withApp.fetcher, now: NOW + 1 });
+    assert.equal(next?.stage, "app");
+    assert.equal(next?.appId, "com.team.idea");
+    assert.deepEqual(next?.stack, ["Next.js", "Capacitor"]);
+    assert.equal((await readRoom(card)).setup.launch?.stage, "app");
+  });
+});

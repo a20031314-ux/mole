@@ -21,6 +21,7 @@ import {
   type DeploymentRow,
   type StructureData,
 } from "../ideas/autoStructure.ts";
+import { DIAG_FILES, diagnose, type Diagnosis } from "../ideas/launch.ts";
 import { askLong } from "./ideasAi.ts";
 import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from "./roomStore.ts";
 
@@ -178,6 +179,9 @@ export async function runAutoSetup(cardId: string, options: AutoOptions = {}): P
     } else demoFrom = "";
   }
 
+  // 진단(구상·제작 중·웹만·앱) — 실패해도 구조도는 이어 감.
+  await runDiagnose(cardId, { fetcher, now, ref: branch });
+
   // 구조도
   const current = await readRoom(cardId);
   if (current.repo !== repo) return current.setup.auto; // 그사이 저장소가 바뀜
@@ -286,6 +290,8 @@ export async function runAutoSync(cardId: string, options: SyncOptions = {}): Pr
     head = commit.ok && typeof commit.value.sha === "string" ? commit.value.sha : "";
   }
   if (!head || head === base) return none;
+  // 새 커밋 — 진단도 다시(모듈·앱 껍데기가 생겼을 수 있음).
+  await runDiagnose(cardId, { fetcher, now, ref: head });
   // 맞춘 커밋을 모르는 방(이 기능 전에 만든 구조도) — 지금 커밋부터 따라감.
   if (!base) {
     await setAuto(cardId, { sha: head });
@@ -354,4 +360,38 @@ export async function runAutoSync(cardId: string, options: SyncOptions = {}): Pr
   const next = applyStructurePatch(current, extractJson(answer.text));
   if (!next || next.features.length === 0) return finish("", "AI_FAILED");
   return save(next);
+}
+
+export type DiagnoseOptions = { fetcher?: Fetcher; now?: number; /** 읽을 커밋(없으면 기본 브랜치 지금 커밋). */ ref?: string };
+
+/**
+ * 저장소 진단 한 번(launch.ts diagnose) — 파일 목록(트리 한 번) + 설정 파일 몇 개(package.json·capacitor.config·app.json).
+ * AI를 쓰지 않는다. 결과는 방 setup.launch. 저장소를 못 읽으면 null(그대로 둠).
+ */
+export async function runDiagnose(cardId: string, options: DiagnoseOptions = {}): Promise<Diagnosis | null> {
+  const fetcher = options.fetcher ?? fetch;
+  const now = options.now ?? Date.now();
+  const room = await readRoom(cardId);
+  if (!room.repo) return null;
+  const repo = room.repo;
+  let ref = options.ref ?? "";
+  if (!ref) {
+    const info = await ghJson<{ default_branch?: string }>(fetcher, `/repos/${repo}`);
+    if (!info.ok) return null;
+    const commit = await ghJson<{ sha?: string }>(fetcher, `/repos/${repo}/commits/${encodeURIComponent(info.value.default_branch || "HEAD")}`);
+    ref = commit.ok && typeof commit.value.sha === "string" ? commit.value.sha : info.value.default_branch || "HEAD";
+  }
+  const tree = await ghJson<{ tree?: Blob[] }>(fetcher, `/repos/${repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+  // 빈 저장소(커밋 없음)는 GitHub가 409 — 구상 단계로 본다.
+  let paths: string[];
+  if (tree.ok) paths = Array.isArray(tree.value.tree) ? tree.value.tree.filter((t) => t.type === "blob").map((t) => t.path) : [];
+  else if (tree.status === 409) paths = [];
+  else return null;
+  const present = DIAG_FILES.filter((p) => paths.includes(p));
+  const texts = await ghFiles(fetcher, repo, ref, present);
+  const files: Record<string, string> = {};
+  for (const [p, text] of texts) if (text) files[p] = text;
+  const diag = diagnose({ paths, files, demoUrl: (await readRoom(cardId)).demoUrl, sha: /^[0-9a-f]{40}$/.test(ref) ? ref : "", now });
+  await changeRoom(cardId, (r) => (r.repo === repo ? { ...r, setup: { ...r.setup, launch: diag } } : r));
+  return diag;
 }
