@@ -1,8 +1,10 @@
-/** AI 크레딧 표시 — 버튼에 붙는 값, 남은 양(누르면 추이), 추이 시트(최근 30일 기능별 막대 · 소진 예상). */
+/** AI 크레딧 표시 — 버튼에 붙는 값, 남은 양(누르면 추이), 추이 시트(최근 30일 기능별 막대 · 소진 예상 · 무통장입금 충전). */
 
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { copyText } from "@/lib/copy";
 import { creditApi } from "@/lib/ideas/client";
-import { AI_FEATURE_NAMES, type AiFeature, type CreditsUsage } from "@/lib/ideas/credits";
+import { AI_FEATURE_NAMES, type AiFeature, type CreditsUsage, type TopUp, type TopUpView } from "@/lib/ideas/credits";
 import { ErrorLine, Sheet } from "../ui";
 
 export function CreditCost({ value }: { value: number }) {
@@ -87,10 +89,94 @@ function CreditSheet({ cardId, onClose }: { cardId: string; onClose: () => void 
                 );
               })}
             </ul>
+            {/* 앱(스토어) 빌드에서는 충전을 숨긴다 — 앱 안 디지털 상품 결제 규칙. 웹에서만. */}
+            {usage.topup && !Capacitor.isNativePlatform() && <TopUpPanel cardId={cardId} topup={usage.topup} onChange={setUsage} />}
           </>
         )}
       </div>
     </Sheet>
+  );
+}
+
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+const until = (ms: number) => new Date(ms).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** 무통장입금 충전: 상품 고르기 → 안내 금액·통장·입금자 코드 → 입금 확인되면 충전됨. */
+function TopUpPanel({ cardId, topup, onChange }: { cardId: string; topup: TopUpView; onChange: (next: CreditsUsage) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function act(work: () => Promise<CreditsUsage>) {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await work());
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3 border-t border-line pt-4">
+      <h3 className="text-[15px] font-semibold">충전</h3>
+      <div className="flex flex-wrap gap-2">
+        {topup.packs.map((pack, i) => (
+          <button
+            key={pack.price}
+            type="button"
+            disabled={busy}
+            className="rounded-full border border-line px-3.5 py-1.5 text-[14px] tabular-nums hover:border-marigold disabled:opacity-40"
+            onClick={() => act(() => creditApi.topUp(cardId, i))}
+          >
+            {won(pack.price)} <span className="text-muted">· {pack.credits.toLocaleString("ko-KR")}</span>
+          </button>
+        ))}
+      </div>
+      <ErrorLine error={error} />
+      {topup.requests.length > 0 && (
+        <ul className="space-y-2">
+          {topup.requests.map((r) => (
+            <TopUpRow key={r.id} row={r} account={topup.account} busy={busy} onCancel={() => act(() => creditApi.cancelTopUp(cardId, r.id))} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function TopUpRow({ row, account, busy, onCancel }: { row: TopUp; account: string; busy: boolean; onCancel: () => void }) {
+  const [copied, setCopied] = useState<"amount" | "account" | null>(null);
+  async function copy(what: "amount" | "account") {
+    if (await copyText(what === "amount" ? String(row.amount) : account)) setCopied(what);
+  }
+  if (row.status === "paid") {
+    return (
+      <li className="flex items-center justify-between rounded-xl bg-night px-3 py-2 text-[14px] tabular-nums">
+        <span>충전됨</span>
+        <span className="text-marigold">+{row.credits.toLocaleString("ko-KR")}</span>
+      </li>
+    );
+  }
+  return (
+    <li className="space-y-1.5 rounded-xl border border-line px-3 py-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <button type="button" className="text-[22px] font-semibold tabular-nums" onClick={() => copy("amount")} aria-label="금액 복사">
+          {won(row.amount)}
+        </button>
+        <span className="text-[13px] tabular-nums text-muted">+{row.credits.toLocaleString("ko-KR")}</span>
+      </div>
+      <button type="button" className="block w-full truncate text-left text-[14px]" onClick={() => copy("account")} aria-label="계좌 복사">
+        {account}
+      </button>
+      <p className="text-[13px] tabular-nums text-muted">
+        입금자명 뒤 {row.code} · {until(row.expiresAt)}까지{copied && ` · ${copied === "amount" ? "금액" : "계좌"} 복사됨`}
+      </p>
+      <button type="button" disabled={busy} className="text-[13px] text-muted underline-offset-4 hover:underline disabled:opacity-40" onClick={onCancel}>
+        취소
+      </button>
+    </li>
   );
 }
 

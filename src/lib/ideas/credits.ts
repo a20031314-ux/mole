@@ -33,6 +33,20 @@ export type CreditsUsage = {
   prices: Record<AiFeature, number>;
   days: { day: string; byFeature: Record<AiFeature, number> }[];
   daysLeft: number | null;
+  /** 무통장입금 충전(받을 통장 DEPOSIT_ACCOUNT가 있을 때만, 없으면 null). */
+  topup: TopUpView | null;
 };
+
+/** 충전 상품. 1크레딧 = ₩10 그대로(묶음 할인 없음). */
+export const CREDIT_PACKS = [
+  { credits: 500, price: 5_000 },
+  { credits: 1_000, price: 10_000 },
+  { credits: 3_000, price: 30_000 },
+] as const;
+
+/** 충전 신청 한 건(앱에 보내는 것). amount = 실제로 이체할 금액(가격에서 끝자리를 뺀 값). */
+export type TopUp = { id: string; credits: number; amount: number; code: string; expiresAt: number; status: "open" | "paid" | "cancelled" | "expired" };
+
+export type TopUpView = { account: string; packs: { credits: number; price: number }[]; requests: TopUp[] };
 
 export const AI_FEATURE_NAMES: Record<AiFeature, string> = { group: "요청 묶음", draft: "회의 정리", summary: "회의 요약" };

@@ -28,7 +28,8 @@ await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = server.address();
 process.env.ANTHROPIC_API_BASE = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 
-const { askWithCredits, creditsUsage, creditsView } = await import("./ideasCredits.ts");
+const { askWithCredits, cancelTopUp, creditsUsage, creditsView, requestTopUp } = await import("./ideasCredits.ts");
+const { confirmDeposit } = await import("@community/core/server/depositStore.ts");
 const { AI_CREDITS, FREE_MONTHLY_CREDITS } = await import("../ideas/credits.ts");
 const { addCredits } = await import("@community/core/server/creditStore.ts");
 const { walletOfCard } = await import("../ideas/credits.ts");
@@ -82,4 +83,26 @@ test("추이: 오늘 막대에 기능별로 쌓이고, 지금 속도로 남은 �
   assert.deepEqual(usage.days.at(-1)?.byFeature, { group: 1, draft: 1, summary: 0 });
   assert.equal(usage.left, FREE_MONTHLY_CREDITS - 2);
   assert.equal(usage.daysLeft, Math.floor((FREE_MONTHLY_CREDITS - 2) / (2 / 30)));
+});
+
+test("무통장입금 충전: 통장이 없으면 꺼짐, 신청 → 확인되면 카드 지갑에 충전", async () => {
+  delete process.env.DEPOSIT_ACCOUNT;
+  assert.equal((await creditsUsage("card-topup")).topup, null);
+  assert.deepEqual(await requestTopUp("card-topup", 0, "acc1"), { ok: false, error: "DEPOSIT_OFF" });
+
+  process.env.DEPOSIT_ACCOUNT = "국민은행 123-45-678 몰";
+  assert.deepEqual(await requestTopUp("card-topup", 9, "acc1"), { ok: false, error: "BAD_PACK" });
+  assert.deepEqual(await requestTopUp("card-topup", 0, "acc1"), { ok: true });
+  const view = await creditsUsage("card-topup");
+  assert.equal(view.topup?.account, "국민은행 123-45-678 몰");
+  const [open] = view.topup!.requests;
+  assert.equal(open.status, "open");
+  assert.ok(open.amount < 5000 && open.amount > 4900);
+
+  assert.equal(await cancelTopUp("card-other", open.id), false, "다른 카드 신청은 못 취소");
+  assert.ok((await confirmDeposit(open.id, "ops")).ok);
+  const after = await creditsUsage("card-topup");
+  assert.equal(after.paid, 500);
+  assert.equal(after.topup!.requests[0].status, "paid");
+  delete process.env.DEPOSIT_ACCOUNT;
 });

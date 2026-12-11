@@ -151,6 +151,8 @@ export type MergeSuggestion = { into: { id: string; text: string }; items: { id:
 
 export const creditApi = {
   usage: (id: string) => call<CreditsUsage>("credits.get", { id }),
+  topUp: (id: string, pack: number) => call<CreditsUsage>("credits.topup", { id, pack }),
+  cancelTopUp: (id: string, deposit: string) => call<CreditsUsage>("credits.cancel", { id, deposit }),
 };
 
 export const requestApi = {

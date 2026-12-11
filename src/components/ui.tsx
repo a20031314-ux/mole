@@ -132,6 +132,7 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_OPEN: "입금 기다리는 신청이 너무 많아요. 먼저 입금하거나 취소해 주세요.",
   DEPOSIT_BUSY: "지금은 충전 신청이 밀려 있어요. 잠시 뒤 다시 해 주세요.",
   DEPOSIT_OFF: "충전 신청이 꺼져 있어요.",
+  BAD_PACK: "충전 상품을 다시 골라 주세요.",
   ALREADY_PAID: "이미 입금 확인한 신청이에요.",
   INVALID_EMAIL: "이메일 주소를 확인해 주세요.",
   WRONG_CODE: "코드가 맞지 않아요.",

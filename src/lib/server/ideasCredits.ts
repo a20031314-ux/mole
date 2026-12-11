@@ -1,5 +1,7 @@
 import { daysUntilEmpty, readCreditDays, readCredits, refundCredits, spendCredits } from "@community/core/server/creditStore.ts";
-import { AI_CREDITS, FREE_MONTHLY_CREDITS, USAGE_DAYS, walletOfCard, type AiFeature, type CreditsUsage, type CreditsView } from "../ideas/credits.ts";
+import { cancelDeposit, createDeposit, readDeposit, walletDeposits, type DepositRequest } from "@community/core/server/depositStore.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { AI_CREDITS, CREDIT_PACKS, FREE_MONTHLY_CREDITS, USAGE_DAYS, walletOfCard, type AiFeature, type CreditsUsage, type CreditsView, type TopUp, type TopUpView } from "../ideas/credits.ts";
 import { askText, ideasAiReady } from "./ideasAi.ts";
 
 /**
@@ -39,5 +41,35 @@ export async function creditsUsage(cardId: string, now = Date.now()): Promise<Cr
     prices: { ...AI_CREDITS },
     days: history.map((d) => ({ day: d.day, byFeature: Object.fromEntries(features.map((f) => [f, d.byLabel[f] ?? 0])) as Record<AiFeature, number> })),
     daysLeft: daysUntilEmpty(balance.total, history),
+    topup: await topUpView(cardId, now),
   };
+}
+
+const depositAccount = () => process.env.DEPOSIT_ACCOUNT?.trim() ?? "";
+
+const topUpOf = (r: DepositRequest): TopUp => ({ id: r.id, credits: r.credits, amount: r.amount, code: r.code, expiresAt: r.expiresAt, status: r.status });
+
+/** 카드 지갑의 무통장입금 충전: 받을 통장·상품·최근 신청(열린 것과 7일 안에 충전된 것). 통장이 없으면 null. */
+async function topUpView(cardId: string, now: number): Promise<TopUpView | null> {
+  const account = depositAccount();
+  if (!account) return null;
+  const rows = await walletDeposits(currentTenant(), walletOfCard(cardId), now);
+  const recent = rows.filter((r) => r.status === "open" || (r.status === "paid" && now - (r.doneAt ?? 0) < 7 * 24 * 60 * 60 * 1000));
+  return { account, packs: CREDIT_PACKS.map((p) => ({ ...p })), requests: recent.map(topUpOf) };
+}
+
+/** 충전 신청(카드 멤버). pack = CREDIT_PACKS 번호. */
+export async function requestTopUp(cardId: string, pack: number, by: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!depositAccount()) return { ok: false, error: "DEPOSIT_OFF" };
+  const picked = CREDIT_PACKS[pack];
+  if (!Number.isInteger(pack) || !picked) return { ok: false, error: "BAD_PACK" };
+  const made = await createDeposit({ tenant: currentTenant(), wallet: walletOfCard(cardId), credits: picked.credits, price: picked.price, by });
+  return made.ok ? { ok: true } : { ok: false, error: made.error };
+}
+
+/** 이 카드 지갑의 열린 신청 취소(카드 멤버). */
+export async function cancelTopUp(cardId: string, depositId: string): Promise<boolean> {
+  const found = await readDeposit(depositId);
+  if (!found || found.tenant !== currentTenant() || found.wallet !== walletOfCard(cardId)) return false;
+  return (await cancelDeposit(found.id)) !== null;
 }

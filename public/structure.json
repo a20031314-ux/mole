@@ -2062,8 +2062,35 @@
           "name": "credits.get",
           "label": "카드",
           "args": "{ id }",
-          "result": "{ left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft }",
+          "result": "{ left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft, topup }",
           "note": "카드(팀) AI 크레딧 추이(멤버)",
+          "admin": false
+        },
+        {
+          "id": "ideas.topup",
+          "name": "topup",
+          "label": "topup",
+          "args": "",
+          "result": "",
+          "note": "= { account, packs, requests } 무통장입금 충전(DEPOSIT_ACCOUNT 있을 때, 없으면 null)",
+          "admin": false
+        },
+        {
+          "id": "ideas.credits.topup",
+          "name": "credits.topup",
+          "label": "credits.topup",
+          "args": "{ id, pack }",
+          "result": "",
+          "note": "credits.get과 같음   충전 신청(pack = 상품 번호) — 안내 금액(가격 − 끝자리)을 이체하면 입금 확인 뒤 충전. 지갑마다 열린 신청 3개까지(TOO_MANY_OPEN)",
+          "admin": false
+        },
+        {
+          "id": "ideas.credits.cancel",
+          "name": "credits.cancel",
+          "label": "취소",
+          "args": "{ id, deposit }",
+          "result": "",
+          "note": "credits.get과 같음   열린 충전 신청 취소",
           "admin": false
         },
         {
@@ -2809,7 +2836,9 @@
           "label": "AI 크레딧 표시",
           "path": "src/components/ideas/Credits.tsx",
           "actions": [
-            "ideas.credits.get"
+            "ideas.credits.get",
+            "ideas.credits.topup",
+            "ideas.credits.cancel"
           ]
         },
         {
