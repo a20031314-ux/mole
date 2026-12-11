@@ -148,6 +148,7 @@ const MESSAGES: Record<string, string> = {
   OAUTH_CANCELLED: "",
   OAUTH_DISABLED: "이 로그인은 아직 준비되지 않았어요.",
   LINKED_ELSEWHERE: "이미 다른 계정에 연결된 로그인이에요.",
+  BAD_BIRTH: "생일을 다시 골라 주세요.",
   CI_TAKEN: "이미 다른 계정에서 인증한 정보예요. 한 사람은 한 계정만 쓸 수 있어요.",
   USED: "이미 쓴 인증이에요. 다시 인증해 주세요.",
   OFF: "이 정보로는 이용할 수 없어요.",

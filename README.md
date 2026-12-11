@@ -31,8 +31,9 @@
 | 화면 | 하는 일 |
 |---|---|
 | 로그인 | **지문·얼굴(패스키)** 맨 위 → Google · Apple · 카카오 → 작게 아이디·복구 코드·이메일 (서버에 켠 방식만 보임, Apple·카카오는 웹에서만). 비밀번호 금고는 서버에 없음. 손님 모드(`brand.config.ts` `guestLogin` 또는 `GUEST_LOGIN=1`): 첫 화면의 "새로 시작"이 기기마다 손님 계정("손님 1234")을 자동으로 만듦 — `POST /api/account/guest`(같은 IP 한 시간 30개), 끄면 새로 오는 사람은 로그인 |
-| 계정 지키기 | @핸들이 없는 계정(새로 시작한 손님 포함)은 앱에 들어가기 전에(`components/App.tsx`, 중간에 닫아도 `mole_setup_pending`으로 이어서) 아이디(@핸들) → 이 기기 지문·얼굴 등록 → 복구 코드(복사·이미지로 저장) + 예비 로그인(카카오·GitHub 잇기) — `components/account/AccountSetup.tsx` |
-| 로그인 관리(내 정보) | 아이디(@핸들) 바꾸기 · 패스키 목록(기기·마지막 사용, 지우기, 이 기기 추가) · 복구 코드 새로 만들기 · Apple·카카오·GitHub 잇기/끊기 |
+| 계정 지키기 | @핸들이 없는 계정(새로 시작한 손님 포함)은 앱에 들어가기 전에(`components/App.tsx`, 중간에 닫아도 `mole_setup_pending`으로 이어서) 아이디(@핸들) → 생일(빈 칸만) → 이 기기 지문·얼굴 등록 → 복구 코드(복사·이미지로 저장) + 예비 로그인(카카오·GitHub 잇기) — `components/account/AccountSetup.tsx` |
+| 생일 | 카카오 로그인 때 동의항목(생일·출생 연도, 양력만)으로 받은 값을 미리 채우고 빈 칸만 계정 지키기에서 한 번 묻는다(나중에 가능). 본인만 보임, 데이팅 프로필 태어난 해도 미리 채움. Google·Apple·패스키는 생일을 주지 않음 |
+| 로그인 관리(내 정보) | 아이디(@핸들) 바꾸기 · 생일 · 패스키 목록(기기·마지막 사용, 지우기, 이 기기 추가) · 복구 코드 새로 만들기 · Apple·카카오·GitHub 잇기/끊기 |
 | 프로필 주소 `/@핸들` | 사진·이름·@핸들·소개 공개 카드(숨긴 사람은 없음으로). 운영자·관리자 사람 찾기에 `@핸들`로도 찾음 |
 | 처음 시작 | 닉네임·소개·성별·태어난 해·지역·만나고 싶은 사람(성별·나이·지역) → 사진 1장 이상 |
 | 추천 | 서로 조건이 맞는 사람을 한 명씩. 같은 지역 먼저, 그다음 최근 접속 순. ✕ 패스 / ♥ 좋아요 |
@@ -261,6 +262,7 @@
 | `/api/account/recovery` | `login`(복구 코드, 한 IP 한 시간 10번, 쓰면 사라짐) · `create`(로그인 뒤, 원문은 이때 한 번) |
 | `/api/account/oauth` | `start`(provider: apple·kakao·github, `link`면 지금 계정에 잇기) · `finish`(1회용 표 → 로그인 토큰) · `unlink` |
 | `GET·POST /api/account/oauth/<apple\|kakao\|github>` | 바깥 로그인 콜백 — 각 콘솔에 이 주소를 등록. 끝나면 `/?login_ticket=…` · `/?linked=…` · `/?login_error=…`로 돌려보냄(`account/client.ts refreshAccount`가 마무리) |
+| `/api/account/birth` | `POST {year?, monthDay?: "MMDD"}` 생일 저장(본인만 보임, 둘 다 비면 지움) |
 | `GET /api/account/handle?h=` · `?h=&card=1` · `POST {handle}` | @핸들 쓸 수 있는지(+후보 2개) · 공개 카드 · 정하기/바꾸기 |
 | `GET /.well-known/assetlinks.json` · `apple-app-site-association` | 앱이 이 사이트의 패스키를 쓰게 하는 연결 증명(`ANDROID_CERT_SHA256` · `APPLE_TEAM_ID`, `next.config.ts` rewrites → `/api/well-known/*`) |
 | `GET /api/dating/photo?u=<계정>&v=<버전>` | 사진 파일 |

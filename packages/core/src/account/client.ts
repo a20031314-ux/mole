@@ -37,6 +37,7 @@ export type AccountError =
   | "OAUTH_FAILED"
   | "LINKED_ELSEWHERE"
   | "TOO_MANY"
+  | "BAD_BIRTH"
   | "NETWORK";
 
 export class AccountRequestError extends Error {
@@ -65,7 +66,7 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown })
     const known: AccountError[] = [
       "INVALID_EMAIL", "RATE_LIMITED", "SEND_FAILED", "WRONG_CODE", "CODE_EXPIRED", "TOO_MANY_TRIES", "PHOTO_INVALID",
       "USERNAME_INVALID", "USERNAME_TAKEN", "PASSWORD_WEAK", "WRONG_PASSWORD",
-      "HANDLE_INVALID", "HANDLE_TAKEN", "PASSKEY_UNKNOWN", "RECOVERY_WRONG", "TOO_MANY",
+      "HANDLE_INVALID", "HANDLE_TAKEN", "PASSKEY_UNKNOWN", "RECOVERY_WRONG", "TOO_MANY", "BAD_BIRTH",
     ];
     if (code === "PASSKEY_INVALID" || code === "PASSKEY_EXPIRED") throw new AccountRequestError("PASSKEY_FAILED", `server ${code}`);
     if (code === "OAUTH_DISABLED" || code === "TICKET_EXPIRED") throw new AccountRequestError("OAUTH_FAILED", `server ${code}`);
@@ -250,6 +251,15 @@ export async function lookupHandle(handle: string): Promise<HandleCard | null> {
     if (error instanceof AccountRequestError && error.code === "NETWORK") return null;
     throw error;
   }
+}
+
+// ── 생일(본인만 보임) ──────────────────────────────────────
+
+/** 생일 저장. monthDay는 "MMDD". 둘 다 null이면 지움. */
+export async function saveBirth(year: number | null, monthDay: string | null): Promise<PublicAccount> {
+  const { account } = await call<{ account: PublicAccount }>("/api/account/birth", { body: { year, monthDay } });
+  saveAccount(account);
+  return account;
 }
 
 // ── 복구 코드 ───────────────────────────────────────────────

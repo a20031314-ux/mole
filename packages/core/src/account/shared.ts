@@ -83,6 +83,31 @@ export function formatRecoveryCode(code: string): string {
   return code.match(/.{1,4}/g)?.join(" ") ?? code;
 }
 
+/** 생일: 태어난 해·월일(MMDD) 둘 다 선택. 바깥 로그인(카카오)이 준 것으로 미리 채우고, 빈 칸만 사람에게 묻는다. */
+export type Birth = { year: number | null; monthDay: string | null };
+
+/** 해는 1900~올해, 월일은 MMDD(그 달에 있는 날). 둘 다 없으면 null. */
+export function cleanBirth(year: unknown, monthDay: unknown, now: Date = new Date()): Birth | null {
+  const y = typeof year === "number" ? year : typeof year === "string" && /^\d{4}$/.test(year) ? Number(year) : NaN;
+  const cleanYear = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() ? y : null;
+  let cleanMonthDay: string | null = null;
+  if (typeof monthDay === "string" && /^\d{4}$/.test(monthDay)) {
+    const month = Number(monthDay.slice(0, 2));
+    const day = Number(monthDay.slice(2));
+    // 2월 29일은 받는다(윤년생) — 해가 있으면 그 해 기준으로 본다.
+    const days = new Date(Date.UTC(cleanYear ?? 2000, month, 0)).getUTCDate();
+    if (month >= 1 && month <= 12 && day >= 1 && day <= days) cleanMonthDay = monthDay;
+  }
+  return cleanYear === null && cleanMonthDay === null ? null : { year: cleanYear, monthDay: cleanMonthDay };
+}
+
+/** 만 나이(해·월일이 다 있을 때만, 아니면 null). */
+export function ageOf(birth: Birth | null | undefined, now: Date = new Date()): number | null {
+  if (!birth?.year || !birth.monthDay) return null;
+  const md = (now.getMonth() + 1) * 100 + now.getDate();
+  return now.getFullYear() - birth.year - (md < Number(birth.monthDay) ? 1 : 0);
+}
+
 export type PasskeyInfo = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountProfile = {
@@ -116,6 +141,8 @@ export type PublicAccount = {
   passkeys?: number;
   /** 복구 코드를 만든 시각. 없으면 null. */
   recoveryAt?: string | null;
+  /** 생일(본인에게만 — 공개 카드에는 안 나감). 모르면 null. */
+  birth?: Birth | null;
   profile: AccountProfile;
 };
 

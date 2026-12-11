@@ -16,9 +16,16 @@ import {
 } from "@community/core/account/client.ts";
 import type { OAuthProvider, PasskeyInfo, PublicAccount } from "@community/core/account/shared.ts";
 import { Button, ErrorLine, Sheet } from "../ui";
-import { HandleStep, RecoveryCodeBox } from "./AccountSetup";
+import { BirthStep, HandleStep, RecoveryCodeBox } from "./AccountSetup";
 
 const PROVIDER_NAME: Record<OAuthProvider, string> = { apple: "Apple", kakao: "카카오", github: "GitHub" };
+
+function birthText(account: PublicAccount): string {
+  const birth = account.birth;
+  if (!birth) return "—";
+  const md = birth.monthDay ? `${Number(birth.monthDay.slice(0, 2))}월 ${Number(birth.monthDay.slice(2))}일` : "";
+  return [birth.year ? `${birth.year}년` : "", md].filter(Boolean).join(" ");
+}
 
 function when(iso: string | null): string {
   if (!iso) return "";
@@ -35,7 +42,7 @@ export function LoginManage({ account }: { account: PublicAccount }) {
   const [passkeys, setPasskeys] = useState<PasskeyInfo[] | null>(null);
   const [canPasskey, setCanPasskey] = useState(false);
   const [providers, setProviders] = useState<OAuthProvider[]>([]);
-  const [sheet, setSheet] = useState<"handle" | "code" | null>(null);
+  const [sheet, setSheet] = useState<"handle" | "birth" | "code" | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,6 +86,16 @@ export function LoginManage({ account }: { account: PublicAccount }) {
           <span className="text-[15px] text-ink">{account.handle ? `@${account.handle}` : "—"}</span>
           <button className="text-[14px] text-marigold" onClick={() => setSheet("handle")}>
             {account.handle ? "바꾸기" : "정하기"}
+          </button>
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <span className="text-[15px] text-muted">생일</span>
+        <span className="flex items-center gap-3">
+          <span className="text-[15px] text-ink">{birthText(account)}</span>
+          <button className="text-[14px] text-marigold" onClick={() => setSheet("birth")}>
+            {account.birth ? "바꾸기" : "넣기"}
           </button>
         </span>
       </div>
@@ -157,6 +174,13 @@ export function LoginManage({ account }: { account: PublicAccount }) {
         <h2 className="mb-6 font-serif text-[22px]">아이디</h2>
         <div className="flex min-h-[260px] flex-col">
           <HandleStep current={account.handle ?? null} seed={account.profile.nickname} onSaved={() => setSheet(null)} />
+        </div>
+      </Sheet>
+
+      <Sheet open={sheet === "birth"} onClose={() => setSheet(null)}>
+        <h2 className="mb-6 font-serif text-[22px]">생일</h2>
+        <div className="flex min-h-[200px] flex-col">
+          <BirthStep account={account} onDone={() => setSheet(null)} />
         </div>
       </Sheet>
 
