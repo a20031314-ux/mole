@@ -19,6 +19,7 @@ import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
+import { AgentPane } from "./AgentPane";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
@@ -37,7 +38,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
+type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "agent" | "tasks" | "log" | "setup";
 type Group = "try" | "talk" | "make" | "log";
 const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
@@ -45,7 +46,7 @@ const WEB_ONLY: Section[] = ["screens", "features", "whole"];
 const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
   { id: "try", label: "써보기", subs: ["demo", "round"] },
   { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
-  { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole"] },
+  { id: "make", label: "만들기", subs: ["agent", "tasks", "screens", "features", "whole"] },
   { id: "log", label: "기록", subs: ["log"] },
 ];
 const SUB_LABEL: Record<Section, string> = {
@@ -54,6 +55,7 @@ const SUB_LABEL: Record<Section, string> = {
   requests: "요청",
   meet: "회의",
   chat: "대화",
+  agent: "에이전트",
   tasks: "할 일",
   screens: "화면",
   features: "기능",
@@ -349,6 +351,7 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
           <RequestList cardId={id} onRef={openRef} version={reqVersion} />
         </div>
       )}
+      {view && section === "agent" && <AgentPane cardId={id} />}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}

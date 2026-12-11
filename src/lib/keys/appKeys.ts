@@ -31,6 +31,37 @@ export const APP_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
+    name: "AGENT_KEYS_SECRET", kind: "generated", need: "feature", group: "에이전트 채팅",
+    purpose: "프로젝트 방 에이전트 채팅에 사람이 넣은 Claude 키·GitHub 토큰을 저장소에 암호화해 두는 열쇠(32자 이상)",
+    without: "에이전트 채팅 연결이 안 됨(연결 버튼이 오류)", generateBytes: 32,
+    note: "바꾸면 사람들이 키를 다시 넣어야 한다",
+  },
+  {
+    name: "GITHUB_APP_ID", kind: "secret", need: "optional", group: "에이전트 채팅", service: "GitHub",
+    purpose: "mole이 맡는 저장소: 서비스 GitHub 조직에 프로젝트 저장소를 만들고 읽고 쓰는 GitHub App의 id",
+    without: "\"mole에 저장소 만들기\"가 숨고 내 GitHub 저장소(토큰)만 이음",
+    issue: { how: "GitHub 조직 Settings → Developer settings → GitHub Apps → New(권한 Administration·Contents·Pull requests 쓰기) → 조직에 설치", url: "https://github.com/settings/apps/new" },
+    format: "숫자", pattern: "^[0-9]+$",
+  },
+  {
+    name: "GITHUB_APP_PRIVATE_KEY", kind: "secret", need: "optional", group: "에이전트 채팅", service: "GitHub",
+    purpose: "그 GitHub App의 비밀 키(PEM — 줄바꿈은 \\n으로 적어도 됨)", without: "GITHUB_APP_ID와 같음",
+    issue: { how: "GitHub App 화면 → Private keys → Generate" },
+    format: "-----BEGIN RSA PRIVATE KEY-----…",
+  },
+  {
+    name: "GITHUB_APP_ORG", kind: "setting", need: "optional", group: "에이전트 채팅", service: "GitHub",
+    purpose: "mole이 맡는 저장소를 둘 GitHub 조직 이름(앱을 이 조직에 설치)", without: "GITHUB_APP_ID와 같음",
+  },
+  {
+    name: "VERCEL", kind: "linked", need: "optional", group: "에이전트 채팅", service: "Vercel",
+    purpose: "Vercel에서 돌고 있다는 표시 — 에이전트 작업 공간(Vercel Sandbox)을 OIDC로 켬", without: "VERCEL_OIDC_TOKEN이 없으면 작업 공간을 못 켬",
+  },
+  {
+    name: "VERCEL_OIDC_TOKEN", kind: "linked", need: "optional", group: "에이전트 채팅", service: "Vercel",
+    purpose: "로컬에서 에이전트 작업 공간(Vercel Sandbox)을 켤 때(vercel env pull로 받음)", without: "로컬에서 에이전트 채팅 연결이 안 됨(배포에서는 저절로)",
+  },
+  {
     name: "ANTHROPIC_API_BASE", kind: "dev", need: "optional", group: "학습 AI",
     purpose: "가짜 Anthropic 서버 주소(scripts/fake-anthropic.py)", without: "실제 API",
   },

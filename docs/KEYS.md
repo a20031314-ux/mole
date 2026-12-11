@@ -88,3 +88,14 @@
 | `LEARN_AI_MODEL` | 설정값 | 선택 | 모듈 learn | 키 시트·환경 변수 | 사진 읽기에 쓰는 모델 | claude-sonnet-5-5 |  |
 | `IDEAS_AI_MODEL` | 설정값 | 선택 | 모듈 ideas·agents | 키 시트·환경 변수 | 아이디어 모듈 글 정리(요청 묶음·회의 초안·요약)에 쓰는 모델 | claude-haiku-5-5 |  |
 | `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn·ideas·agents | 환경 변수 | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
+
+## 에이전트 채팅
+
+| 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
+|---|---|---|---|---|---|---|---|
+| `AGENT_KEYS_SECRET` | 자동 생성 | 기능 | 모듈 ideas | 환경 변수 | 프로젝트 방 에이전트 채팅에 사람이 넣은 Claude 키·GitHub 토큰을 저장소에 암호화해 두는 열쇠(32자 이상) | 에이전트 채팅 연결이 안 됨(연결 버튼이 오류) | 무작위 32바이트 · 바꾸면 사람들이 키를 다시 넣어야 한다 |
+| `GITHUB_APP_ID` | 직접 발급(비밀) | 선택 | 모듈 ideas | 환경 변수 | mole이 맡는 저장소: 서비스 GitHub 조직에 프로젝트 저장소를 만들고 읽고 쓰는 GitHub App의 id | "mole에 저장소 만들기"가 숨고 내 GitHub 저장소(토큰)만 이음 | [GitHub 조직 Settings → Developer settings → GitHub Apps → New(권한 Administration·Contents·Pull requests 쓰기) → 조직에 설치](https://github.com/settings/apps/new) · `숫자` |
+| `GITHUB_APP_PRIVATE_KEY` | 직접 발급(비밀) | 선택 | 모듈 ideas | 환경 변수 | 그 GitHub App의 비밀 키(PEM — 줄바꿈은 \n으로 적어도 됨) | GITHUB_APP_ID와 같음 | GitHub App 화면 → Private keys → Generate · `-----BEGIN RSA PRIVATE KEY-----…` |
+| `GITHUB_APP_ORG` | 설정값 | 선택 | 모듈 ideas | 환경 변수 | mole이 맡는 저장소를 둘 GitHub 조직 이름(앱을 이 조직에 설치) | GITHUB_APP_ID와 같음 |  |
+| `VERCEL` | 연결 버튼 | 선택 | 모듈 ideas | 환경 변수 | Vercel에서 돌고 있다는 표시 — 에이전트 작업 공간(Vercel Sandbox)을 OIDC로 켬 | VERCEL_OIDC_TOKEN이 없으면 작업 공간을 못 켬 |  |
+| `VERCEL_OIDC_TOKEN` | 연결 버튼 | 선택 | 모듈 ideas | 환경 변수 | 로컬에서 에이전트 작업 공간(Vercel Sandbox)을 켤 때(vercel env pull로 받음) | 로컬에서 에이전트 채팅 연결이 안 됨(배포에서는 저절로) |  |
