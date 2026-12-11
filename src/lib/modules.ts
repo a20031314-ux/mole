@@ -15,6 +15,8 @@ import { brand } from "../../brand.config.ts";
  * - ideas:  아이디어·사람 찾기 — 아이디어 글·사람 찾기 글(기술 태그가 겹치는 사람에게 바로 알림), 반응·댓글·가능해요 응답, 신고·차단, 글에서 프로젝트 카드(역할 자리·합류) 시작.
  * - venture: 공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요. 웹에서만(webOnly — 앱 빌드에서는 탭이 없다).
  *
+ * - navi:   이동식 에이전트 채팅 — 끌어 옮기는 말풍선, "API 키 입력창 어디야?" → 그 화면·칸을 열어 줌. 지도 = 구조도(public/structure.json)·도움말(public/help)·관리자/운영자 화면(lib/navi/places.ts), 권한 안에서만. 낱말로 못 찾으면 AI(Haiku, 크레딧).
+ *
  * keys: 그 모듈이 쓰는 환경 변수(키 명세 core/keys.ts·keys/appKeys.ts). 모듈에 안 묶인 키는 모든 앱의 기본.
  *
  * 프로필(성별·지역·사진)은 모듈이 아니다 — 모임도 성별로 자리를 세서 늘 쓴다.
@@ -105,10 +107,17 @@ export const MODULES: readonly ModuleDef[] = [
     billing: "monthly",
     keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
   },
+  {
+    id: "navi",
+    label: "이동식 에이전트 채팅",
+    summary: "어느 화면에나 떠 있는 말풍선 — 찾는 곳을 물으면 그 화면·칸을 열어 줌(구조도·도움말이 지도, AI는 크레딧)",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "ANTHROPIC_API_BASE"],
+  },
 ] as const;
 
 export type ModuleId =
-  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas" | "agents";
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas" | "agents" | "navi";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -129,6 +138,7 @@ const OFF_BY_DEFAULT: Record<string, boolean> = {
   venture: false,
   ideas: false,
   agents: false,
+  navi: false,
 };
 // 따로 둔 까닭: 앱 저장소(예: mole)가 brand.features에 같은 모듈을 켜도 객체 리터럴 키 중복 오류가 나지 않게.
 export const MODULE_DEFAULTS: Record<string, boolean> = { ...OFF_BY_DEFAULT, ...brand.features };

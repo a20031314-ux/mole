@@ -301,6 +301,9 @@ const MESSAGES: Record<string, string> = {
   KEYS_SECRET_MISSING: "키 금고 열쇠(KEYS_SECRET)가 없어요. 먼저 Vercel에 넣어 주세요.",
   ENV_ONLY: "이 키는 Vercel 환경 변수로만 넣어요.",
   UNKNOWN_KEY: "없는 키예요.",
+  CREDITS_SHORT: "크레딧이 모자라요.",
+  NAVI_AI_OFF: "AI가 꺼져 있어요.",
+  NAVI_AI_FAILED: "AI가 답하지 못했어요. 다시 눌러 주세요.",
 };
 
 export function errorText(error: unknown): string {

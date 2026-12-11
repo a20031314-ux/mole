@@ -51,3 +51,11 @@ body {
 .match-in {
   animation: match-glow 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+
+/* 이동식 에이전트 채팅이 연 칸 — 잠깐 테두리(components/navi/AgentChat.tsx). */
+.navi-flash {
+  outline: 2px solid var(--marigold);
+  outline-offset: 4px;
+  border-radius: 16px;
+  transition: outline-color 600ms;
+}

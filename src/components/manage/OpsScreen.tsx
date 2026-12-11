@@ -12,6 +12,7 @@ import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { INDUSTRIES, industryOf, type IndustryId } from "@/lib/industry";
 import { KeySheet } from "./KeySheet";
+import { AgentChat } from "../navi/AgentChat";
 import { DepositsAdmin } from "./DepositsAdmin";
 import { keyStore, ops } from "./opsClient";
 
@@ -117,10 +118,15 @@ export function OpsScreen() {
       </header>
       <ErrorLine error={error} />
 
-      <KeySheet call={callOps} />
+      <div data-navi="ops.keys">
+        <KeySheet call={callOps} />
+      </div>
 
-      <DepositsAdmin call={callOps} />
+      <div data-navi="ops.deposits">
+        <DepositsAdmin call={callOps} />
+      </div>
 
+      <div data-navi="ops.tenants">
       <Section title="가게">
         {tenants === null ? (
           <p className="text-muted">…</p>
@@ -149,11 +155,15 @@ export function OpsScreen() {
           </ul>
         )}
       </Section>
+      </div>
 
       {selected === "main" && key && <TenantPeople opsKey={key} tenant="main" busy={busy} run={run} />}
       {current && key && <TenantPanel key={current.id + current.updatedAt} opsKey={key} tenant={current} modules={modules} busy={busy} run={run} />}
 
-      <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+      <div data-navi="ops.create">
+        <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+      </div>
+      <AgentChat where="ops" opsKey={key} />
     </main>
   );
 }

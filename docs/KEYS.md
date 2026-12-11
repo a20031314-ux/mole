@@ -91,7 +91,7 @@
 
 | 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
 |---|---|---|---|---|---|---|---|
-| `ANTHROPIC_API_KEY` | 직접 발급(비밀) | 기능 | 모듈 learn·ideas·agents | 키 시트·환경 변수 | 학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기), 아이디어 요청 묶음 제안·회의 요청 초안·회의 요약(글 정리). 구매자 키, 사용료 구매자 부담 | 그 버튼들이 숨음(교재 회독·요청 묶기·회의 요약은 손으로 됨) | [Claude Console → API Keys](https://console.anthropic.com) · `sk-ant-…` · 비용: 사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준) · 넣을 때 확인(anthropic) |
+| `ANTHROPIC_API_KEY` | 직접 발급(비밀) | 기능 | 모듈 learn·ideas·agents·navi | 키 시트·환경 변수 | 학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기), 아이디어 요청 묶음 제안·회의 요청 초안·회의 요약(글 정리). 구매자 키, 사용료 구매자 부담 | 그 버튼들이 숨음(교재 회독·요청 묶기·회의 요약은 손으로 됨) | [Claude Console → API Keys](https://console.anthropic.com) · `sk-ant-…` · 비용: 사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준) · 넣을 때 확인(anthropic) |
 | `LEARN_AI_MODEL` | 설정값 | 선택 | 모듈 learn | 키 시트·환경 변수 | 사진 읽기에 쓰는 모델 | claude-sonnet-5-5 |  |
 | `IDEAS_AI_MODEL` | 설정값 | 선택 | 모듈 ideas·agents | 키 시트·환경 변수 | 아이디어 모듈 글 정리(요청 묶음·회의 초안·요약)에 쓰는 모델 | claude-haiku-5-5 |  |
-| `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn·ideas·agents | 환경 변수 | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
+| `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn·ideas·agents·navi | 환경 변수 | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
