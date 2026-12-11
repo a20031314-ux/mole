@@ -38,8 +38,8 @@ export type AutoState = {
   at: number;
   /** 마지막 실패 이유(REPO_NO_ACCESS · AI_NOT_SET · AI_LIMIT · AI_FAILED · STRUCTURE_EMPTY). 데모를 못 찾은 것은 실패가 아님. */
   error: string;
-  /** 구조도 출처: file = 저장소의 structure.json, ai = 코드를 읽어 생성. */
-  source: "" | "file" | "ai";
+  /** 구조도 출처: file = 저장소의 structure.json, code = 코드 구조(경로·라우터·탭·API)에서 뽑음, ai = 뽑지 못해 AI가 만듦. */
+  source: "" | "file" | "code" | "ai";
   /** 데모 출처: homepage = 저장소 홈페이지, deploy = Production 배포. */
   demo: "" | "homepage" | "deploy";
   /** 구조도를 맞춘 커밋(기본 브랜치). 다음 push 때 이 커밋부터 바뀐 파일만 본다. */

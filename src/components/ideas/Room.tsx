@@ -74,7 +74,7 @@ const STATUS: { id: TaskStatus; label: string }[] = [
 const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
 
 /** 바뀐 만큼 구조도 고치기 실패 이유. */
-const SYNC_ERROR: Record<string, string> = { SYNC_BASE_LOST: "커밋 기록이 바뀜 · 다시 만들기 필요", AI_NOT_SET: "AI 키 없음", AI_LIMIT: "오늘 고치기 한도 다 씀", AI_FAILED: "고치기 실패" };
+const SYNC_ERROR: Record<string, string> = { SYNC_BASE_LOST: "커밋 기록이 바뀜 · 다시 만들기 필요", SYNC_READ_FAILED: "저장소를 읽을 수 없음", AI_NOT_SET: "AI 키 없음", AI_LIMIT: "오늘 고치기 한도 다 씀", AI_FAILED: "고치기 실패" };
 
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -688,7 +688,7 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
         {view.room.structureUrl ? (
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 truncate text-[14px]">
-              {view.room.structureUrl === "self" ? view.card.title : view.room.structureUrl === "auto" ? `${view.room.repo} · ${view.room.setup.auto.source === "ai" ? "AI" : "structure.json"}` : view.room.structureUrl}
+              {view.room.structureUrl === "self" ? view.card.title : view.room.structureUrl === "auto" ? `${view.room.repo} · ${view.room.setup.auto.source === "ai" ? "AI" : view.room.setup.auto.source === "code" ? "코드" : "structure.json"}` : view.room.structureUrl}
             </span>
             {view.room.structureUrl === "auto" && (
               <button className="shrink-0 text-[13px] text-marigold" disabled={busy || view.room.setup.auto.state === "running"} onClick={() => run(() => roomApi.auto(id, true))}>

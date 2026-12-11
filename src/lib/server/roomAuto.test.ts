@@ -15,7 +15,9 @@ function fakeGithub(routes: Record<string, unknown>): { fetcher: typeof fetch; c
   const calls: string[] = [];
   const fetcher = (async (input: string | URL | Request) => {
     const url = new URL(String(input));
-    const key = url.pathname + url.search;
+    // 토큰이 없으면 파일은 raw.githubusercontent.com/<저장소>/<ref>/<경로> — contents API 모양으로 바꿔 찾음
+    const raw = url.hostname === "raw.githubusercontent.com" ? url.pathname.match(/^\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/) : null;
+    const key = raw ? `/repos/${raw[1]}/contents/${raw[3]}?ref=${raw[2]}` : url.pathname + url.search;
     calls.push(key);
     const hit = Object.entries(routes).find(([path]) => key === path || key.startsWith(`${path}?`));
     if (!hit) return new Response("not found", { status: 404 });
@@ -62,7 +64,7 @@ test("structure.json이 없으면 AI가 코드로, 데모는 Production 배포 �
       "/repos/team/app/contents/src/app/page.tsx": "export default function Page() {}",
     });
     let prompt = "";
-    const auto = await runAutoSetup(card, { fetcher, now: NOW, ask: async (p) => ((prompt = p), { ok: true, text: "```json\n" + JSON.stringify(STRUCT) + "\n```" }) });
+    const auto = await runAutoSetup(card, { fetcher, now: NOW, useCode: false, ask: async (p) => ((prompt = p), { ok: true, text: "```json\n" + JSON.stringify(STRUCT) + "\n```" }) });
     assert.equal(auto.state, "done");
     assert.equal(auto.source, "ai");
     assert.equal(auto.demo, "deploy");
@@ -72,7 +74,7 @@ test("structure.json이 없으면 AI가 코드로, 데모는 Production 배포 �
 
     // 이미 데모가 있으면 덮지 않음, rebuild면 구조도만 다시
     await setDemoUrl(card, "https://mine.example.com");
-    await runAutoSetup(card, { fetcher, now: NOW + 1, rebuild: true, ask: async () => ({ ok: true, text: JSON.stringify(STRUCT) }) });
+    await runAutoSetup(card, { fetcher, now: NOW + 1, rebuild: true, useCode: false, ask: async () => ({ ok: true, text: JSON.stringify(STRUCT) }) });
     assert.equal((await readRoom(card)).demoUrl, "https://mine.example.com/");
   });
 });
@@ -93,8 +95,8 @@ test("못 읽는 저장소·AI 한도", async () => {
       "/repos/team/app/contents/src/app/page.tsx": "x",
     });
     const fail = async () => ({ ok: false as const, error: "AI_FAILED" });
-    for (let i = 0; i < 3; i++) assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + i * 10 * 60_000, ask: fail })).error, "AI_FAILED");
-    assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + 40 * 60_000, ask: fail })).error, "AI_LIMIT");
+    for (let i = 0; i < 3; i++) assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + i * 10 * 60_000, useCode: false, ask: fail })).error, "AI_FAILED");
+    assert.equal((await runAutoSetup("c4", { fetcher: gh.fetcher, now: NOW + 40 * 60_000, useCode: false, ask: fail })).error, "AI_LIMIT");
   });
 });
 
@@ -140,7 +142,7 @@ test("push 뒤 AI 구조도: 바뀐 코드 파일만 읽혀 바뀐 부분만 덮
       [`/repos/team/app/compare/${A}...${B}`]: { files: [{ filename: "src/Quiz.tsx", status: "added" }, { filename: "src/Old.tsx", status: "removed" }, { filename: "README.png", status: "added" }] },
       [`/repos/team/app/compare/${B}...${C}`]: { files: [{ filename: "styles.css", status: "modified" }] },
     });
-    await runAutoSetup(card, { fetcher, now: NOW, ask: async () => ({ ok: true, text: JSON.stringify(STRUCT) }) });
+    await runAutoSetup(card, { fetcher, now: NOW, useCode: false, ask: async () => ({ ok: true, text: JSON.stringify(STRUCT) }) });
     let prompt = "";
     const patch = { features: [], screens: [{ id: "quiz", label: "퀴즈", feature: "chat", open: "?tab=quiz", parts: [] }], removeFeatures: [], removeScreens: [] };
     const out = await runAutoSync(card, { fetcher, now: NOW + 1000, head: B, ask: async (p) => ((prompt = p), { ok: true, text: JSON.stringify(patch) }) });
@@ -174,5 +176,56 @@ test("push 뒤: 비교 못 하면(강제 push) 커밋만 옮기고 알림, 커�
     const lost = await runAutoSync(card, { fetcher, now: NOW + 2000, head: C });
     assert.equal(lost.error, "SYNC_BASE_LOST");
     assert.equal((await readRoom(card)).setup.auto.sha, C);
+  });
+});
+
+test("structure.json이 없으면 코드 구조에서(AI 없이), push 뒤에는 바뀐 파일만 다시 읽어 같은 파서로", async () => {
+  await runWithTenant("code-a", async () => {
+    const card = "k1";
+    await setRepo(card, "team/web");
+    const home = `import { Chat } from "@/components/Chat";\nimport { Shop } from "@/components/Shop";\nexport default function Home() {\n  const tab = new URLSearchParams(location.search).get("tab");\n  const items = [{ id: "chat", label: "대화" }, { id: "shop", label: "가게" }];\n  return <main>{tab === "chat" ? <Chat /> : null}{tab === "shop" && <Shop />}</main>;\n}`;
+    const tree = (extra: { path: string; sha: string }[] = []) => ({
+      tree: [
+        { path: "package.json", type: "blob", sha: "p1" },
+        { path: "src/app/page.tsx", type: "blob", sha: "h1" },
+        { path: "src/components/Chat.tsx", type: "blob", sha: "c1" },
+        { path: "src/components/Shop.tsx", type: "blob", sha: "s1" },
+        { path: "src/app/api/chat/route.ts", type: "blob", sha: "r1" },
+        { path: "src/app/api/shop/order/route.ts", type: "blob", sha: "o1" },
+        ...extra.map((e) => ({ ...e, type: "blob" })),
+      ],
+    });
+    const files = {
+      "/repos/team/web/contents/package.json": `{"dependencies":{"next":"16"}}`,
+      "/repos/team/web/contents/src/app/page.tsx": home,
+      "/repos/team/web/contents/src/components/Chat.tsx": `export function Chat() { fetch("/api/chat"); return <div/>; }`,
+      "/repos/team/web/contents/src/components/Shop.tsx": `export function Shop() { fetch("/api/shop/order", { method: "POST" }); return <div/>; }`,
+      "/repos/team/web/contents/src/app/api/chat/route.ts": `/** 대화 */\nexport async function POST() {}`,
+      "/repos/team/web/contents/src/app/api/shop/order/route.ts": `/** 주문 */\nexport async function POST() {}`,
+      "/repos/team/web/contents/src/app/settings/page.tsx": `export default function S() { return <h1>설정</h1>; }`,
+    };
+    const gh = fakeGithub({
+      "/repos/team/web": { default_branch: "main", homepage: "" },
+      "/repos/team/web/commits/main": { sha: A },
+      [`/repos/team/web/git/trees/${A}`]: tree(),
+      [`/repos/team/web/git/trees/${B}`]: tree([{ path: "src/app/settings/page.tsx", sha: "g1" }]),
+      [`/repos/team/web/compare/${A}...${B}`]: { files: [{ filename: "src/app/settings/page.tsx", status: "added" }] },
+      ...files,
+    });
+    const auto = await runAutoSetup(card, { fetcher: gh.fetcher, now: NOW, ask: async () => assert.fail("AI를 부르면 안 됨") });
+    assert.equal(auto.source, "code");
+    const first = await readStructure(card);
+    assert.deepEqual(first?.screens.map((s) => [s.id, s.label, s.open, s.feature]), [
+      ["chat", "대화", "?tab=chat", "chat"],
+      ["shop", "가게", "?tab=shop", "shop"],
+    ]);
+    assert.deepEqual(first?.features.find((f) => f.id === "shop")?.actions.map((a) => [a.id, a.label, a.name]), [["shop.order", "주문", "POST"]]);
+
+    const before = gh.calls.length;
+    const out = await runAutoSync(card, { fetcher: gh.fetcher, now: NOW + 1000, head: B, ask: async () => assert.fail("AI를 부르면 안 됨") });
+    assert.equal(out.note, "화면 +1"); // API 없는 화면이라 기능은 그대로
+    const reads = gh.calls.slice(before).filter((c) => c.includes("/contents/") && !c.includes("package.json"));
+    assert.deepEqual(reads, [`/repos/team/web/contents/src/app/settings/page.tsx?ref=${B}`]);
+    assert.ok((await readStructure(card))?.screens.some((s) => s.id === "settings" && s.label === "설정" && s.open === "/settings"));
   });
 });
