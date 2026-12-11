@@ -399,6 +399,12 @@ export const Icon = {
       <path d="M15 8h3v3" />
     </svg>
   ),
+  search: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  ),
   plus: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M12 5v14M5 12h14" />
