@@ -18,7 +18,7 @@ import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
-import { useWide } from "@/lib/wide";
+import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
@@ -87,13 +87,13 @@ function Overlay({
   onClose: () => void;
   action?: React.ReactNode;
   children: React.ReactNode;
-  /** 넓은 화면: 왼쪽 아이콘 막대(App)는 남기고 목록 · 가운데 · 옆 칸. */
+  /** 넓은 화면: 왼쪽 메뉴(App)는 남기고 목록 · 가운데 · 옆 칸. */
   wide?: boolean;
   list?: React.ReactNode;
   side?: React.ReactNode;
 }) {
   return (
-    <div className={`fixed inset-y-0 right-0 z-40 flex bg-night ${wide ? "left-[72px]" : "left-0 justify-center"}`}>
+    <div style={wide ? { left: RAIL_W } : undefined} className={`fixed inset-y-0 right-0 z-40 flex bg-night ${wide ? "" : "left-0 justify-center"}`}>
       {wide && list}
       <div className={`flex h-dvh w-full flex-col ${wide ? "min-w-0 flex-1" : "max-w-md"}`}>
         <header className="flex items-center gap-3 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
