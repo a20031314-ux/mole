@@ -208,6 +208,8 @@ export const roomApi = {
   say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
   demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
   auto: (id: string, rebuild = false) => call<{ ok: true }>("room.auto", { id, rebuild }),
+  /** 저장소 진단 다시(응답 뒤에 돌고 room.setup.launch에 결과). */
+  launch: (id: string) => call<{ ok: true }>("room.launch", { id }),
   setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
   web: (id: string, on: boolean) => call<{ ok: true }>("room.web", { id, on }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),

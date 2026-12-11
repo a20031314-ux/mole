@@ -58,7 +58,7 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { runAutoSetupLater, runAutoSyncLater } from "@/lib/server/roomAutoLater";
+import { runAutoSetupLater, runAutoSyncLater, runDiagnoseLater } from "@/lib/server/roomAutoLater";
 import { autoCanRun, syncCheckDue } from "@/lib/ideas/setup";
 import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
@@ -119,6 +119,7 @@ export const maxDuration = 300;
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
  *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
  *   room.auto { id, rebuild? }        저장소 자동 준비 다시(데모 찾기·구조도 — rebuild면 구조도를 새로 만듦). 응답 뒤에 돌고 방의 setup.auto로 상태
+ *   room.launch { id }                저장소 진단 다시(구상·제작 중·웹만·앱 — AI 없이). 응답 뒤에 돌고 방의 setup.launch로 결과
  *   room.setup { id, agent?, model?, skip? }  시작 단계: 에이전트("claude"·"none")·모델·코드 없는 프로젝트로 접기
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
@@ -793,6 +794,8 @@ async function handlePOST(request: NextRequest) {
       if (room.repo && room.setup.auto.state === "") runAutoSetupLater(card.id);
       // 웹훅이 없어도 바뀐 코드가 구조도에 반영되게 — 10분에 한 번 새 커밋 확인.
       else if (room.repo && room.structureUrl === "auto" && syncCheckDue(room.setup.auto, Date.now())) runAutoSyncLater(card.id);
+      // 진단 전에 자동 준비가 끝난 방 — 진단만 한 번.
+      else if (room.repo && room.setup.auto.state !== "running" && !room.setup.launch) runDiagnoseLater(card.id);
       const structure = cached
         ? room.structureUrl === "self"
           ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }
@@ -856,6 +859,12 @@ async function handlePOST(request: NextRequest) {
       if (!room.repo) return bad(request, "NO_REPO");
       if (!autoCanRun(room.setup.auto, now)) return jsonWithCors(request, { ok: true });
       runAutoSetupLater(card.id, body.rebuild === true);
+      return jsonWithCors(request, { ok: true });
+    }
+    if (action === "room.launch") {
+      const room = await readRoom(card.id);
+      if (!room.repo) return bad(request, "NO_REPO");
+      runDiagnoseLater(card.id);
       return jsonWithCors(request, { ok: true });
     }
     if (action === "room.rotate") return done(await rotateSecret(card.id));
