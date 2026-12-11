@@ -132,7 +132,7 @@ function AutoLine({ view, busy, run, rebuild = false }: StepProps & { rebuild?: 
   return (
     <div className="flex items-center gap-3 text-[13px]">
       <span className={`flex-1 ${auto.state === "failed" ? "text-ink" : "text-muted"}`}>
-        {running ? (rebuild ? "구조도 만드는 중" : "저장소 읽는 중") : auto.state === "failed" ? (AUTO_ERROR[auto.error] ?? "실패") : auto.source === "ai" && rebuild ? "AI가 코드로 만든 구조도" : auto.source === "file" && rebuild ? "저장소의 structure.json" : ""}
+        {running ? (rebuild ? "구조도 만드는 중" : "저장소 읽는 중") : auto.state === "failed" ? (AUTO_ERROR[auto.error] ?? "실패") : auto.source === "ai" && rebuild ? "AI가 코드로 만든 구조도" : auto.source === "code" && rebuild ? "코드 구조에서 뽑은 구조도" : auto.source === "file" && rebuild ? "저장소의 structure.json" : ""}
       </span>
       {!running && (
         <button className="h-9 shrink-0 text-marigold disabled:opacity-40" disabled={busy} onClick={() => run(() => roomApi.auto(view.card.id, rebuild))}>

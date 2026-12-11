@@ -1,4 +1,5 @@
-import { kvIncrBy } from "@community/core/server/kv.ts";
+import { kvGetJson, kvIncrBy, kvSetJson } from "@community/core/server/kv.ts";
+import { buildStructure, collectFacts, type FactsCache } from "../ideas/codeStructure.ts";
 import { cleanDemoUrl, cleanScreens, cleanStructure, type Room } from "../ideas/room.ts";
 import { autoCanRun, type AutoState } from "../ideas/setup.ts";
 import {
@@ -27,7 +28,9 @@ import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from 
  * 저장소 자동 준비(`ideas` 모듈) — 방에 저장소를 적으면 서버가 알아서:
  *   ① GitHub API로 저장소를 읽음 → 시작 단계 ② 끝(setup.repoOkAt). 못 읽으면 REPO_NO_ACCESS(비공개면 GITHUB_TOKEN 필요)
  *   ② 데모 주소가 비었으면: 저장소 홈페이지(https) → Production 배포의 성공 주소
- *   ③ 구조도가 없으면(또는 다시 만들기): 저장소의 public/structure.json·structure.json → 없으면 AI가 코드를 읽어 생성
+ *   ③ 구조도가 없으면(또는 다시 만들기): 저장소의 public/structure.json·structure.json
+ *      → 없으면 코드 구조에서 뽑음(codeStructure.ts — 탭 전환·라우터·파일 경로·Android·API, AI 없이)
+ *      → 그래도 화면·기능을 못 찾으면 AI가 코드를 읽어 생성
  *      결과는 방 구조도 캐시(ideas:v1:struct)에, 방의 structureUrl은 "auto"
  *
  * 환경 변수(사용자가 Vercel에 직접):
@@ -39,6 +42,7 @@ import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from 
  * 그 뒤 바뀔 때마다(runAutoSync — 웹훅 push, 또는 웹훅 없이 방을 열 때 10분에 한 번 새 커밋 확인):
  *   맞춘 커밋(auto.sha) → 기본 브랜치 지금 커밋의 바뀐 파일(compare API)을 보고
  *   · structure.json이 바뀌었으면 그 파일로 바꿈(엔진 앱 — npm run structure가 만든 것)
+ *   · 코드에서 뽑은 구조도면 같은 파서로 다시 — 파일마다 blob sha로 저장한 사실(ideas:v1:facts:<카드>)을 쓰고 바뀐 파일만 다시 읽음
  *   · AI로 만든 구조도면 바뀐 코드 파일만(15개까지) 읽혀 바뀐 기능·화면만 덮어씀(다시 만들지 않음)
  *   차이가 있으면 방 타임라인에 "구조도 · 화면 +1 · 기능 바뀜 2". AI 한도는 방 하루 10번·가게 하루 100번
  *   (ideas:v1:synccard:<카드>:<날>, ideas:v1:syncday:<날>).
@@ -49,7 +53,7 @@ export const AUTO_LIMITS = { tenantDay: 20, cardDay: 3, syncTenantDay: 100, sync
 
 type Fetcher = typeof fetch;
 type Ask = (prompt: string) => Promise<{ ok: true; text: string } | { ok: false; error: string }>;
-export type AutoOptions = { fetcher?: Fetcher; ask?: Ask; now?: number; /** 구조도를 다시 만듦(있어도). */ rebuild?: boolean };
+export type AutoOptions = { fetcher?: Fetcher; ask?: Ask; now?: number; /** 구조도를 다시 만듦(있어도). */ rebuild?: boolean; /** false면 코드 구조 뽑기를 건너뜀(시험용). */ useCode?: boolean };
 
 const dayOf = (now: number) => new Date(now + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, "");
 
@@ -70,19 +74,42 @@ async function ghJson<T>(fetcher: Fetcher, path: string): Promise<{ ok: true; va
   }
 }
 
-/** 파일 한 개(원문). 없거나 1 MB 넘으면 null. */
+/** 파일 한 개(원문). 없거나 1 MB 넘으면 null. 토큰이 없으면 raw.githubusercontent.com(API 시간당 한도를 쓰지 않음). */
 async function ghFile(fetcher: Fetcher, repo: string, path: string, ref: string): Promise<string | null> {
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  const url = process.env.GITHUB_TOKEN ? `https://api.github.com/repos/${repo}/contents/${encoded}?ref=${encodeURIComponent(ref)}` : `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${encoded}`;
   try {
-    const res = await fetcher(`https://api.github.com/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`, {
-      headers: ghHeaders("application/vnd.github.raw+json"),
-      signal: AbortSignal.timeout(10_000),
-    });
+    const res = await fetcher(url, { headers: ghHeaders("application/vnd.github.raw+json"), signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const text = await res.text();
     return text.length > 1_000_000 ? null : text;
   } catch {
     return null;
   }
+}
+
+/** 여러 파일을 16개씩 나눠 읽기. */
+async function ghFiles(fetcher: Fetcher, repo: string, ref: string, paths: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let i = 0; i < paths.length; i += 16) {
+    const chunk = await Promise.all(paths.slice(i, i + 16).map(async (p) => [p, (await ghFile(fetcher, repo, p, ref)) ?? ""] as const));
+    for (const [p, text] of chunk) out.set(p, text);
+  }
+  return out;
+}
+
+type Blob = { path: string; type: string; size?: number; sha?: string };
+const factsKey = (cardId: string) => `ideas:v1:facts:${cardId}`;
+
+/** 코드 구조에서 구조도 뽑기(저장한 파일 사실을 쓰고 바뀐 파일만 읽음). 못 뽑으면 null. */
+async function codeStructureOf(fetcher: Fetcher, cardId: string, repo: string, ref: string, blobs: Blob[]): Promise<StructureData | null> {
+  const files = blobs.filter((b) => b.type === "blob" && (b.size ?? 0) <= 1_000_000);
+  const cache = (await kvGetJson<FactsCache>(factsKey(cardId))) ?? {};
+  const got = await collectFacts(files, (paths) => ghFiles(fetcher, repo, ref, paths), cache);
+  const built = buildStructure(files.map((b) => b.path), got.facts, got.pkg);
+  await kvSetJson(factsKey(cardId), got.cache);
+  if (!built || built.screens.length === 0) return null;
+  return built;
 }
 
 /** 저장소의 Production 배포 성공 주소(최근 배포 3개까지 봄). */
@@ -173,11 +200,20 @@ export async function runAutoSetup(cardId: string, options: AutoOptions = {}): P
   }
 
   const fail = async (error: string) => (await setAuto(cardId, { state: "failed", at: now, error, ...(demoFrom ? { demo: demoFrom } : {}) })).setup.auto;
-  if (!process.env.ANTHROPIC_API_KEY && !options.ask) return fail("AI_NOT_SET");
-
-  const tree = await ghJson<{ tree?: { path: string; type: string; size?: number }[] }>(fetcher, `/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+  const tree = await ghJson<{ tree?: Blob[] }>(fetcher, `/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
   if (!tree.ok || !Array.isArray(tree.value.tree)) return fail("REPO_NO_ACCESS");
   const blobs = tree.value.tree.filter((t) => t.type === "blob");
+
+  // 코드 구조에서(AI 없이)
+  if (options.useCode !== false) {
+    const code = await codeStructureOf(fetcher, cardId, repo, branch, blobs);
+    if (code && (await readRoom(cardId)).repo === repo) {
+      await saveStructure(cardId, { at: now, ...code });
+      return (await setAuto(cardId, { state: "done", at: now, source: "code", sha, syncNote: "", syncError: "", ...(demoFrom ? { demo: demoFrom } : {}) }, () => ({ structureUrl: "auto" }))).setup.auto;
+    }
+  }
+
+  if (!process.env.ANTHROPIC_API_KEY && !options.ask) return fail("AI_NOT_SET");
   if (pickFiles(blobs).length === 0) return fail("STRUCTURE_EMPTY");
   if (!(await takeAiSlot(cardId, now))) return fail("AI_LIMIT");
 
@@ -289,11 +325,21 @@ export async function runAutoSync(cardId: string, options: SyncOptions = {}): Pr
       return save(next);
     }
   }
-  if (auto.source !== "ai") return finish("", "", { sha: head });
-
   const code = changed.filter(readablePath);
   const gone = removed.filter(readablePath);
-  if (code.length === 0 && gone.length === 0) return finish("", "", { sha: head });
+  const codeChanged = code.length > 0 || gone.length > 0 || changed.some((p) => /\.(xml|kt)$/.test(p));
+
+  // 코드에서 뽑은 구조도 — 같은 파서로 다시(바뀐 파일만 새로 읽음)
+  if (auto.source === "code") {
+    if (!codeChanged) return finish("", "", { sha: head });
+    const tree = await ghJson<{ tree?: Blob[] }>(fetcher, `/repos/${repo}/git/trees/${head}?recursive=1`);
+    if (!tree.ok || !Array.isArray(tree.value.tree)) return finish("", "SYNC_READ_FAILED");
+    const next = await codeStructureOf(fetcher, cardId, repo, head, tree.value.tree.filter((t) => t.type === "blob"));
+    if (!next) return finish("", "SYNC_READ_FAILED");
+    return save({ features: next.features, screens: next.screens.map((s) => ({ ...s, image: s.image || current.screens.find((c) => c.id === s.id)?.image || "" })) });
+  }
+  if (auto.source !== "ai") return finish("", "", { sha: head });
+  if (!codeChanged) return finish("", "", { sha: head });
   if (!process.env.ANTHROPIC_API_KEY && !options.ask) return finish("", "AI_NOT_SET");
   if (!(await takeAiSlot(cardId, now, true))) return finish("", "AI_LIMIT");
 

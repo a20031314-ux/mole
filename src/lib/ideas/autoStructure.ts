@@ -52,23 +52,33 @@ export function entryFiles(paths: string[]): string[] {
  */
 export function importedPaths(from: string, text: string, all: Set<string>): string[] {
   const out: string[] = [];
-  const dir = from.split("/").slice(0, -1);
   for (const m of text.matchAll(/(?:import|export)[^"'`;]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
-    const spec = m[1] ?? m[2] ?? "";
-    let base: string[];
-    if (spec.startsWith("@/")) base = ["src", ...spec.slice(2).split("/")];
-    else if (spec.startsWith("./") || spec.startsWith("../")) {
-      base = [...dir];
-      for (const seg of spec.split("/")) {
-        if (seg === "..") base.pop();
-        else if (seg !== ".") base.push(seg);
-      }
-    } else continue;
-    const stem = base.join("/");
-    const hit = [stem, ...[".tsx", ".ts", ".jsx", ".js", ".vue"].map((e) => stem + e), ...["/index.tsx", "/index.ts", "/index.js"].map((e) => stem + e)].find((p) => all.has(p));
+    const hit = resolveImport(from, m[1] ?? m[2] ?? "", all);
     if (hit && !out.includes(hit)) out.push(hit);
   }
   return out;
+}
+
+/** import 경로 하나 → 저장소 안 파일("@/"= src/, "~/"·"@@/"= 루트, 상대 경로). 패키지면 "". */
+export function resolveImport(from: string, spec: string, all: Set<string>): string {
+  let bases: string[][];
+  if (spec.startsWith("@/")) bases = [["src", ...spec.slice(2).split("/")], spec.slice(2).split("/")];
+  else if (spec.startsWith("~/") || spec.startsWith("@@/")) bases = [spec.replace(/^(~|@@)\//, "").split("/")];
+  else if (spec.startsWith("./") || spec.startsWith("../")) {
+    const base = from.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "..") base.pop();
+      else if (seg !== ".") base.push(seg);
+    }
+    bases = [base];
+  } else return "";
+  const exts = [".tsx", ".ts", ".jsx", ".js", ".vue", ".svelte"];
+  for (const base of bases) {
+    const stem = base.join("/");
+    const hit = [stem, ...exts.map((e) => stem + e), ...exts.map((e) => `${stem}/index${e}`)].find((p) => all.has(p));
+    if (hit) return hit;
+  }
+  return "";
 }
 
 /** AI가 읽을 만한 파일인가(코드·README·package.json·AGENTS.md — 시험·빌드 결과·그림 빼고). */
