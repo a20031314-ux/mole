@@ -76,6 +76,7 @@ export const { OPTIONS, POST } = dmRoute(hooks);
 | `server/banStore.ts` | 서비스 전체 정지(`ops:v1:ban`) + 가게 안 정지(`tban:v1`, 가게별) — `suspension.ts`가 둘 다 봄 |
 | `server/usageStore.ts` | 가게별 달마다 사용량(`countUsage`·`readUsage`) — 코어 라우트(1:1 메시지·신고)도 셈 |
 | `server/creditStore.ts` | 크레딧 지갑(`readCredits`·`spendCredits`·`refundCredits`·`addCredits`) — 달마다 무료 칸(먼저 씀, 이월 없음) + 충전 칸. 날마다 기능별 사용(`readCreditDays`)과 소진 예상(`daysUntilEmpty`). 지갑 단위(팀·방 등)와 기능별 값은 앱이 정함 |
+| `server/depositStore.ts` | 무통장입금 충전 — 신청(`createDeposit`: 가격 − 1~99원으로 열린 신청끼리 금액이 겹치지 않게, 입금자 코드 4자리, 기한 72시간), 운영자 확인(`confirmDeposit`), 입금 알림 맞추기(`matchDeposit`, 금액으로), 은행 알림 글 읽기(`parseDepositText`). 확인되면 신청에 적힌 가게의 지갑에 `addCredits`. 키는 가게를 가리지 않음(돈은 서비스 주인 통장 하나로) |
 | `server/billing.ts` · `billing/client.ts` | 사장님 월 요금(포트원 V2 빌링키): 카드 등록·첫 결제·매일 결제·실패 재시도·해지 |
 | `portone/sdk.ts` | 포트원 브라우저 SDK 불러오기(본인인증·카드 등록이 같이 씀) |
 | `tenantClient.ts` | 앱 쪽: 주소 `?t=`·`NEXT_PUBLIC_TENANT` → 헤더 `x-tenant`·사진 주소 `t=` |

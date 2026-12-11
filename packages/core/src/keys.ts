@@ -247,6 +247,19 @@ export const CORE_KEYS: readonly KeySpec[] = [
     purpose: "푸시 보낸 쪽 연락처", without: "알림 꺼짐", format: "mailto:…", pattern: "^(mailto:|https://)",
   },
 
+  // ── 무통장입금 충전 ─────────────────────────────
+  {
+    name: "DEPOSIT_ACCOUNT", kind: "setting", need: "feature", group: "무통장입금",
+    purpose: "크레딧 충전 이체를 받을 통장(은행·계좌번호·예금주, 화면에 그대로 보임)", without: "충전 신청이 꺼짐",
+    format: "국민은행 123456-01-234567 (주)회사", storeIn: "vault", cost: "무료",
+  },
+  {
+    name: "DEPOSIT_HOOK_KEY", kind: "generated", need: "optional", group: "무통장입금",
+    purpose: "입금 알림(알림 서비스 웹훅·휴대폰 알림 전달)이 /api/deposit에 붙여 보낼 열쇠", without: "입금 자동 확인이 꺼짐(운영자 화면에서 손으로 확인)",
+    generateBytes: 24, storeIn: "vault",
+    note: "헤더 x-deposit-key 또는 주소 ?key= 로 보낸다",
+  },
+
   // ── 서버 · 운영 ─────────────────────────────
   {
     name: "ALLOWED_ORIGINS", kind: "setting", need: "optional", group: "서버",
