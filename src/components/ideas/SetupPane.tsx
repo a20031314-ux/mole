@@ -21,7 +21,7 @@ import { Button, Chip, inputClass } from "../ui";
 /**
  * 방 시작 단계: ① 편집 환경 → ② 저장소 → ③ 데모 → ④ 구조도.
  * 끝났는지는 방 상태로 자동 확인(setup.ts). 저장소를 적으면 서버가 데모 주소·구조도를 알아서 준비(roomAuto.ts) —
- * 그동안과 웹훅을 기다리는 동안은 5초마다 다시 읽는다. 웹훅은 PR 추적용이라 저장소 칸 안 "PR 연결"에 접어 둔다.
+ * 그동안과 웹훅을 기다리는 동안은 5초마다 다시 읽는다. 웹훅(push → 구조도 바로 고침, PR 추적)은 저장소 칸 안 "웹훅"에 접어 둔다 — 없어도 방을 열 때 10분에 한 번 새 커밋을 확인한다.
  * 지금 단계가 펼쳐져 있고, 다른 단계도 눌러서 열 수 있다. 다 끝나면 방이 이 화면을 치운다.
  */
 
@@ -199,7 +199,7 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
       {links && (
         <details className="space-y-3">
           <summary className="flex h-10 cursor-pointer list-none items-center justify-between text-[13px] text-muted">
-            <span>PR 연결 · 웹훅</span>
+            <span>웹훅</span>
             <span>{room.setup.hookAt ? "연결됨" : "선택"}</span>
           </summary>
           <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]">
@@ -207,7 +207,7 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
             <Row label="비밀 값" value={room.secret} />
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">이벤트</span>
-              <span className="flex-1">Pull requests · Deployment statuses</span>
+              <span className="flex-1">Pushes · Pull requests · Deployment statuses</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">형식</span>

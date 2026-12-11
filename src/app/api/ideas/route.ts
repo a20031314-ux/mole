@@ -58,8 +58,8 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { runAutoSetupLater } from "@/lib/server/roomAutoLater";
-import { autoCanRun } from "@/lib/ideas/setup";
+import { runAutoSetupLater, runAutoSyncLater } from "@/lib/server/roomAutoLater";
+import { autoCanRun, syncCheckDue } from "@/lib/ideas/setup";
 import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
@@ -791,6 +791,8 @@ async function handlePOST(request: NextRequest) {
       const on = (id: string | null) => !id || Boolean(enabled[id]);
       // 저장소는 있는데 자동 준비를 한 번도 안 돈 방(이 기능 전에 저장소를 적은 방) — 한 번 돌림.
       if (room.repo && room.setup.auto.state === "") runAutoSetupLater(card.id);
+      // 웹훅이 없어도 바뀐 코드가 구조도에 반영되게 — 10분에 한 번 새 커밋 확인.
+      else if (room.repo && room.structureUrl === "auto" && syncCheckDue(room.setup.auto, Date.now())) runAutoSyncLater(card.id);
       const structure = cached
         ? room.structureUrl === "self"
           ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }

@@ -73,6 +73,9 @@ const STATUS: { id: TaskStatus; label: string }[] = [
 ];
 const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
 
+/** 바뀐 만큼 구조도 고치기 실패 이유. */
+const SYNC_ERROR: Record<string, string> = { SYNC_BASE_LOST: "커밋 기록이 바뀜 · 다시 만들기 필요", AI_NOT_SET: "AI 키 없음", AI_LIMIT: "오늘 고치기 한도 다 씀", AI_FAILED: "고치기 실패" };
+
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
 
@@ -677,6 +680,11 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
       </section>
       <section className="space-y-2">
         <h3 className="text-[13px] text-muted">구조도</h3>
+        {view.room.structureUrl === "auto" && view.room.setup.auto.syncAt > 0 && (
+          <p className="text-[13px] text-muted">
+            {day(view.room.setup.auto.syncAt)} {time(view.room.setup.auto.syncAt)} · {SYNC_ERROR[view.room.setup.auto.syncError] ?? (view.room.setup.auto.syncNote || "바뀐 것 없음")}
+          </p>
+        )}
         {view.room.structureUrl ? (
           <div className="flex items-center gap-3">
             <span className="min-w-0 flex-1 truncate text-[14px]">
@@ -775,7 +783,7 @@ function Setup({ view, busy, run, onLeft }: RunProps & { onLeft: () => void }) {
           </div>
           <div className="flex items-center gap-2">
             <span className="w-16 shrink-0 text-muted">이벤트</span>
-            <span className="flex-1">Pull requests · Deployment statuses</span>
+            <span className="flex-1">Pushes · Pull requests · Deployment statuses</span>
           </div>
           <button className="text-muted" disabled={busy} onClick={() => run(() => roomApi.rotate(id))}>
             비밀 값 새로 만들기
