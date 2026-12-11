@@ -35,12 +35,15 @@ import {
   setHidden,
 } from "@/lib/server/ideasStore";
 import {
+  addCommand,
   addDecision,
   addLink,
   addMessage,
   addTask,
+  addThreadItem,
   addTimeline,
   listMessages,
+  listThread,
   readRoom,
   readStructure,
   refreshStructure,
@@ -58,7 +61,8 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
+import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, taskForBranch, type Room, type RoomTask, type StructureScreenView } from "@/lib/ideas/room";
+import { githubLinks } from "@/lib/ideas/setup";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
@@ -108,6 +112,13 @@ export const dynamic = "force-dynamic";
  *   room.messages { id, since }     → { messages }   since(ms) 뒤 대화만(앱이 몇 초마다 부름)
  *   room.say { id, text, ref? }     → { message }  ref = 구조도 대상 { kind: screen|part|feature|action, id, label }
  *   room.task.add { id, title, area, assignee } / room.task.update { id, taskId, status?, assignee?, area? } / room.task.remove { id, taskId }
+ *   명령 스레드(작업실 — 토의 → 의견 취합 → 명령):
+ *   room.cmd.add { id, text, title?, from?, agent?, area?, assignee? } → { task, issueUrl }
+ *       명령 = 할 일 + 스레드. agent면 @claude에게 맡김 — issueUrl = 본문(@claude 지시 + 근거 + 이어 줄 표시)을 채운 GitHub 새 이슈 주소
+ *       (저장소가 있을 때). 멤버가 GitHub에서 올리면 웹훅(issues)이 이슈를 명령에 잇고, 댓글·PR·미리보기가 스레드에 쌓인다
+ *   room.cmd.get { id, taskId }     → { task, items(이름), issueUrl, commentUrl }
+ *   room.cmd.say { id, taskId, text, agent? } → { item, copy?, open? }  추가 명령. agent면 copy = "@claude …", open = 이슈 댓글 칸
+ *   room.cmd.share { id, taskId }   공개회의실 업데이트에 올리기(타임라인 note "반영 · 제목")
  *   room.decide { id, text }        결정 기록(공개 타임라인에도)
  *   room.link.add { id, label, url } / room.link.remove { id, linkId }
  *   room.paths { id, roleId, paths } 영역(역할) 저장소 경로 → CODEOWNERS
@@ -845,6 +856,50 @@ async function handlePOST(request: NextRequest) {
       return done(await updateTask(card.id, str(body.taskId), { status: body.status, assignee: body.assignee, area: body.area }, me, now));
     }
     if (action === "room.task.remove") return done(await removeTask(card.id, str(body.taskId)));
+    if (action.startsWith("room.cmd.")) {
+      const room = await readRoom(card.id);
+      const taskView = (t: RoomTask, names: Map<string, string>) => ({ ...t, agent: t.agent ?? false, from: t.from ?? "", issue: t.issue ?? null, branch: branchFor(t), assigneeName: t.assignee ? (names.get(t.assignee) ?? "알 수 없음") : null });
+      const issueUrlOf = (t: RoomTask, text: string) => {
+        if (!t.agent || !room.repo || t.issue) return "";
+        const issue = commandIssue({ project: card.title, task: t, text });
+        return githubLinks(room.repo).issue(issue.title, issue.body);
+      };
+      if (action === "room.cmd.add") {
+        const assignee = str(body.assignee);
+        if (assignee && !members.includes(assignee)) return bad(request, "NOT_MEMBER", 403);
+        const made = await addCommand(card.id, me, { title: body.title, text: body.text, from: body.from, agent: body.agent === true, area: str(body.area), assignee }, now);
+        if (!made.ok) return bad(request, made.error, statusOf(made.error));
+        const names = await namesOf([me]);
+        return jsonWithCors(request, { task: taskView(made.value, names), issueUrl: issueUrlOf(made.value, str(body.text)) });
+      }
+      const task = room.tasks.find((t) => t.id === str(body.taskId));
+      if (!task) return bad(request, "NOT_FOUND", 404);
+      if (action === "room.cmd.get") {
+        const items = await listThread(card.id, task.id);
+        const names = await namesOf([...items.map((i) => i.author).filter(Boolean), ...(task.assignee ? [task.assignee] : [])]);
+        const first = items.find((i) => i.kind === "say");
+        return jsonWithCors(request, {
+          task: taskView(task, names),
+          items: items.map((i) => ({ ...i, name: i.author ? (names.get(i.author) ?? "알 수 없음") : i.login, own: i.author === me })),
+          issueUrl: issueUrlOf(task, first?.text ?? task.title),
+          commentUrl: task.issue ? `${task.issue.url}#new_comment_field` : "",
+        });
+      }
+      if (action === "room.cmd.say") {
+        const text = cleanCommand(body.text);
+        if (!text.ok) return bad(request, text.error);
+        const toAgent = body.agent === true && Boolean(task.agent);
+        const item = await addThreadItem(card.id, task.id, { kind: "say", author: me, login: "", text: text.value, at: now, toAgent });
+        notifyLater(members, { body: `${card.title} · ${task.title} · ${text.value.slice(0, 50)}`, tag: `ideas-cmd-${task.id}` }, me);
+        return jsonWithCors(request, { item: { ...item, name: (await namesOf([me])).get(me) ?? "", own: true }, ...(toAgent && task.issue ? { copy: `@claude ${text.value}`, open: `${task.issue.url}#new_comment_field` } : {}) });
+      }
+      if (action === "room.cmd.share") {
+        await addTimeline(card.id, { kind: "note", text: `반영 · ${task.title}`, account: task.assignee ?? me, at: now });
+        await addThreadItem(card.id, task.id, { kind: "event", author: "", login: "", text: "공개회의실에 올림", at: now });
+        return jsonWithCors(request, { ok: true });
+      }
+      return bad(request, "UNKNOWN_ACTION");
+    }
     if (action === "room.decide") return done(await addDecision(card.id, me, body.text, now));
     if (action === "room.link.add") return done(await addLink(card.id, body));
     if (action === "room.link.remove") return done(await removeLink(card.id, str(body.linkId)));
