@@ -19,7 +19,8 @@ export const MOLE_KINDS = ["merge", "task", "decision", "meeting"] as const;
 export type MoleKind = (typeof MOLE_KINDS)[number];
 export type MoleRates = Record<MoleKind, number>;
 
-export const MOLE_KIND_NAMES: Record<MoleKind | "grant", string> = { merge: "합친 PR", task: "끝낸 할 일", decision: "결정", meeting: "회의 참여", grant: "직접 받음" };
+export type EventKind = MoleKind | "grant" | "job";
+export const MOLE_KIND_NAMES: Record<EventKind, string> = { merge: "합친 PR", task: "끝낸 할 일", decision: "결정", meeting: "회의 참여", grant: "직접 받음", job: "맡은 일" };
 
 export type Payout = "credits" | "cash";
 
@@ -34,8 +35,29 @@ export type MolePolicy = {
 
 export type MoleGrant = { id: string; to: string; units: number; reason: string; by: string; at: number };
 
-/** mole 한 줄(어디서 받았나). ref = 타임라인·회의·직접 주기 id. */
-export type MoleEvent = { ref: string; kind: MoleKind | "grant"; account: string; units: number; text: string; at: number };
+/**
+ * 기여 조건(기여자가 정함): 자동 기여(합친 PR·할 일·결정·회의) 하나에 "n mole 요청" 또는 "무상"(ask 0).
+ * 조건이 없으면 프로젝트 규칙 값(기본값). 무상은 바로 확정, n mole은 만든 사람이 수락·거절·역제안 → 역제안은 기여자가 받아야 확정.
+ * 확정 전·거절은 0 mole(기록·기여 점수에는 그대로 남음). 확정된 시각에 쌓인 것으로 센다(다음 정산에 들어감).
+ */
+export type ClaimStatus = "pending" | "accepted" | "rejected" | "countered";
+export type MoleClaim = { ref: string; account: string; ask: number; status: ClaimStatus; counter?: number; final?: number; at: number; decidedAt?: number };
+export const claimKey = (ref: string, account: string) => `${ref}|${account}`;
+
+/**
+ * 업무 입찰: 만든 사람이 할 일을 올리면(open) 누구나(가게 회원) "n mole" 또는 "무상"으로 지원 → 만든 사람이 골라 맡김
+ * (지원한 값 그대로면 assigned, 다른 값이면 offered → 지원자가 받으면 assigned) → 끝나면 평가 1~5와 함께 done(그때 mole 확정).
+ */
+export type JobStatus = "open" | "offered" | "assigned" | "done" | "closed";
+export type MoleBid = { account: string; ask: number; note: string; at: number };
+export type MoleJob = { id: string; title: string; due: string; by: string; at: number; status: JobStatus; bids: MoleBid[]; pick?: { account: string; units: number }; rating?: number; doneAt?: number };
+
+/** 지원자 평판(가게 안, 프로젝트를 넘어): 맡은 수·끝낸 수·평가 합·평가 수. */
+export type Reputation = { picked: number; done: number; ratingSum: number; rated: number };
+export const emptyReputation = (): Reputation => ({ picked: 0, done: 0, ratingSum: 0, rated: 0 });
+
+/** mole 한 줄(어디서 받았나). ref = 타임라인·회의·직접 주기·맡은 일 id. claim = 기여자가 건 조건(있으면). */
+export type MoleEvent = { ref: string; kind: EventKind; account: string; units: number; text: string; at: number; claim?: Pick<MoleClaim, "ask" | "status" | "counter"> };
 
 export type SettleRow = {
   account: string;
@@ -72,7 +94,7 @@ export type Settlement = {
   at: number;
 };
 
-export const MOLE_LIMITS = { share: 50, rate: 20, grant: 100, reason: 80, grants: 500, settlements: 120, revenue: 10_000_000_000 } as const;
+export const MOLE_LIMITS = { share: 50, rate: 20, grant: 100, reason: 80, grants: 500, settlements: 120, revenue: 10_000_000_000, ask: 100, claims: 1000, jobs: 100, bids: 30, jobTitle: 80, bidNote: 140 } as const;
 /** 1크레딧 = ₩10(ideas/credits.ts CREDIT_PACKS와 같은 값). */
 export const WON_PER_CREDIT = 10;
 
@@ -81,6 +103,7 @@ export const MOLE_TERMS = [
   "mole은 그 프로젝트 수익 정산에서 내 몫을 정하는 기여 기록일 뿐, 회사 지분·투자상품·가상자산이 아니며 원금이나 수익을 보장하지 않습니다.",
   "1 mole의 값은 누구도 정하지 않고 달마다 그 프로젝트 매출 × 기여자 몫 ÷ 전체 mole로 계산됩니다. 기여자 몫·기여마다 주는 mole·직접 주기는 프로젝트를 만든 사람이 정하며, 몫을 내려도 이미 받은 mole에는 받을 때의 몫이 그대로 적용됩니다. 이미 끝난 정산은 바꾸지 않습니다.",
   "정산 금액은 서비스 크레딧으로 지급합니다(1크레딧 = 10원, 현금으로 바꿀 수 없음). 받은 크레딧은 서비스 안 기능에만 씁니다. 현금 지급을 열면 사업소득 원천징수(3.3%)를 뗀 금액을 지급하며, 이때 본인 확인과 지급 정보가 필요합니다.",
+  "기여자는 기여마다 받을 mole을 요청하거나 무상으로 기여할 수 있고, 요청한 mole은 프로젝트를 만든 사람이 받아들여야 확정됩니다. 할 일 모집에 지원할 때도 같습니다. 프로젝트를 떠나도 이미 받은 mole은 남습니다.",
   "올리는 자료는 내가 만든 것이거나 쓸 권리가 있는 것이어야 합니다. 남의 저작물(강의 슬라이드·시험 원본 등)을 올린 기여는 mole을 받지 못하고, 이미 받은 mole은 되돌릴 수 있습니다.",
 ] as const;
 
@@ -142,21 +165,114 @@ export function cleanMonth(value: unknown): string | null {
 type TimelineLike = { id: string; kind: string; text: string; account: string | null; at: number };
 type MeetingLike = { id: string; title: string; endedAt: number; people?: string[] };
 
-/** 기록에서 mole 줄을 만든다(새 것 먼저). 값이 0인 기여는 뺀다. */
-export function eventsOf(rates: MoleRates, timeline: TimelineLike[], meetings: MeetingLike[], grants: MoleGrant[]): MoleEvent[] {
-  const out: MoleEvent[] = [];
+/** 조건을 반영한 값·시각. 조건이 없으면 규칙 값 그대로. */
+function applyClaim(e: MoleEvent, claims: Map<string, MoleClaim>): MoleEvent {
+  const c = claims.get(claimKey(e.ref, e.account));
+  if (!c) return e;
+  const claim = { ask: c.ask, status: c.status, counter: c.counter };
+  if (c.status === "accepted") return { ...e, units: c.final ?? c.ask, at: Math.max(e.at, c.decidedAt ?? c.at), claim };
+  return { ...e, units: 0, claim };
+}
+
+/**
+ * 기록에서 mole 줄을 만든다(새 것 먼저). 규칙 값이 0이고 조건도 없는 기여는 뺀다.
+ * 무상·확정 전 조건이 걸린 줄은 0 mole로 남는다(기록에는 보이게).
+ */
+export function eventsOf(rates: MoleRates, timeline: TimelineLike[], meetings: MeetingLike[], grants: MoleGrant[], claims: MoleClaim[] = [], jobs: MoleJob[] = []): MoleEvent[] {
+  const byKey = new Map(claims.map((c) => [claimKey(c.ref, c.account), c]));
+  const auto: MoleEvent[] = [];
   for (const t of timeline) {
     if (!t.account || (t.kind !== "merge" && t.kind !== "task" && t.kind !== "decision")) continue;
-    const units = rates[t.kind];
-    if (units > 0) out.push({ ref: `t:${t.id}`, kind: t.kind, account: t.account, units, text: t.text, at: t.at });
+    auto.push({ ref: `t:${t.id}`, kind: t.kind, account: t.account, units: rates[t.kind], text: t.text, at: t.at });
   }
-  if (rates.meeting > 0) {
-    for (const m of meetings) {
-      for (const account of new Set(m.people ?? [])) out.push({ ref: `m:${m.id}`, kind: "meeting", account, units: rates.meeting, text: m.title, at: m.endedAt });
-    }
+  for (const m of meetings) {
+    for (const account of new Set(m.people ?? [])) auto.push({ ref: `m:${m.id}`, kind: "meeting", account, units: rates.meeting, text: m.title, at: m.endedAt });
   }
+  const out = auto.map((e) => applyClaim(e, byKey)).filter((e) => e.units > 0 || e.claim);
   for (const g of grants) out.push({ ref: `g:${g.id}`, kind: "grant", account: g.to, units: g.units, text: g.reason, at: g.at });
+  for (const j of jobs) if (j.status === "done" && j.pick) out.push({ ref: `j:${j.id}`, kind: "job", account: j.pick.account, units: j.pick.units, text: j.title, at: j.doneAt ?? j.at });
   return out.sort((a, b) => b.at - a.at);
+}
+
+/** 기여자가 조건 걸기. 이미 정산으로 닫힌 기여·확정된 조건은 못 바꾼다. ask 0 = 무상(바로 확정). */
+export function makeClaim(input: { ref: string; account: string; ask: unknown; eventAt: number; closed: number; current: MoleClaim | undefined; now: number }): Clean<MoleClaim> {
+  const { ref, account, eventAt, closed, current, now } = input;
+  if (eventAt <= closed) return { ok: false, error: "CLAIM_CLOSED" };
+  if (current && current.status === "accepted") return { ok: false, error: "CLAIM_DONE" };
+  const ask = int(input.ask, 0, MOLE_LIMITS.ask);
+  if (ask === null) return { ok: false, error: "BAD_UNITS" };
+  return { ok: true, value: ask === 0 ? { ref, account, ask, status: "accepted", final: 0, at: now, decidedAt: now } : { ref, account, ask, status: "pending", at: now } };
+}
+
+/** 만든 사람의 답: 수락 · 거절 · 역제안(counter). 기다리는 조건에만. */
+export function answerClaim(claim: MoleClaim, answer: "accept" | "reject" | "counter", counter: unknown, now: number): Clean<MoleClaim> {
+  if (claim.status !== "pending") return { ok: false, error: "CLAIM_DONE" };
+  if (answer === "accept") return { ok: true, value: { ...claim, status: "accepted", final: claim.ask, decidedAt: now } };
+  if (answer === "reject") return { ok: true, value: { ...claim, status: "rejected", decidedAt: now } };
+  const n = int(counter, 1, MOLE_LIMITS.ask);
+  if (n === null || n === claim.ask) return { ok: false, error: "BAD_UNITS" };
+  return { ok: true, value: { ...claim, status: "countered", counter: n, decidedAt: now } };
+}
+
+/** 기여자가 역제안 받기(받으면 확정) 또는 거절(무상이 아니라 0 — 다시 조건을 걸 수 있음). */
+export function agreeCounter(claim: MoleClaim, agree: boolean, now: number): Clean<MoleClaim> {
+  if (claim.status !== "countered" || !claim.counter) return { ok: false, error: "CLAIM_DONE" };
+  return { ok: true, value: agree ? { ...claim, status: "accepted", final: claim.counter, decidedAt: now } : { ...claim, status: "rejected", decidedAt: now } };
+}
+
+// ── 업무 입찰 ──
+
+export function cleanJob(input: Record<string, unknown>): Clean<{ title: string; due: string }> {
+  const title = typeof input.title === "string" ? input.title.replace(/\s+/g, " ").trim().slice(0, MOLE_LIMITS.jobTitle) : "";
+  if (!title) return { ok: false, error: "EMPTY_TEXT" };
+  const due = typeof input.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.due) ? input.due : "";
+  return { ok: true, value: { title, due } };
+}
+
+/** 지원(다시 지원하면 바꿔 씀). 모집 중인 일에만, 만든 사람은 못 함. */
+export function placeBid(job: MoleJob, account: string, input: Record<string, unknown>, now: number): Clean<MoleJob> {
+  if (job.status !== "open") return { ok: false, error: "JOB_CLOSED" };
+  if (account === job.by) return { ok: false, error: "SELF" };
+  const ask = int(input.ask, 0, MOLE_LIMITS.ask);
+  if (ask === null) return { ok: false, error: "BAD_UNITS" };
+  const note = typeof input.note === "string" ? input.note.replace(/\s+/g, " ").trim().slice(0, MOLE_LIMITS.bidNote) : "";
+  const others = job.bids.filter((b) => b.account !== account);
+  if (others.length >= MOLE_LIMITS.bids) return { ok: false, error: "BIDS_FULL" };
+  return { ok: true, value: { ...job, bids: [...others, { account, ask, note, at: now }] } };
+}
+
+/** 고르기: units를 안 주거나 지원 값과 같으면 바로 맡김, 다르면 역제안(offered). */
+export function pickBid(job: MoleJob, account: string, units: unknown): Clean<MoleJob> {
+  if (job.status !== "open" && job.status !== "offered") return { ok: false, error: "JOB_CLOSED" };
+  const bid = job.bids.find((b) => b.account === account);
+  if (!bid) return { ok: false, error: "NOT_FOUND" };
+  const n = units === undefined || units === null || units === "" ? bid.ask : int(units, 0, MOLE_LIMITS.ask);
+  if (n === null) return { ok: false, error: "BAD_UNITS" };
+  return { ok: true, value: { ...job, status: n === bid.ask ? "assigned" : "offered", pick: { account, units: n } } };
+}
+
+/** 고른 사람이 역제안을 받거나(맡음) 거절(다시 모집). */
+export function answerOffer(job: MoleJob, account: string, agree: boolean): Clean<MoleJob> {
+  if (job.status !== "offered" || job.pick?.account !== account) return { ok: false, error: "NOT_FOUND" };
+  return { ok: true, value: agree ? { ...job, status: "assigned" } : { ...job, status: "open", pick: undefined, bids: job.bids.filter((b) => b.account !== account) } };
+}
+
+/** 끝냄 + 평가(1~5). 그때 mole 확정. */
+export function finishJob(job: MoleJob, rating: unknown, now: number): Clean<MoleJob> {
+  if (job.status !== "assigned" || !job.pick) return { ok: false, error: "JOB_CLOSED" };
+  const r = int(rating, 1, 5);
+  if (r === null) return { ok: false, error: "BAD_RATING" };
+  return { ok: true, value: { ...job, status: "done", rating: r, doneAt: now } };
+}
+
+/**
+ * 지원자 비교 순서 — 가장 싼 사람이 아니라 "값 대비 평판".
+ * 평판 = 평균 평가(없으면 3) × (0.5 + 0.5 × 끝낸 비율, 맡은 적 없으면 1) × (1 + log10(1 + 기여 점수) ÷ 2), 값 = 평판 ÷ (1 + 요청 mole ÷ 10).
+ */
+export function bidValue(ask: number, rep: Reputation, score: number): number {
+  const rating = rep.rated > 0 ? rep.ratingSum / rep.rated : 3;
+  const completion = rep.picked > 0 ? 0.5 + (0.5 * rep.done) / rep.picked : 1;
+  return (rating * completion * (1 + Math.log10(1 + Math.max(0, score)) / 2)) / (1 + ask / 10);
 }
 
 /** 사람마다 합(from < at ≤ to). */

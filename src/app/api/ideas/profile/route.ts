@@ -5,12 +5,12 @@ import { readAccounts } from "@community/core/server/accountStore.ts";
 import { currentTenant, DEFAULT_TENANT } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
-import { readSkill } from "@/lib/server/ideasStore";
+import { readCards, readSkill } from "@/lib/server/ideasStore";
 import { labelAgents } from "@/lib/server/agents";
 import { notifyLater } from "@/lib/server/notify";
 import { appPath } from "@/lib/install";
 import { cleanContact, cleanSettings } from "@/lib/ideas/portfolio";
-import { molesOf } from "@/lib/server/moleStore";
+import { holderCards, molesOf, readReputation } from "@/lib/server/moleStore";
 import { contributionScore } from "@/lib/ideas/mole";
 import { accountOfHandle, noteVisit, readContacts, readRecord, readSettings, readVisits, sendContact, writeSettings } from "@/lib/server/portfolioStore";
 
@@ -18,7 +18,7 @@ import { accountOfHandle, noteVisit, readContacts, readRecord, readSettings, rea
  * 포트폴리오 API — POST /api/ideas/profile { action, … }. 가게 회원(로그인). 규칙 lib/ideas/portfolio.ts, 저장 lib/server/portfolioStore.ts.
  *
  *   resolve { handle }            → { account }  주소 이름 → 계정(앱 ?profile=@이름)
- *   view { account }              → { head{ name, skills, own, handle, web, contact }, record{ rows, totals }, moles{ score, total, projects, cards{ <카드>: { units, lastWon, lastMonth, paidWon, unitCredits } } } }
+ *   view { account }              → { head{ name, skills, own, handle, web, contact }, record{ rows, totals }, moles{ score, total, projects, others[{ id, title }](멤버가 아닌데 mole이 있는 카드), cards{ <카드>: { units, lastWon, lastMonth, paidWon, unitCredits } } } }
  *                                   moles = mole(기여 지분)을 켠 프로젝트만. 수·1 mole 값(unitCredits, 프로젝트끼리 비교)·기여 점수(score, 돈과 무관한 서비스 전체 점수)는 누구에게나, 내 금액(lastWon·paidWon)은 주인에게만(남에게는 0·"").
  *                                   남의 프로필이면 방문으로 남기고(하루 한 번) 주인에게 알림
  *   mine                          → { settings, visits[{ id, name, at }], web7, contacts[{ id, from, name, text, reach, at }] }
@@ -79,9 +79,15 @@ async function handlePOST(request: NextRequest) {
     if (!own && (await noteVisit(account, me, now))) {
       notifyLater([account], { body: `${names.get(me) || "누군가"}님이 내 프로필을 봤어요`, tag: `profile-visit-${account}`, url: profileUrl(account) });
     }
-    const held = await molesOf(account, record.rows.map((r) => r.id));
+    // 멤버인 카드 + 멤버에서 빠졌어도 mole을 받은 카드(떠나도 남음).
+    const inRows = new Set(record.rows.map((r) => r.id));
+    const [holder, rep] = await Promise.all([holderCards(account), readReputation(account)]);
+    const outside = holder.filter((id) => !inRows.has(id));
+    const held = await molesOf(account, [...inRows, ...outside]);
+    const titles = new Map((await readCards(outside)).filter((c): c is NonNullable<typeof c> => Boolean(c)).map((c) => [c.id, c.title]));
     const cards = Object.fromEntries([...held].map(([card, m]) => [card, own ? m : { ...m, lastWon: 0, lastMonth: "", paidWon: 0 }]));
-    const moles = { score: contributionScore(record.totals), total: [...held.values()].reduce((n, m) => n + m.units, 0), projects: [...held.values()].filter((m) => m.units > 0).length, cards };
+    const others = outside.filter((id) => held.get(id) && titles.has(id)).map((id) => ({ id, title: titles.get(id)! }));
+    const moles = { others, score: contributionScore(record.totals) + rep.done * 2, total: [...held.values()].reduce((n, m) => n + m.units, 0), projects: [...held.values()].filter((m) => m.units > 0).length, cards };
     return jsonWithCors(request, {
       head: { name, skills: skill?.tags ?? [], own, handle: settings.handle, web: settings.web, contact: settings.contact },
       record,

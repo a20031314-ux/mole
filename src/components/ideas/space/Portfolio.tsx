@@ -38,7 +38,8 @@ export function RecordList({
 }) {
   const chips = totalsChips(record.totals);
   const [history, setHistory] = useState<{ card: string; title: string } | null>(null);
-  if (record.rows.length === 0) return null;
+  const others = moles?.others ?? [];
+  if (record.rows.length === 0 && others.length === 0) return null;
   return (
     <section aria-label="이력" className="space-y-3 px-4 pb-4">
       {moles && (moles.score > 0 || moles.total > 0) && (
@@ -90,8 +91,18 @@ export function RecordList({
             </div>
           </li>
         ))}
+        {others.map((o) => (
+          <li key={o.id}>
+            <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setHistory({ card: o.id, title: o.title })}>
+              <span className="min-w-0 flex-1 truncate text-[15px]">{o.title}</span>
+              <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold">
+                <MoleAmount n={moles!.cards[o.id]?.units ?? 0} />
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
-      {history && <MoleHistorySheet cardId={history.card} account={account} title={history.title} onClose={() => setHistory(null)} />}
+      {history && <MoleHistorySheet cardId={history.card} account={account} title={history.title} mine={own} onClose={() => setHistory(null)} />}
     </section>
   );
 }

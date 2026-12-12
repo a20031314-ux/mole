@@ -4,12 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { MOLE_KINDS, MOLE_KIND_NAMES, MOLE_LIMITS, perUnitCredits, wonLabel, type MoleRates, type Settlement } from "@/lib/ideas/mole";
-import { moleApi, type MoleCardView, type MoleHistory } from "@/lib/ideas/moleClient";
+import { moleApi, type ClaimView, type MoleCardView, type MoleHistory } from "@/lib/ideas/moleClient";
+import { JobsPane } from "./JobsPane";
 import { Button, Chip, ErrorLine, Field, Sheet, inputClass } from "../ui";
 
 /**
  * mole(기여 지분) 칸 — 프로젝트 방 "기록"에. 규칙 lib/ideas/mole.ts, API app/api/ideas/mole.
  *   멤버: 사람마다 가진 mole(누르면 받은 기록) · 정산 기록(금액은 내 줄만).
+ *   기여 조건: 기여자는 받은 기록(사람 줄 → 시트)에서 자동 기여마다 "n mole 요청 / 무상", 만든 사람은 기다리는 요청에 수락·거절·역제안.
+ *   모집(JobsPane): 업무 입찰.
  *   만든 사람: 켜기 · 기여자 몫 % · 기여마다 mole · 지급(크레딧 / 현금 — 서버가 허락할 때만) · 직접 주기 · 달 정산(정산표 전체).
  * 사기·팔기·넘기기 버튼은 없다.
  */
@@ -36,6 +39,9 @@ export function MoleAmount({ n }: { n: number }) {
     </span>
   );
 }
+
+const CLAIM_LABEL = (c: { ask: number; status: string; counter?: number }) =>
+  c.ask === 0 ? "무상" : c.status === "pending" ? `${c.ask} mole 요청 중` : c.status === "countered" ? `${c.counter} mole 역제안` : c.status === "rejected" ? "요청 거절됨" : `${c.ask} mole 요청`;
 
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const lastMonth = () => {
@@ -119,15 +125,73 @@ export function MolePane({ cardId, members, me }: { cardId: string; members: { i
         </>
       )}
 
+      {policy.on && view.claims.length > 0 && <Claims cardId={cardId} claims={view.claims} owner={owner} busy={busy} run={run} />}
+
+      {policy.on && <JobsPane cardId={cardId} me={me} />}
+
       {owner && policy.on && <OwnerTools cardId={cardId} members={members} share={policy.share} total={total} busy={busy} run={run} />}
 
       {view.settlements.length > 0 && <Settlements rows={view.settlements} people={new Map(view.people.map((p) => [p.id, p.name]))} me={me} owner={owner} />}
 
       <ErrorLine error={error} />
 
-      {who && <MoleHistorySheet cardId={cardId} account={who} onClose={() => setWho(null)} />}
+      {who && <MoleHistorySheet cardId={cardId} account={who} mine={who === me} onClose={() => setWho(null)} />}
       {rules && <RulesSheet view={view} busy={busy} run={run} onClose={() => setRules(false)} cardId={cardId} />}
     </section>
+  );
+}
+
+/** 기여 조건: 만든 사람은 기다리는 요청에 수락·거절·역제안, 기여자는 받은 역제안(받기는 기록 시트에서). */
+function Claims({ cardId, claims, owner, busy, run }: { cardId: string; claims: ClaimView[]; owner: boolean; busy: boolean; run: (w: () => Promise<unknown>) => void }) {
+  const [counter, setCounter] = useState<Record<string, string>>({});
+  return (
+    <ul className="divide-y divide-line rounded-2xl border border-line" aria-label="mole 요청">
+      {claims.map((c) => {
+        const key = `${c.ref}|${c.account}`;
+        return (
+          <li key={key} className="space-y-2 px-4 py-3 text-[14px]">
+            <p className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">
+                {owner && <b className="font-semibold">{c.name} · </b>}
+                {c.text}
+              </span>
+              <span className="shrink-0 font-semibold">{c.status === "countered" ? <MoleAmount n={c.counter ?? 0} /> : <MoleAmount n={c.ask} />}</span>
+            </p>
+            {owner && c.status === "pending" && (
+              <div className="flex gap-2">
+                <Button className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAnswer(cardId, c.ref, c.account, "accept"))}>
+                  수락
+                </Button>
+                <Button tone="quiet" className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAnswer(cardId, c.ref, c.account, "reject"))}>
+                  거절
+                </Button>
+                <input
+                  className={`${inputClass} h-9 min-w-0 flex-1 py-0`}
+                  inputMode="numeric"
+                  value={counter[key] ?? ""}
+                  onChange={(e) => setCounter({ ...counter, [key]: e.target.value })}
+                  placeholder="mole"
+                  aria-label="역제안 mole"
+                />
+                <Button tone="quiet" className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy || !Number(counter[key])} onClick={() => run(() => moleApi.claimAnswer(cardId, c.ref, c.account, "counter", Number(counter[key])))}>
+                  역제안
+                </Button>
+              </div>
+            )}
+            {!owner && c.status === "countered" && (
+              <div className="flex gap-2">
+                <Button className="h-9 flex-1 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAgree(cardId, c.ref, true))}>
+                  받기
+                </Button>
+                <Button tone="quiet" className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAgree(cardId, c.ref, false))}>
+                  거절
+                </Button>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -275,12 +339,31 @@ function RulesSheet({ view, cardId, busy, run, onClose }: { view: MoleCardView; 
 }
 
 /** 한 사람이 한 프로젝트에서 받은 mole 기록(프로필에서도 씀). */
-export function MoleHistorySheet({ cardId, account, title, onClose }: { cardId: string; account: string; title?: string; onClose: () => void }) {
+export function MoleHistorySheet({ cardId, account, title, mine = false, onClose }: { cardId: string; account: string; title?: string; mine?: boolean; onClose: () => void }) {
   const [data, setData] = useState<MoleHistory | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [ask, setAsk] = useState("");
+  const load = useCallback(() => moleApi.history(cardId, account).then(setData, setError), [cardId, account]);
   useEffect(() => {
-    moleApi.history(cardId, account).then(setData, setError);
-  }, [cardId, account]);
+    load();
+  }, [load]);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      setEditing(null);
+      await load();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 기여자가 조건을 걸 수 있는 줄: 내 자동 기여, 아직 정산으로 닫히지 않음, 확정된 조건 없음.
+  const canClaim = (e: MoleHistory["events"][number]) => mine && data && e.kind !== "grant" && e.kind !== "job" && e.at > data.closed && e.claim?.status !== "accepted";
   return (
     <Sheet open onClose={onClose}>
       <div className="space-y-3">
@@ -290,14 +373,42 @@ export function MoleHistorySheet({ cardId, account, title, onClose }: { cardId: 
         {data && (
           <ul className="max-h-[60dvh] divide-y divide-line overflow-y-auto rounded-2xl border border-line">
             {data.events.map((e) => (
-              <li key={e.ref} className="flex items-center gap-3 px-4 py-2.5 text-[14px]">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{e.text}</span>
-                  <span className="block text-[12px] text-muted">
-                    {day(e.at)} · {MOLE_KIND_NAMES[e.kind]}
+              <li key={e.ref} className="space-y-2 px-4 py-2.5 text-[14px]">
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{e.text}</span>
+                    <span className="block text-[12px] text-muted">
+                      {[day(e.at), MOLE_KIND_NAMES[e.kind], e.claim && CLAIM_LABEL(e.claim)].filter(Boolean).join(" · ")}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 font-semibold">+{e.units}</span>
+                  <span className="shrink-0 font-semibold">+{e.units}</span>
+                  {canClaim(e) && e.claim?.status !== "countered" && (
+                    <button className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px]" onClick={() => setEditing(editing === e.ref ? null : e.ref)}>
+                      조건
+                    </button>
+                  )}
+                </div>
+                {mine && e.claim?.status === "countered" && (
+                  <div className="flex gap-2">
+                    <Button className="h-9 flex-1 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAgree(cardId, e.ref, true))}>
+                      <MoleAmount n={e.claim.counter ?? 0} /> 받기
+                    </Button>
+                    <Button tone="quiet" className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claimAgree(cardId, e.ref, false))}>
+                      거절
+                    </Button>
+                  </div>
+                )}
+                {editing === e.ref && (
+                  <div className="flex gap-2">
+                    <Button tone="quiet" className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy} onClick={() => run(() => moleApi.claim(cardId, e.ref, 0))}>
+                      무상
+                    </Button>
+                    <input className={`${inputClass} h-9 flex-1 py-0`} inputMode="numeric" value={ask} onChange={(ev) => setAsk(ev.target.value)} placeholder="요청 mole" aria-label="요청 mole" />
+                    <Button className="h-9 shrink-0 whitespace-nowrap px-3 text-[13px]" disabled={busy || !Number(ask)} onClick={() => run(() => moleApi.claim(cardId, e.ref, Number(ask)))}>
+                      요청
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { agreeCounter, answerClaim, answerOffer, bidValue, finishJob, makeClaim, pickBid, placeBid, type MoleJob } from "./mole.ts";
 import { cleanGrant, cleanMonth, cleanPolicy, contributionScore, perUnitCredits, defaultPolicy, eventsOf, holdingsOf, moleLabel, settle, sumUnits, withholding, type MolePolicy, type Settlement } from "./mole.ts";
 
 const on: MolePolicy = { ...defaultPolicy(), on: true, share: 20 };
@@ -102,4 +103,50 @@ test("1 mole 값 크레딧 환산·기여 점수", () => {
   assert.equal(perUnitCredits(25_000), 2_500);
   assert.equal(perUnitCredits(333.33), 33.3);
   assert.equal(contributionScore({ merges: 2, tasks: 3, decisions: 1, meetings: 1, screens: 0, demos: 1, ideas: 2 }), 6 + 3 + 1 + 1 + 2 + 2);
+});
+
+test("기여 조건: 무상은 바로 0, 요청은 수락해야 확정(확정 시각에 쌓임), 역제안은 기여자가 받아야", () => {
+  const tl = [{ id: "1", kind: "merge", text: "로그인", account: "a", at: 10 }];
+  const free = makeClaim({ ref: "t:1", account: "a", ask: 0, eventAt: 10, closed: 0, current: undefined, now: 20 });
+  assert.ok(free.ok && free.value.status === "accepted");
+  assert.equal(eventsOf(on.rates, tl, [], [], [free.value])[0].units, 0);
+  const asked = makeClaim({ ref: "t:1", account: "a", ask: 8, eventAt: 10, closed: 0, current: undefined, now: 20 });
+  assert.ok(asked.ok);
+  assert.equal(eventsOf(on.rates, tl, [], [], [asked.value])[0].units, 0);
+  const yes = answerClaim(asked.value, "accept", undefined, 50);
+  assert.ok(yes.ok);
+  const ev = eventsOf(on.rates, tl, [], [], [yes.value])[0];
+  assert.equal(ev.units, 8);
+  assert.equal(ev.at, 50);
+  const countered = answerClaim(asked.value, "counter", 5, 30);
+  assert.ok(countered.ok && countered.value.status === "countered");
+  const agreed = agreeCounter(countered.value, true, 40);
+  assert.ok(agreed.ok && eventsOf(on.rates, tl, [], [], [agreed.value])[0].units === 5);
+  // 닫힌 기여·확정된 조건은 못 바꿈
+  assert.deepEqual(makeClaim({ ref: "t:1", account: "a", ask: 3, eventAt: 10, closed: 10, current: undefined, now: 60 }), { ok: false, error: "CLAIM_CLOSED" });
+  assert.deepEqual(makeClaim({ ref: "t:1", account: "a", ask: 3, eventAt: 10, closed: 0, current: yes.value, now: 60 }), { ok: false, error: "CLAIM_DONE" });
+});
+
+test("업무 입찰: 지원 → 고르기(같은 값이면 맡김, 다르면 역제안) → 끝냄에 mole, 값 대비 평판 순", () => {
+  let job: MoleJob = { id: "j1", title: "로그인 화면", due: "", by: "own", at: 1, status: "open", bids: [] };
+  assert.deepEqual(placeBid(job, "own", { ask: 3 }, 2), { ok: false, error: "SELF" });
+  const b1 = placeBid(job, "x", { ask: 8, note: "Figma" }, 2);
+  assert.ok(b1.ok);
+  const b2 = placeBid(b1.value, "y", { ask: 0 }, 3);
+  assert.ok(b2.ok);
+  job = b2.value;
+  const offered = pickBid(job, "x", 5);
+  assert.ok(offered.ok && offered.value.status === "offered");
+  const back = answerOffer(offered.value, "x", false);
+  assert.ok(back.ok && back.value.status === "open" && back.value.bids.length === 1);
+  const picked = pickBid(job, "x", undefined);
+  assert.ok(picked.ok && picked.value.status === "assigned");
+  const done = finishJob(picked.value, 4, 100);
+  assert.ok(done.ok);
+  const ev = eventsOf(on.rates, [], [], [], [], [done.value]);
+  assert.deepEqual([ev[0].kind, ev[0].account, ev[0].units, ev[0].at], ["job", "x", 8, 100]);
+  // 같은 평판이면 싼 쪽, 평판이 좋으면 비싸도 앞설 수 있음
+  const fresh = { picked: 0, done: 0, ratingSum: 0, rated: 0 };
+  assert.ok(bidValue(2, fresh, 0) > bidValue(8, fresh, 0));
+  assert.ok(bidValue(6, { picked: 4, done: 4, ratingSum: 20, rated: 4 }, 100) > bidValue(3, { picked: 4, done: 1, ratingSum: 8, rated: 4 }, 0));
 });
