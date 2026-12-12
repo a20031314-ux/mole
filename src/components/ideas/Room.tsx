@@ -16,6 +16,7 @@ import { HelpButton } from "../Help";
 import { KeysPane } from "./KeysPane";
 import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
+import { useNaviSubject } from "@/lib/navi/context";
 import { SetupPane } from "./SetupPane";
 import { TeamTime } from "./time/TeamTime";
 import { SpacePane } from "./space/Space";
@@ -328,6 +329,9 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
     setSetupOpen(false);
     setSpace(sp);
   };
+  // 이동식 에이전트 비서에게 "여기 = 이 방"(lib/navi/context.ts) — 지금 칸과 열 수 있는 칸.
+  const naviTargets: Section[] = view ? [...SPACES.flatMap((x) => x.sections.filter((s) => allowed(s) || (wide && s === SIDE[x.id]))), "setup"] : [];
+  useNaviSubject(view ? { kind: "room", id, label: view.card.title, section, targets: naviTargets.map((s) => ({ id: s, label: SUB_LABEL[s] })), open: (t) => go(t as Section, null) } : null);
   const openDemo = (screen: { open: string; label: string }) => {
     setDemoScreen(screen);
     go("demo", null);
