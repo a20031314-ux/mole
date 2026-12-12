@@ -5,6 +5,7 @@ import { forgetClub } from "./clubStore.ts";
 import { forgetBook } from "./bookStore.ts";
 import { forgetAvailability } from "./availabilityStore.ts";
 import { forgetProfileSpace } from "./spaceStore.ts";
+import { forgetPortfolio } from "./portfolioStore.ts";
 import { cardsFor } from "./datingCards.ts";
 import { forgetSoloSpace } from "@community/core/server/soloSpace.ts";
 import { SERVICES } from "../../services.ts";
@@ -29,6 +30,7 @@ export const hooks: CommunityHooks = {
     await forgetBook(id);
     await forgetAvailability(id);
     await forgetProfileSpace(id);
+    await forgetPortfolio(id);
     // 혼자 쓰기 서비스(src/services.ts)의 개인 공간 — 가게 밖 데이터라 가게마다 불려도 한 번 지우면 끝.
     for (const service of Object.keys(SERVICES)) await forgetSoloSpace(service, id);
   },

@@ -1,0 +1,118 @@
+import { NextRequest } from "next/server";
+import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
+import { requestAuth } from "@community/core/server/request.ts";
+import { readAccounts } from "@community/core/server/accountStore.ts";
+import { currentTenant, DEFAULT_TENANT } from "@community/core/server/tenant.ts";
+import { withTenant } from "@community/core/server/tenantRoute.ts";
+import { moduleOffResponse } from "@/lib/server/moduleGuard";
+import { readSkill } from "@/lib/server/ideasStore";
+import { labelAgents } from "@/lib/server/agents";
+import { notifyLater } from "@/lib/server/notify";
+import { appPath } from "@/lib/install";
+import { cleanContact, cleanSettings } from "@/lib/ideas/portfolio";
+import { accountOfHandle, noteVisit, readContacts, readRecord, readSettings, readVisits, sendContact, writeSettings } from "@/lib/server/portfolioStore";
+
+/**
+ * 포트폴리오 API — POST /api/ideas/profile { action, … }. 가게 회원(로그인). 규칙 lib/ideas/portfolio.ts, 저장 lib/server/portfolioStore.ts.
+ *
+ *   resolve { handle }            → { account }  주소 이름 → 계정(앱 ?profile=@이름)
+ *   view { account }              → { head{ name, skills, own, handle, web, contact }, record{ rows, totals } }
+ *                                   남의 프로필이면 방문으로 남기고(하루 한 번) 주인에게 알림
+ *   mine                          → { settings, visits[{ id, name, at }], web7, contacts[{ id, from, name, text, reach, at }] }
+ *   settings { handle?, web?, contact? } → { settings }  주소 이름은 가게 안에서 하나(HANDLE_TAKEN)
+ *   contact { account, text, reach } 연락하기 — 주인만 보는 글, 알림(하루 3번)
+ */
+
+const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "HANDLE_TAKEN" ? 409 : error === "CONTACT_LIMIT" ? 429 : error === "CONTACT_OFF" ? 403 : 400);
+
+async function namesOf(ids: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return new Map();
+  const rows = await readAccounts(unique);
+  return labelAgents(new Map(unique.map((id, i) => [id, rows[i] ? rows[i]!.profile.nickname || rows[i]!.username || "알 수 없음" : ""])));
+}
+
+/** 알림을 누르면 앱에서 그 프로필이 열리는 주소. */
+function profileUrl(account: string): string {
+  const tenant = currentTenant();
+  const base = appPath(tenant === DEFAULT_TENANT ? null : tenant);
+  return `${base}${base.includes("?") ? "&" : "?"}profile=${encodeURIComponent(account)}`;
+}
+
+async function handleOPTIONS(request: NextRequest) {
+  return corsPreflightResponse(request);
+}
+
+async function handlePOST(request: NextRequest) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return bad(request, "Invalid JSON");
+  }
+  const auth = requestAuth(request);
+  if (!auth) return bad(request, "SIGNED_OUT", 401);
+  const off = await moduleOffResponse(request, "ideas");
+  if (off) return off;
+  const me = auth.accountId;
+  const now = Date.now();
+  const action = str(body.action);
+  const fail = (error: string) => bad(request, error, statusOf(error));
+
+  if (action === "resolve") {
+    const account = await accountOfHandle(str(body.handle).trim().toLowerCase().replace(/^@/, ""));
+    return account ? jsonWithCors(request, { account }) : fail("NOT_FOUND");
+  }
+
+  if (action === "view") {
+    const account = str(body.account);
+    const names = await namesOf([account, me]);
+    const name = names.get(account);
+    if (!name) return fail("NOT_FOUND");
+    const own = account === me;
+    const [skill, settings, record] = await Promise.all([readSkill(account), readSettings(account), readRecord(account, now)]);
+    if (!own && (await noteVisit(account, me, now))) {
+      notifyLater([account], { body: `${names.get(me) || "누군가"}님이 내 프로필을 봤어요`, tag: `profile-visit-${account}`, url: profileUrl(account) });
+    }
+    return jsonWithCors(request, {
+      head: { name, skills: skill?.tags ?? [], own, handle: settings.handle, web: settings.web, contact: settings.contact },
+      record,
+    });
+  }
+
+  if (action === "mine") {
+    const [settings, { visits, web7 }, contacts] = await Promise.all([readSettings(me), readVisits(me, now), readContacts(me)]);
+    const names = await namesOf([...visits.map((v) => v.who), ...contacts.map((c) => c.from)]);
+    return jsonWithCors(request, {
+      settings,
+      visits: visits.map((v) => ({ id: v.who, name: names.get(v.who) || "알 수 없음", at: v.at })),
+      web7,
+      contacts: contacts.map((c) => ({ ...c, name: names.get(c.from) || "알 수 없음" })),
+    });
+  }
+
+  if (action === "settings") {
+    const cleaned = cleanSettings(body, await readSettings(me));
+    if (!cleaned.ok) return fail(cleaned.error);
+    const saved = await writeSettings(me, cleaned.value);
+    return saved.ok ? jsonWithCors(request, { settings: saved.value }) : fail(saved.error);
+  }
+
+  if (action === "contact") {
+    const account = str(body.account);
+    if (!(await namesOf([account])).get(account)) return fail("NOT_FOUND");
+    const input = cleanContact(body);
+    if (!input.ok) return fail(input.error);
+    const sent = await sendContact(account, me, input.value, now);
+    if (!sent.ok) return fail(sent.error);
+    const from = (await namesOf([me])).get(me) || "누군가";
+    notifyLater([account], { body: `${from}님의 연락 · ${input.value.text.slice(0, 60)}`, tag: `profile-contact-${sent.value.id}`, url: profileUrl(account) });
+    return jsonWithCors(request, { ok: true });
+  }
+
+  return bad(request, "UNKNOWN_ACTION");
+}
+
+export const { OPTIONS, POST } = withTenant({ OPTIONS: handleOPTIONS, POST: handlePOST });
