@@ -10,7 +10,7 @@ import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { currentTenantConfig } from "@/lib/server/tenantConfig";
-import { notifyLater } from "@/lib/server/notify";
+import { flushHeldLater, notifyLater } from "@/lib/server/notify";
 import { REACT_KINDS, cardMembers, cardStatusAt, type IdeaCard, type IdeaPost, type ReactKind } from "@/lib/ideas/rules";
 import {
   addComment,
@@ -343,6 +343,8 @@ async function handlePOST(request: NextRequest) {
   };
   // 가상 사용자(agents 모듈, 데모 가게만): 응답을 보낸 뒤 때가 된 대본·반응을 처리한다.
   runAgentsLater();
+  // 개인·집중 시간이라 미뤄 둔 알림과 회의 시작 알림(가용 시간 타임라인) — 때가 된 것을 응답 뒤에 보낸다.
+  flushHeldLater();
   const quietly = (work: Promise<unknown>) => work.catch((error) => console.error("[agents]", error));
 
   if (action === "home") {

@@ -2855,6 +2855,18 @@
           ]
         },
         {
+          "id": "ideas.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.common",
+          "label": "시간표 칸 색",
+          "path": "src/components/ideas/time/common.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",
@@ -2906,6 +2918,12 @@
             "ideas.chat.request",
             "ideas.chat.hide"
           ]
+        },
+        {
+          "id": "ideas.weekeditor",
+          "label": "내 시간표",
+          "path": "src/components/ideas/time/WeekEditor.tsx",
+          "actions": []
         }
       ]
     },
