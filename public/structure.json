@@ -2936,6 +2936,12 @@
           "label": "프로필",
           "path": "src/components/ideas/space/Profile.tsx",
           "actions": []
+        },
+        {
+          "id": "ideas.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
+          "actions": []
         }
       ]
     },
@@ -3151,27 +3157,77 @@
           "actions": []
         },
         {
+          "id": "me.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.get",
+            "ideas.chat.say",
+            "ideas.chat.request",
+            "ideas.chat.hide"
+          ]
+        },
+        {
+          "id": "me.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.meeting",
+          "label": "공개회의실",
+          "path": "src/components/ideas/Meeting.tsx",
+          "actions": [
+            "meet.get",
+            "ideas.tried",
+            "ideas.meet.draft",
+            "ideas.meet.request",
+            "ideas.meet.hide",
+            "ideas.meet.mute",
+            "ideas.meet.demo",
+            "ideas.meet.close",
+            "ideas.meet.say",
+            "ideas.meet.draft.drop",
+            "ideas.meet.draft.accept",
+            "ideas.meet.summary",
+            "ideas.meet.open"
+          ]
+        },
+        {
+          "id": "me.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
+          ]
+        },
+        {
           "id": "me.space",
           "label": "방 \"공간\" 칸",
           "path": "src/components/ideas/space/Space.tsx",
           "actions": []
         },
         {
-          "id": "me.blocks",
-          "label": "공간 블록들",
-          "path": "src/components/ideas/space/Blocks.tsx",
-          "actions": []
-        },
-        {
-          "id": "me.voice",
-          "label": "통화 블록",
-          "path": "src/components/ideas/space/Voice.tsx",
-          "actions": []
-        },
-        {
-          "id": "me.design",
-          "label": "캔버스",
-          "path": "src/components/ideas/space/Design.tsx",
+          "id": "me.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
           "actions": []
         }
       ]

@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@community/core"],
   // 웹 공개 페이지(/w)의 제목·설명을 <head>에 담아 보낼 봇: Next 기본 목록 + 카카오톡·다음 미리보기.
   htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|kakaotalk-scrap|Daumoa`, "i"),
+  // 웹 공개 프로필 짧은 주소 /@이름 → /w/u/이름(앱 빌드는 정적이라 rewrites 없음).
+  ...(capacitorStatic ? {} : { rewrites: async () => [{ source: "/@:handle", destination: "/w/u/:handle" }] }),
 };
 
 export default nextConfig;

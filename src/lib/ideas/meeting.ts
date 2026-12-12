@@ -43,7 +43,17 @@ export type Meeting = {
 };
 
 /** 끝난 회의 기록 한 줄(목록용). */
-export type MeetingRecord = { id: string; title: string; startedAt: number; endedAt: number; summary: string; requests: number; messages: number };
+export type MeetingRecord = {
+  id: string;
+  title: string;
+  startedAt: number;
+  endedAt: number;
+  summary: string;
+  requests: number;
+  messages: number;
+  /** 참여한 계정(진행자 + 글을 쓴 사람) — 프로필 이력에 회의 참여로 센다. 예전 기록에는 없음. */
+  people?: string[];
+};
 
 export const MEETING_LIMITS = { title: 60, message: 300, messages: 2000, gapMs: 3000, suggests: 5, summary: 2000, drafts: 20, records: 30 } as const;
 
@@ -122,6 +132,7 @@ export function recordOf(meeting: Meeting): MeetingRecord {
     summary: meeting.summary,
     requests: meeting.requests.length,
     messages: meeting.messages.filter((m) => !m.hidden).length,
+    people: [...new Set([meeting.host, ...meeting.messages.map((m) => m.author)])],
   };
 }
 

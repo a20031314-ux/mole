@@ -197,7 +197,7 @@ export function SpacePane({
     }));
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10">
+    <div className={profile ? "px-4 pb-10" : "min-h-0 flex-1 overflow-y-auto px-4 pb-10"}>
       <div className="mb-3 flex items-center gap-2">
         <nav aria-label="페이지" className="flex min-w-0 flex-1 gap-2 overflow-x-auto [&_button]:shrink-0 [&_button]:whitespace-nowrap">
           {space.pages.map((p) => (
