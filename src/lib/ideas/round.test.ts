@@ -27,27 +27,64 @@ function make(keep = true): Round {
 
 const tryAll = (round: Round, account: string) => {
   let r = round;
-  for (const c of r.candidates) for (let i = 0; i < 3; i += 1) {
-    const next = addTry(r, account, c.id, 25_000);
-    assert.ok(next.ok);
-    r = next.value;
-  }
+  for (const c of r.candidates)
+    for (let i = 0; i < 3; i += 1) {
+      const next = addTry(r, account, c.id, 25_000);
+      assert.ok(next.ok);
+      r = next.value;
+    }
   return r;
 };
 
 test("열기: 후보 2~4개, https·self만, 지금 그대로는 맨 뒤, 글자 A·B·C, 기간 1~14일", () => {
   const r = make();
   assert.equal(r.title, "데모 버튼 자리");
-  assert.deepEqual(r.candidates.map((c) => [c.letter, c.label, c.keep]), [["A", "버튼 위로", false], ["B", "버튼 크게", false], ["C", "지금 그대로", true]]);
+  assert.deepEqual(
+    r.candidates.map((c) => [c.letter, c.label, c.keep]),
+    [
+      ["A", "버튼 위로", false],
+      ["B", "버튼 크게", false],
+      ["C", "지금 그대로", true],
+    ],
+  );
   assert.equal(r.closesAt, NOW + 7 * DAY);
   const bad = buildRound({ id: "x", title: "t", task: "", days: 99, candidates: [{ label: "a", url: "http://x" }], keep: true, opener: "l", now: NOW, newId: () => "i" });
   assert.deepEqual(bad, { ok: false, error: "BAD_CANDIDATE" });
   const one = buildRound({ id: "x", title: "t", task: "", days: 1, candidates: [{ label: "a", url: "https://x.app" }], keep: false, opener: "l", now: NOW, newId: () => "i" });
   assert.deepEqual(one, { ok: false, error: "BAD_CANDIDATE" });
-  const flags = buildRound({ id: "x", title: "t", task: "", days: 3, candidates: [{ label: "a", url: "self?v=a" }, { label: "b", url: "self?v=b" }], keep: false, opener: "l", now: NOW, newId: () => "i" });
+  const flags = buildRound({
+    id: "x",
+    title: "t",
+    task: "",
+    days: 3,
+    candidates: [
+      { label: "a", url: "self?v=a" },
+      { label: "b", url: "self?v=b" },
+    ],
+    keep: false,
+    opener: "l",
+    now: NOW,
+    newId: () => "i",
+  });
   assert.ok(flags.ok, "기능 스위치 주소");
-  assert.deepEqual(flags.value.candidates.map((c) => c.url), ["self?v=a", "self?v=b"]);
-  const evil = buildRound({ id: "x", title: "t", task: "", days: 3, candidates: [{ label: "a", url: "self/../x" }, { label: "b", url: "self?v=b" }], keep: false, opener: "l", now: NOW, newId: () => "i" });
+  assert.deepEqual(
+    flags.value.candidates.map((c) => c.url),
+    ["self?v=a", "self?v=b"],
+  );
+  const evil = buildRound({
+    id: "x",
+    title: "t",
+    task: "",
+    days: 3,
+    candidates: [
+      { label: "a", url: "self/../x" },
+      { label: "b", url: "self?v=b" },
+    ],
+    keep: false,
+    opener: "l",
+    now: NOW,
+    newId: () => "i",
+  });
   assert.deepEqual(evil, { ok: false, error: "BAD_CANDIDATE" });
 });
 
@@ -105,7 +142,16 @@ test("마감: 5표 + 1등 하나면 표로, 모자라면 한 번 3일 연장, �
 test("순서: 사람마다 다르지만 같은 사람에게는 늘 같음", () => {
   const r = make();
   const once = orderFor(r.candidates, "u1", r.id).map((c) => c.id);
-  assert.deepEqual(orderFor(r.candidates, "u1", r.id).map((c) => c.id), once);
-  const orders = new Set(["u1", "u2", "u3", "u4", "u5", "u6"].map((u) => orderFor(r.candidates, u, r.id).map((c) => c.id).join()));
+  assert.deepEqual(
+    orderFor(r.candidates, "u1", r.id).map((c) => c.id),
+    once,
+  );
+  const orders = new Set(
+    ["u1", "u2", "u3", "u4", "u5", "u6"].map((u) =>
+      orderFor(r.candidates, u, r.id)
+        .map((c) => c.id)
+        .join(),
+    ),
+  );
   assert.ok(orders.size > 1);
 });

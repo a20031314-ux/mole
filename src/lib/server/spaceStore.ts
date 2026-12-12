@@ -4,6 +4,7 @@ import {
   SPACE_LIMITS,
   cleanItems,
   cleanNotes,
+  defaultProfileSpace,
   defaultSpace,
   postSpaceChat,
   setKv,
@@ -19,6 +20,7 @@ import {
 
 /**
  * 프로젝트 공간 저장소 — 가게마다 따로(TENANT_SCOPED "ideas"). 배포 없이 프로젝트 데이터로 바로 바뀐다.
+ * 아래 <카드> 자리는 공간 id: 프로젝트면 카드 id, 프로필이면 `u:<계정>`(profileSid). 프로필은 계정을 지우면 같이 지운다.
  *   ideas:v1:space:<카드>                 공간(페이지·블록·직접 코드) — 없으면 기본 템플릿
  *   ideas:v1:spacehist:<카드>             예전 판[](최근 10, 되돌리기용) { at, by, space }
  *   ideas:v1:sdata:<카드>:<블록>          블록 데이터(메모 글·체크리스트·직접 코드 저장소)
@@ -36,11 +38,14 @@ const chatKey = (card: string, block: string) => `ideas:v1:schat:${card}:${block
 const voiceKey = (card: string, block: string) => `ideas:v1:voice:${card}:${block}`;
 const sigKey = (card: string, block: string, to: string) => `ideas:v1:vsig:${card}:${block}:${to}`;
 
+export const profileSid = (account: string) => `u:${account}`;
+const defaultFor = (sid: string): Space => (sid.startsWith("u:") ? defaultProfileSpace() : defaultSpace());
+
 export type SpaceVersion = { at: number; by: string; space: Space };
 const HISTORY = 10;
 
 export async function readSpace(card: string): Promise<Space> {
-  return (await kvGetJson<Space>(spaceKey(card))) ?? defaultSpace();
+  return (await kvGetJson<Space>(spaceKey(card))) ?? defaultFor(card);
 }
 
 export async function readHistory(card: string): Promise<SpaceVersion[]> {
@@ -61,7 +66,7 @@ export async function writeSpace(card: string, next: Space, by: string, base?: n
 
 /** 기록의 한 판으로 되돌리기(at = 0이면 기본 템플릿). */
 export async function restoreSpace(card: string, at: number, by: string, now: number): Promise<Clean<Space>> {
-  if (at === 0) return writeSpace(card, { ...defaultSpace(), at: now }, by);
+  if (at === 0) return writeSpace(card, { ...defaultFor(card), at: now }, by);
   const found = (await readHistory(card)).find((v) => v.at === at);
   if (!found) return { ok: false, error: "NOT_FOUND" };
   return writeSpace(card, { ...found.space, at: now }, by);
@@ -157,4 +162,13 @@ export async function takeSignals(card: string, block: string, me: string): Prom
       return [];
     }
   });
+}
+
+/** 계정을 지울 때 그 사람 프로필 공간과 블록 데이터(이 가게). */
+export async function forgetProfileSpace(account: string): Promise<void> {
+  const sid = profileSid(account);
+  const space = await kvGetJson<Space>(spaceKey(sid));
+  const blocks = space ? space.pages.flatMap((p) => p.blocks.map((b) => b.id)) : [];
+  await dropBlockData(sid, [...blocks, "intro", "projects", "guestbook"]);
+  await kvDelete([spaceKey(sid), histKey(sid)]);
 }

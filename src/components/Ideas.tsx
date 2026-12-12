@@ -6,6 +6,7 @@ import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind }
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
 import { RoomScreen } from "./ideas/Room";
 import { PublicScreen } from "./ideas/PublicProject";
+import { openProfile } from "./ideas/space/Profile";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
 import { useWide } from "@/lib/wide";
@@ -499,7 +500,10 @@ function Thread({
           <div className="space-y-2">
             <p className="text-[13px] text-muted">
               {post.kind === "call" && <span className="mr-2 font-semibold text-marigold">사람 찾기</span>}
-              {post.authorName} · {ago(post.at, now)}
+              <button className="hover:text-ink" onClick={() => openProfile(post.author)}>
+                {post.authorName}
+              </button>{" "}
+              · {ago(post.at, now)}
             </p>
             <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{post.text}</p>
             {post.tags.length > 0 && <p className="text-[13px] text-marigold">{post.tags.map((t) => `#${t}`).join(" ")}</p>}

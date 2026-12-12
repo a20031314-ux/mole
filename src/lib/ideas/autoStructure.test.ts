@@ -1,6 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyStructurePatch, bundleFiles, changedPaths, diffSummary, entryFiles, extractJson, homepageDemo, importedPaths, patchPrompt, pickFiles, productionDeployments, readablePath, structureDiff, structurePrompt } from "./autoStructure.ts";
+import {
+  applyStructurePatch,
+  bundleFiles,
+  changedPaths,
+  diffSummary,
+  entryFiles,
+  extractJson,
+  homepageDemo,
+  importedPaths,
+  patchPrompt,
+  pickFiles,
+  productionDeployments,
+  readablePath,
+  structureDiff,
+  structurePrompt,
+} from "./autoStructure.ts";
 import { cleanScreens, cleanStructure } from "./room.ts";
 
 test("홈페이지 → 데모 주소: https만, 주소만 적혀 있어도, GitHub 주소는 아님", () => {
@@ -19,7 +34,10 @@ test("Production 배포만 최근 것부터", () => {
     { id: 2, environment: "Production", created_at: "2026-12-01" },
     { id: 3, environment: "web", production_environment: true, created_at: "2026-12-02" },
   ]);
-  assert.deepEqual(rows.map((r) => r.id), [3, 2]);
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    [3, 2],
+  );
 });
 
 test("읽을 파일: 설명·화면·API 먼저, 시험·빌드·네이티브·그림 빼고", () => {
@@ -46,7 +64,14 @@ test("읽을 파일: 설명·화면·API 먼저, 시험·빌드·네이티브·�
 });
 
 test("파일 묶기: 파일마다·전체 길이 제한", () => {
-  const text = bundleFiles([{ path: "a.ts", text: "x".repeat(100) }, { path: "b.ts", text: "y".repeat(100) }], 50, 120);
+  const text = bundleFiles(
+    [
+      { path: "a.ts", text: "x".repeat(100) },
+      { path: "b.ts", text: "y".repeat(100) },
+    ],
+    50,
+    120,
+  );
   assert.ok(text.includes("=== a.ts ==="));
   assert.ok(text.includes("(이하 생략)"));
   assert.ok(!text.includes("=== b.ts ==="));
@@ -73,7 +98,11 @@ test("입구 화면과 그 파일이 가져오는 화면(@/ · 상대 경로, �
   const text = 'import { AppHome } from "@/components/AppHome";\nimport x from "react";\nexport { T } from "../components/tabs";\nconst u = import("../lib/util");';
   assert.deepEqual(importedPaths("src/app/page.tsx", text, all), ["src/components/AppHome.tsx", "src/components/tabs/index.tsx", "src/lib/util.ts"]);
   // 먼저 읽힐 파일은 설명 다음, 다른 화면보다 앞
-  const picked = pickFiles([...all].map((path) => ({ path })), 10, ["src/app/page.tsx", "src/components/AppHome.tsx"]);
+  const picked = pickFiles(
+    [...all].map((path) => ({ path })),
+    10,
+    ["src/app/page.tsx", "src/components/AppHome.tsx"],
+  );
   assert.deepEqual(picked.slice(0, 3), ["README.md", "src/app/page.tsx", "src/components/AppHome.tsx"]);
 });
 
@@ -94,14 +123,33 @@ const base = () => {
 test("바뀐 부분만 덮어쓰기: 같은 id는 그 자리, 새 것은 뒤, 지울 것은 뺌, 캡처는 둠", () => {
   const current = base();
   const next = applyStructurePatch(current, {
-    features: [{ id: "chat", label: "대화", actions: [{ id: "chat.send", name: "send", label: "보내기" }, { id: "chat.photo", name: "photo", label: "사진" }] }, { id: "quiz", label: "퀴즈" }],
-    screens: [{ id: "home", label: "홈", feature: "chat", image: "", open: "?tab=home", parts: [] }, { id: "quiz", label: "퀴즈", feature: "quiz", open: "?tab=quiz", parts: [] }],
+    features: [
+      {
+        id: "chat",
+        label: "대화",
+        actions: [
+          { id: "chat.send", name: "send", label: "보내기" },
+          { id: "chat.photo", name: "photo", label: "사진" },
+        ],
+      },
+      { id: "quiz", label: "퀴즈" },
+    ],
+    screens: [
+      { id: "home", label: "홈", feature: "chat", image: "", open: "?tab=home", parts: [] },
+      { id: "quiz", label: "퀴즈", feature: "quiz", open: "?tab=quiz", parts: [] },
+    ],
     removeFeatures: ["shop"],
     removeScreens: ["shop"],
   })!;
-  assert.deepEqual(next.features.map((f) => f.id), ["chat", "quiz"]);
+  assert.deepEqual(
+    next.features.map((f) => f.id),
+    ["chat", "quiz"],
+  );
   assert.equal(next.features[0].actions.length, 2);
-  assert.deepEqual(next.screens.map((s) => s.id), ["home", "quiz"]);
+  assert.deepEqual(
+    next.screens.map((s) => s.id),
+    ["home", "quiz"],
+  );
   assert.equal(next.screens[0].image, "structure/screens/home.png");
   const diff = structureDiff(current, next);
   assert.deepEqual(diff.features, { added: ["퀴즈"], changed: ["대화"], removed: ["가게"] });

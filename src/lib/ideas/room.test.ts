@@ -65,7 +65,9 @@ test("구조도 주소: self 또는 raw.githubusercontent.com의 .json만", asyn
 test("구조도 화면: 모양대로 거르고 캡처 경로는 structure/screens/*.png만", async () => {
   const { cleanScreens, cleanRef, cleanDemoUrl } = await import("./room.ts");
   assert.deepEqual(cleanScreens({}), []);
-  const [s] = cleanScreens({ screens: [{ id: "club", label: "홈", feature: "club", image: "../../etc/passwd", parts: [{ id: "club.club", label: "홈", actions: ["club.post", 3, "Bad Id"] }] }, { id: "Bad" }] });
+  const [s] = cleanScreens({
+    screens: [{ id: "club", label: "홈", feature: "club", image: "../../etc/passwd", parts: [{ id: "club.club", label: "홈", actions: ["club.post", 3, "Bad Id"] }] }, { id: "Bad" }],
+  });
   assert.equal(s.image, "");
   assert.deepEqual(s.parts[0].actions, ["club.post"]);
   assert.equal(cleanScreens({ screens: [{ id: "me", image: "structure/screens/me.png", feature: null }] })[0].image, "structure/screens/me.png");

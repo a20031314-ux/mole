@@ -10,7 +10,7 @@ import type { RoomSetup, SetupAgent, SetupModel } from "./setup";
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
 /** 앱 → /api/ideas. 서버 동작 설명은 app/api/ideas/route.ts 머리 주석. */
-const call = <T,>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas", { action, ...body });
+const call = <T>(action: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas", { action, ...body });
 
 export type PostView = {
   id: string;
@@ -67,12 +67,10 @@ export const ideasApi = {
   joinCard: (id: string, roleId: string) => call<{ card: CardView }>("card.join", { id, roleId }),
   leaveCard: (id: string) => call<{ card: CardView }>("card.leave", { id }),
   /** image: data URL = 새 그림, "" = 지움, 생략 = 그대로. 만든 사람만. */
-  look: (id: string, input: { kind: CardLookKind; line: string; category: CardCategory; image?: string }) =>
-    call<{ card: CardView }>("card.look", { id, ...input }),
+  look: (id: string, input: { kind: CardLookKind; line: string; category: CardCategory; image?: string }) => call<{ card: CardView }>("card.look", { id, ...input }),
 };
 
 // ── 프로젝트 방 ──
-
 
 export type RoomTaskView = RoomTask & { branch: string; assigneeName: string | null };
 export type RoomMember = { id: string; name: string; github: string; merge: number; task: number; decision: number };
@@ -119,7 +117,18 @@ export type PublicView = {
 export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string }[] };
 
 // ── 공개 채팅 ──
-export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };
+export type ChatMessageView = {
+  id: string;
+  text: string;
+  at: number;
+  kind: "chat" | "suggest";
+  ref: RoomRef | null;
+  name: string;
+  own: boolean;
+  host: boolean;
+  hidden: boolean;
+  requestId: string | null;
+};
 export type ChatState = { messages: ChatMessageView[]; hiddenIds: string[]; isHost: boolean; meeting: { title: string; startedAt: number } | null };
 export const chatApi = {
   get: (id: string, since: number) => call<ChatState>("chat.get", { id, since }),

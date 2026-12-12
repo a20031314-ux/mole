@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { spaceApi, type SpaceView } from "@/lib/ideas/spaceClient";
-import { BLOCK_KINDS, BLOCK_LABEL, SHORTCUTS, SHORTCUT_LABEL, type BlockKind, type BlockHeight, type ShortcutTarget, type Space, type SpaceBlock, type SpacePage } from "@/lib/ideas/space";
+import { BLOCK_LABEL, KINDS_FOR, SHORTCUTS, SHORTCUT_LABEL, type BlockKind, type BlockHeight, type ShortcutTarget, type Space, type SpaceBlock, type SpacePage } from "@/lib/ideas/space";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "../../ui";
 import { useWide } from "@/lib/wide";
-import { ChatBlock, ChecklistBlock, CustomBlock, NotesBlock, ShortcutBlock } from "./Blocks";
+import { ChatBlock, ChecklistBlock, CustomBlock, NotesBlock, ProjectsBlock, ShortcutBlock } from "./Blocks";
 import { VoiceBlock } from "./Voice";
 import { DesignEditor, DesignView } from "./Design";
 import { starterDesign, type DesignNode } from "@/lib/ideas/design";
@@ -24,6 +24,7 @@ const HEIGHT: Record<BlockHeight, string> = {
   3: "h-[460px]",
 };
 const EXAMPLES = ["보이스룸 회의실 만들어줘", "데일리 스탠드업 페이지", "팀 투표 만들어줘", "출시 준비 페이지"];
+const PROFILE_EXAMPLES = ["포트폴리오 페이지 만들어줘", "내 작업물 갤러리", "커피챗 신청 받기"];
 const STARTER_CODE = `<div style="padding:12px">
   <button id="b" style="background:var(--marigold);color:var(--night);border:0;border-radius:10px;padding:10px 16px;font-size:15px">+1</button>
   <span id="n" style="margin-left:12px">0</span>
@@ -56,8 +57,11 @@ export function SpacePane({
   open,
   available,
   visitor = false,
+  profile = false,
 }: {
   cardId: string;
+  /** 사람 프로필 공간(Profile.tsx) — 바로가기 대신 참여 프로젝트. */
+  profile?: boolean;
   open?: (target: ShortcutTarget) => void;
   available?: (target: ShortcutTarget) => boolean;
   visitor?: boolean;
@@ -321,11 +325,12 @@ export function SpacePane({
                     )}
                   </div>
                 )}
-                <div className={b.kind === "shortcut" || b.kind === "design" ? "" : b.kind === "voice" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" ? "" : b.kind === "voice" ? "min-h-[150px]" : HEIGHT[b.h]}>
                   {b.kind === "design" && b.design && <DesignView node={b.design} />}
                   {b.kind === "voice" && <VoiceBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "chat" && <ChatBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "notes" && <NotesBlock cardId={cardId} blockId={b.id} readOnly={visitor} />}
+                  {b.kind === "projects" && <ProjectsBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "checklist" && <ChecklistBlock cardId={cardId} blockId={b.id} readOnly={visitor} />}
                   {b.kind === "shortcut" && b.target && open && <ShortcutBlock target={b.target} available={available?.(b.target) ?? false} onOpen={() => open(b.target!)} />}
                   {b.kind === "custom" && <CustomBlock cardId={cardId} blockId={b.id} html={b.html ?? ""} me={view.name} />}
@@ -344,7 +349,7 @@ export function SpacePane({
 
       {editing && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {BLOCK_KINDS.map((k) => (
+          {KINDS_FOR[profile ? "profile" : "card"].map((k) => (
             <button key={k} className="rounded-full border border-dashed border-line px-4 py-2 text-[14px]" onClick={() => addBlock(k)}>
               + {BLOCK_LABEL[k]}
             </button>
@@ -354,6 +359,7 @@ export function SpacePane({
 
       {making && (
         <MakeSheet
+          examples={profile ? PROFILE_EXAMPLES : EXAMPLES}
           page={page}
           aiReady={view.aiReady}
           busy={busy}
@@ -467,6 +473,8 @@ function BlockEditor({
         </button>
         {block.kind !== "shortcut" &&
           block.kind !== "voice" &&
+          block.kind !== "projects" &&
+          block.kind !== "design" &&
           ([1, 2, 3] as const).map((h) => (
             <button key={h} className={`${small} ${on(block.h === h)}`} onClick={() => patch({ h })}>
               {h === 1 ? "낮게" : h === 2 ? "보통" : "높게"}
@@ -509,6 +517,7 @@ function BlockEditor({
 }
 
 function MakeSheet({
+  examples,
   page,
   aiReady,
   busy,
@@ -516,6 +525,7 @@ function MakeSheet({
   onMake,
   error,
 }: {
+  examples: string[];
   page: SpacePage;
   aiReady: boolean;
   busy: boolean;
@@ -545,7 +555,7 @@ function MakeSheet({
         placeholder={edit ? "투표 블록 더해줘" : "보이스룸 회의실 만들어줘"}
       />
       <div className="my-3 flex flex-wrap gap-2">
-        {EXAMPLES.map((x) => (
+        {examples.map((x) => (
           <button key={x} className="rounded-full border border-line px-3 py-1.5 text-[13px] text-muted" onClick={() => setPrompt(x)}>
             {x}
           </button>

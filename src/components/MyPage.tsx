@@ -13,6 +13,7 @@ import { installPath } from "@/lib/install";
 import { clientTenant } from "@community/core/tenantClient.ts";
 import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
+import { openProfile } from "./ideas/space/Profile";
 import { Button, ErrorLine, Icon, Sheet } from "./ui";
 
 export function MyPage({
@@ -22,6 +23,7 @@ export function MyPage({
   onProfile,
   onVerify,
   dating = true,
+  ideas = false,
 }: {
   account: PublicAccount;
   /** null이면 이름만 받는 가게(NameEditor). */
@@ -31,6 +33,8 @@ export function MyPage({
   onVerify: (status: VerifyStatus) => void;
   /** 데이팅이 꺼진 가게면 본인인증 줄·조건 고르기를 숨긴다. */
   dating?: boolean;
+  /** 아이디어 모듈이 켜진 가게: 프로필 공간(ideas/space/Profile.tsx). */
+  ideas?: boolean;
 }) {
   const [blocked, setBlocked] = useState<DatingCard[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -60,6 +64,12 @@ export function MyPage({
       <PushRow onError={setError} />
       <PayRow />
       <ErrorLine error={error} />
+
+      {ideas && (
+        <Button tone="quiet" className="w-full" onClick={() => openProfile(account.id)}>
+          내 프로필 꾸미기
+        </Button>
+      )}
 
       {profile ? <ProfileEditor account={account} profile={profile} onSaved={onProfile} dating={dating} /> : <NameEditor account={account} />}
 

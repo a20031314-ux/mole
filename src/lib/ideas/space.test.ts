@@ -1,20 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  SPACE_LIMITS,
-  VOICE,
-  cleanSignal,
-  cleanSpace,
-  defaultSpace,
-  findBlock,
-  offerer,
-  pageFromRecipe,
-  parseGenerated,
-  postSpaceChat,
-  recipeFor,
-  setKv,
-  touchRoster,
-} from "./space.ts";
+import { SPACE_LIMITS, VOICE, cleanSignal, cleanSpace, defaultSpace, findBlock, offerer, pageFromRecipe, parseGenerated, postSpaceChat, recipeFor, setKv, touchRoster } from "./space.ts";
 
 let n = 0;
 const rand = () => `r${(n++).toString(36)}`;
@@ -125,7 +111,15 @@ test("공개 범위: 비공개 공간은 아무것도 안 보이고, 공개면 �
     {
       visibility: "private",
       pages: [
-        { id: "a", title: "회의실", blocks: [{ id: "v", kind: "voice", title: "통화", share: "public" }, { id: "n", kind: "notes", title: "메모", share: "public" }, { id: "k", kind: "custom", title: "설정", html: "<p>x</p>" }] },
+        {
+          id: "a",
+          title: "회의실",
+          blocks: [
+            { id: "v", kind: "voice", title: "통화", share: "public" },
+            { id: "n", kind: "notes", title: "메모", share: "public" },
+            { id: "k", kind: "custom", title: "설정", html: "<p>x</p>" },
+          ],
+        },
         { id: "b", title: "작업실", blocks: [{ id: "s", kind: "shortcut", title: "할 일", target: "tasks", share: "public" }] },
       ],
     },
@@ -138,11 +132,33 @@ test("공개 범위: 비공개 공간은 아무것도 안 보이고, 공개면 �
   const open = { ...made.value, visibility: "public" as const };
   const shown = publicSpace(open);
   assert.ok(shown);
-  assert.deepEqual(shown.pages.map((p) => p.id), ["a"]);
-  assert.deepEqual(shown.pages[0].blocks.map((b) => b.id), ["v", "n"]);
+  assert.deepEqual(
+    shown.pages.map((p) => p.id),
+    ["a"],
+  );
+  assert.deepEqual(
+    shown.pages[0].blocks.map((b) => b.id),
+    ["v", "n"],
+  );
   assert.equal(visitorMay(open, "v", "write"), true);
   assert.equal(visitorMay(open, "n", "read"), true);
   assert.equal(visitorMay(open, "n", "write"), false);
   assert.equal(visitorMay(open, "k", "read"), false);
   assert.equal(visitorMay(open, "s", "read"), false);
+});
+
+test("프로필 공간: 기본은 공개, 바로가기는 못 쓰고 참여 프로젝트는 프로필만", async () => {
+  const { defaultProfileSpace, publicSpace, KINDS_FOR } = await import("./space.ts");
+  const profile = defaultProfileSpace();
+  assert.equal(profile.visibility, "public");
+  assert.ok(publicSpace(profile));
+  assert.ok(cleanSpace(profile, 1, rand, "profile").ok);
+  assert.deepEqual(cleanSpace(profile, 1, rand, "card"), { ok: false, error: "BAD_BLOCK" });
+  assert.deepEqual(cleanSpace(defaultSpace(), 1, rand, "profile"), { ok: false, error: "BAD_BLOCK" });
+  assert.ok(!KINDS_FOR.card.includes("projects"));
+  // 레시피도 그 공간에서 못 쓰는 블록은 뺀다.
+  const recipe = recipeFor("포트폴리오 만들어줘", "card");
+  assert.ok(recipe);
+  assert.ok(pageFromRecipe(recipe, "x", rand, "card").blocks.every((b) => b.kind !== "projects"));
+  assert.ok(pageFromRecipe(recipe, "x", rand, "profile").blocks.some((b) => b.kind === "projects"));
 });

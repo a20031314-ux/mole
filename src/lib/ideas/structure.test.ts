@@ -10,7 +10,15 @@ test("모듈 목록·탭·동작 줄을 읽는다", () => {
     { id: "me", label: "내 정보", feature: null },
   ]);
   const actions = parseActions(`/**\n * 설명\n *   home                → { a }   첫 화면\n *   join / leave        → { role }\n * 가게 관리자: \n *   hide { id }\n */`, "m");
-  assert.deepEqual(actions.map((a) => [a.id, a.admin]), [["m.home", false], ["m.join", false], ["m.leave", false], ["m.hide", true]]);
+  assert.deepEqual(
+    actions.map((a) => [a.id, a.admin]),
+    [
+      ["m.home", false],
+      ["m.join", false],
+      ["m.leave", false],
+      ["m.hide", true],
+    ],
+  );
 });
 
 test("지금 엔진 코드에서 아이디어 모듈 구조가 나온다", () => {

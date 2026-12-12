@@ -158,11 +158,11 @@ export function structurePrompt(input: { repo: string; demoUrl: string; tree: st
     "",
     "규칙:",
     "- features: 사용자가 쓰는 기능 묶음 4~15개. id는 영문 소문자로 시작(a-z, 숫자, -). label·summary는 한국어로 짧게.",
-    "- actions: 그 기능의 서버 API·동작(라우트·함수). id는 \"기능id.동작\", admin은 관리자만 쓰는 동작이면 true.",
+    '- actions: 그 기능의 서버 API·동작(라우트·함수). id는 "기능id.동작", admin은 관리자만 쓰는 동작이면 true.',
     "- links.kind: requires(이 기능이 그 기능을 써야 함) 또는 shared(함께 쓰는 공용 기능: 계정·알림·결제 등). to는 다른 기능 id.",
     "- files.kind: screen · api · rules · store · test 중 하나, path는 저장소 안 실제 경로.",
-    "- screens: 앱의 화면(탭·페이지) 3~20개. feature는 그 화면의 기능 id(없으면 null). image는 \"\".",
-    "- open: 배포 주소 뒤에 붙여 그 화면을 바로 여는 쿼리(\"?tab=home\"처럼 ?로 시작, 이름=값만). 코드에서 쿼리로 화면을 고르는 경우에만 쓰고, 경로로만 갈 수 있으면 \"\".",
+    '- screens: 앱의 화면(탭·페이지) 3~20개. feature는 그 화면의 기능 id(없으면 null). image는 "".',
+    '- open: 배포 주소 뒤에 붙여 그 화면을 바로 여는 쿼리("?tab=home"처럼 ?로 시작, 이름=값만). 코드에서 쿼리로 화면을 고르는 경우에만 쓰고, 경로로만 갈 수 있으면 "".',
     "- parts: 화면 안 구역(목록·입력 칸·버튼 묶음) 2~8개, actions는 그 구역이 부르는 동작 id.",
     "- 코드에 없는 기능을 지어내지 않는다.",
     "",
@@ -213,7 +213,10 @@ export function structureDiff(before: StructureData, after: StructureData): Stru
 /** 차이 한 줄 요약 — "화면 +1 · 기능 바뀜 2 · 기능 −1". 바뀐 것이 없으면 "". */
 export function diffSummary(diff: StructureDiff): string {
   const parts: string[] = [];
-  for (const [name, d] of [["화면", diff.screens], ["기능", diff.features]] as const) {
+  for (const [name, d] of [
+    ["화면", diff.screens],
+    ["기능", diff.features],
+  ] as const) {
     if (d.added.length) parts.push(`${name} +${d.added.length}`);
     if (d.changed.length) parts.push(`${name} 바뀜 ${d.changed.length}`);
     if (d.removed.length) parts.push(`${name} −${d.removed.length}`);
@@ -250,8 +253,8 @@ export function patchPrompt(input: { repo: string; current: StructureData; files
     "규칙:",
     "- 바뀌지 않은 기능·화면은 넣지 않는다. 바뀐 것이 없으면 네 칸 모두 빈 배열.",
     "- 있던 것을 고칠 때는 같은 id를 쓴다. 새 페이지·탭은 새 화면, 새 API·기능 묶음은 새 기능(또는 있던 기능의 actions에 추가).",
-    "- id는 영문 소문자로 시작(a-z, 숫자, -, .), label·summary는 한국어로 짧게. 화면 image는 \"\".",
-    "- open: 배포 주소 뒤에 붙여 그 화면을 바로 여는 쿼리(\"?tab=home\"처럼). 쿼리로 화면을 고르지 않으면 \"\".",
+    '- id는 영문 소문자로 시작(a-z, 숫자, -, .), label·summary는 한국어로 짧게. 화면 image는 "".',
+    '- open: 배포 주소 뒤에 붙여 그 화면을 바로 여는 쿼리("?tab=home"처럼). 쿼리로 화면을 고르지 않으면 "".',
     "- 코드에 없는 것을 지어내지 않는다. 바뀐 파일이 화면·기능과 상관없으면(설정·스타일·시험 등) 빈 답.",
     "",
     "지금 구조도:",

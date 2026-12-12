@@ -43,10 +43,17 @@ test("라우터 설정: React Router(JSX·객체), Vue Router(지연 import·nam
     { path: "/", comp: "Home" },
     { path: "/login", comp: "Login" },
   ]);
-  assert.deepEqual(parseRoutes("src/router/index.js", `import { createRouter } from "vue-router";\nroutes: [{ name: "home", path: "/", component: () => import("@/views/Home") }, { path: "/login", name: "로그인", component: () => import("../views/Login.vue") }]`, all), [
-    { path: "/", comp: "file:src/views/Home.vue", name: "home" },
-    { path: "/login", comp: "file:src/views/Login.vue", name: "로그인" },
-  ]);
+  assert.deepEqual(
+    parseRoutes(
+      "src/router/index.js",
+      `import { createRouter } from "vue-router";\nroutes: [{ name: "home", path: "/", component: () => import("@/views/Home") }, { path: "/login", name: "로그인", component: () => import("../views/Login.vue") }]`,
+      all,
+    ),
+    [
+      { path: "/", comp: "file:src/views/Home.vue", name: "home" },
+      { path: "/login", comp: "file:src/views/Login.vue", name: "로그인" },
+    ],
+  );
 });
 
 test("Android: manifest activity·navigation fragment·Compose 경로(웹 화면이 없을 때)", async () => {
@@ -58,12 +65,15 @@ test("Android: manifest activity·navigation fragment·Compose 경로(웹 화면
   const blobs = Object.keys(texts).map((path) => ({ path }));
   const { facts, pkg } = await collectFacts(blobs, async (paths) => new Map(paths.map((p) => [p, texts[p] ?? ""])));
   const s = buildStructure(Object.keys(texts), facts, pkg)!;
-  assert.deepEqual(s.screens.map((x) => [x.id, x.label]), [
-    ["home", "홈"],
-    ["detail", "detail"],
-    ["profile", "profile"],
-    ["gallery", "Gallery"],
-  ]);
+  assert.deepEqual(
+    s.screens.map((x) => [x.id, x.label]),
+    [
+      ["home", "홈"],
+      ["detail", "detail"],
+      ["profile", "profile"],
+      ["gallery", "Gallery"],
+    ],
+  );
 });
 
 test("모아서: 화면 → 구역(공통 UI 빼고) → API 동작, 기능 = API 첫 마디, 화면이 부르는 다른 기능은 links", async () => {
@@ -85,11 +95,17 @@ test("모아서: 화면 → 구역(공통 UI 빼고) → API 동작, 기능 = AP
   const got = await collectFacts(blobs, read);
   const s = buildStructure(Object.keys(texts), got.facts, got.pkg)!;
   const home = s.screens.find((x) => x.id === "home")!;
-  assert.deepEqual(home.parts.map((p) => [p.label, p.actions]), [["Feed", ["posts.list", "account.me"]]]);
+  assert.deepEqual(
+    home.parts.map((p) => [p.label, p.actions]),
+    [["Feed", ["posts.list", "account.me"]]],
+  );
   assert.equal(home.feature, "posts");
   assert.equal(s.screens.find((x) => x.id === "me")?.label, "내 정보");
   const posts = s.features.find((f) => f.id === "posts")!;
-  assert.deepEqual(posts.actions.map((a) => [a.id, a.label, a.name]), [["posts.list", "글 목록", "GET"]]);
+  assert.deepEqual(
+    posts.actions.map((a) => [a.id, a.label, a.name]),
+    [["posts.list", "글 목록", "GET"]],
+  );
   assert.deepEqual(posts.links, [{ to: "account", kind: "shared", label: "account" }]);
   assert.equal(s.features.find((f) => f.id === "shop")?.label, "가게");
 
