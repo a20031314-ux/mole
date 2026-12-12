@@ -1,15 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { kvDelete, kvGetJson, kvGetNumbers, kvIncrBy, kvListPush, kvListRange, kvListTrim, kvSetJson, kvSetJsonIfAbsent } from "@community/core/server/kv.ts";
+import { kvDelete, kvGetJson, kvGetNumbers, kvIncrBy, kvListPush, kvListRange, kvListTrim, kvSetJson } from "@community/core/server/kv.ts";
 import { cardStatusAt } from "../ideas/rules.ts";
-import { PORTFOLIO_LIMITS, defaultSettings, kstDay, recordOf, type Clean, type ContactInput, type ProfileSettings, type RecordRow, type RecordTotals } from "../ideas/portfolio.ts";
+import { handleOwner, readAccounts } from "@community/core/server/accountStore.ts";
+import { PORTFOLIO_LIMITS, kstDay, settingsOf, recordOf, type Clean, type ContactInput, type ProfileSettings, type RecordRow, type RecordTotals } from "../ideas/portfolio.ts";
 import { listCardsOf, listPosts } from "./ideasStore.ts";
 import { peekRooms } from "./roomStore.ts";
 import { listMeetingRecords } from "./meetingStore.ts";
 
 /**
  * 포트폴리오 저장소 — 가게마다 따로(TENANT_SCOPED "ideas"). 계정을 지우면 같이 지운다(forgetPortfolio).
- *   ideas:v1:pf:<계정>                      { handle, web, contact }
- *   ideas:v1:handle:<주소 이름>             계정(가게 안에서 하나 — SET NX)
+ *   ideas:v1:pf:<계정>                      { web, contact } — 공개 주소는 계정의 @아이디(코어 account:v1:handle)
+ *   ideas:v1:handle:<옛 주소 이름>          계정 — 옛 판(따로 정하던 주소 이름)이 남긴 것. 새로 쓰지 않고, 옛 /@주소를 새 @아이디로 넘길 때만 읽는다
  *   ideas:v1:pvisit:<계정>                  방문[](최근 100, 90일) { who, at } — 로그인한 사람, 하루 한 번
  *   ideas:v1:pvseen:<계정>:<방문자>:<날>    그날 이미 셌나(2일)
  *   ideas:v1:pvweb:<계정>:<날>              웹 방문 수(31일)
@@ -28,26 +29,27 @@ const contactDayKey = (from: string, day: string) => `ideas:v1:contactday:${from
 export type Visit = { who: string; at: number };
 export type Contact = { id: string; from: string; text: string; reach: string; at: number };
 
+type Stored = Partial<ProfileSettings> & { handle?: string };
+
 export async function readSettings(account: string): Promise<ProfileSettings> {
-  return { ...defaultSettings(), ...((await kvGetJson<ProfileSettings>(pfKey(account))) ?? {}) };
+  return settingsOf(await kvGetJson<Stored>(pfKey(account)));
 }
 
+/** 계정의 @아이디(없으면 ""). */
+export async function handleOf(account: string): Promise<string> {
+  const [row] = await readAccounts([account]);
+  return row?.handle ?? "";
+}
+
+/** @아이디 → 계정. 없으면 옛 주소 이름(따로 정하던 판)으로도 찾는다 — 옛 링크·명함 QR이 계속 열리게. */
 export async function accountOfHandle(handle: string): Promise<string | null> {
-  return handle ? kvGetJson<string>(handleKey(handle)) : null;
+  if (!handle) return null;
+  return (await handleOwner(handle)) ?? (await kvGetJson<string>(handleKey(handle)));
 }
 
-/** 설정 저장. 주소 이름이 바뀌면 새 이름을 먼저 잡고(이미 있으면 HANDLE_TAKEN), 옛 이름을 놓는다. */
-export async function writeSettings(account: string, next: ProfileSettings): Promise<Clean<ProfileSettings>> {
-  const current = await readSettings(account);
-  if (next.handle !== current.handle) {
-    if (next.handle) {
-      const took = await kvSetJsonIfAbsent(handleKey(next.handle), account);
-      if (!took && (await accountOfHandle(next.handle)) !== account) return { ok: false, error: "HANDLE_TAKEN" };
-    }
-    if (current.handle && (await accountOfHandle(current.handle)) === account) await kvDelete([handleKey(current.handle)]);
-  }
+export async function writeSettings(account: string, next: ProfileSettings): Promise<ProfileSettings> {
   await kvSetJson(pfKey(account), next);
-  return { ok: true, value: next };
+  return next;
 }
 
 /** 이력: 들어간 카드(최근 30) · 방 기록 · 회의 기록 · 최근 글 200개 중 아이디어 글. */
@@ -96,10 +98,10 @@ export async function readContacts(account: string): Promise<Contact[]> {
   return (await kvListRange(contactKey(account))).map((r) => JSON.parse(r) as Contact).reverse();
 }
 
-/** 계정 지울 때: 설정·주소 이름·방문·받은 연락(날짜별 수는 저절로 사라짐). */
+/** 계정 지울 때: 설정·옛 주소 이름·방문·받은 연락(날짜별 수는 저절로 사라짐). */
 export async function forgetPortfolio(account: string): Promise<void> {
-  const settings = await readSettings(account);
+  const old = (await kvGetJson<Stored>(pfKey(account)))?.handle;
   const keys = [pfKey(account), visitKey(account), contactKey(account)];
-  if (settings.handle && (await accountOfHandle(settings.handle)) === account) keys.push(handleKey(settings.handle));
+  if (old && (await kvGetJson<string>(handleKey(old))) === account) keys.push(handleKey(old));
   await kvDelete(keys);
 }

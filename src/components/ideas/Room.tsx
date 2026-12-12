@@ -436,7 +436,18 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       )}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
-      {view && section === "pchat" && <PublicChat {...chatProps} screens={pub?.screens ?? []} chat={!wide} />}
+      {view && section === "pchat" && (
+        <PublicChat
+          {...chatProps}
+          screens={pub?.screens ?? []}
+          chat={!wide}
+          empty={[
+            // 무대 화면은 구조도에서 온다 — 없으면 구조도를 만드는 곳(시작 또는 구조도 칸)으로.
+            { label: "구조도 만들기", run: () => go(starting ? "start" : "screens", null) },
+            { label: "회의 열기", run: () => go("meet", null) },
+          ]}
+        />
+      )}
       {view && section === "requests" && scroll(<RequestList cardId={id} onRef={openRef} version={reqVersion} />)}
       {view && section === "updates" && pub && <Updates cardId={id} view={pub} round={software || Boolean(pub.round)} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}

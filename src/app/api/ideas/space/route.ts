@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
-import { readAccounts } from "@community/core/server/accountStore.ts";
+import { readAccounts, saveProfile } from "@community/core/server/accountStore.ts";
+import { cleanBio } from "@community/core/account/shared.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { cardMembers, cardStatusAt } from "@/lib/ideas/rules";
@@ -10,6 +11,7 @@ import { listCardsOf, readCard, readSkill } from "@/lib/server/ideasStore";
 import { askLong, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents } from "@/lib/server/agents";
 import {
+  PROFILE_INTRO,
   SPACE_LIMITS,
   cleanSignal,
   cleanSpace,
@@ -219,6 +221,19 @@ async function handlePOST(request: NextRequest) {
   if (action === "projects" && need("projects") && owner) {
     const cards = await listCardsOf(owner);
     return jsonWithCors(request, { cards: cards.map((c) => ({ id: c.id, title: c.title, status: cardStatusAt(c, now), look: c.look ?? null })) });
+  }
+  // 프로필 "소개"(intro) 블록 = 계정 소개(내 정보 "소개"와 같은 값, 200자). 옛 판에 블록에만 쓴 글은 소개가 빌 때 보인다.
+  const bioBlock = kind === "profile" && block.id === PROFILE_INTRO && need("notes");
+  if (action === "data" && bioBlock) {
+    const [[row], data] = await Promise.all([readAccounts([owner]), readData(sid, block.id)]);
+    return jsonWithCors(request, { data: { ...data, notes: row?.profile.bio || data.notes || "" } });
+  }
+  if (action === "notes" && bioBlock) {
+    const [row] = await readAccounts([me]);
+    if (!row || owner !== me) return fail("NOT_MEMBER");
+    const saved = await saveProfile(row, { nickname: row.profile.nickname, bio: cleanBio(body.notes) });
+    await writeNotes(sid, block.id, "", me, now);
+    return jsonWithCors(request, { data: { notes: saved.profile.bio, at: now, by: me } });
   }
   if (action === "data") return jsonWithCors(request, { data: await readData(sid, block.id) });
   if (action === "notes" && need("notes")) {

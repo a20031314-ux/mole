@@ -10,16 +10,16 @@ import { labelAgents } from "@/lib/server/agents";
 import { notifyLater } from "@/lib/server/notify";
 import { appPath } from "@/lib/install";
 import { cleanContact, cleanSettings } from "@/lib/ideas/portfolio";
-import { accountOfHandle, noteVisit, readContacts, readRecord, readSettings, readVisits, sendContact, writeSettings } from "@/lib/server/portfolioStore";
+import { accountOfHandle, handleOf, noteVisit, readContacts, readRecord, readSettings, readVisits, sendContact, writeSettings } from "@/lib/server/portfolioStore";
 
 /**
  * 포트폴리오 API — POST /api/ideas/profile { action, … }. 가게 회원(로그인). 규칙 lib/ideas/portfolio.ts, 저장 lib/server/portfolioStore.ts.
  *
- *   resolve { handle }            → { account }  주소 이름 → 계정(앱 ?profile=@이름)
+ *   resolve { handle }            → { account }  @아이디 → 계정(앱 ?profile=@아이디, 옛 주소 이름도)
  *   view { account }              → { head{ name, skills, own, handle, web, contact }, record{ rows, totals } }
  *                                   남의 프로필이면 방문으로 남기고(하루 한 번) 주인에게 알림
  *   mine                          → { settings, visits[{ id, name, at }], web7, contacts[{ id, from, name, text, reach, at }] }
- *   settings { handle?, web?, contact? } → { settings }  주소 이름은 가게 안에서 하나(HANDLE_TAKEN)
+ *   settings { web?, contact? }   → { settings }  공개 주소는 계정의 @아이디 — @아이디가 없으면 웹 공개는 꺼진 채
  *   contact { account, text, reach } 연락하기 — 주인만 보는 글, 알림(하루 3번)
  */
 
@@ -72,12 +72,12 @@ async function handlePOST(request: NextRequest) {
     const name = names.get(account);
     if (!name) return fail("NOT_FOUND");
     const own = account === me;
-    const [skill, settings, record] = await Promise.all([readSkill(account), readSettings(account), readRecord(account, now)]);
+    const [skill, settings, record, handle] = await Promise.all([readSkill(account), readSettings(account), readRecord(account, now), handleOf(account)]);
     if (!own && (await noteVisit(account, me, now))) {
       notifyLater([account], { body: `${names.get(me) || "누군가"}님이 내 프로필을 봤어요`, tag: `profile-visit-${account}`, url: profileUrl(account) });
     }
     return jsonWithCors(request, {
-      head: { name, skills: skill?.tags ?? [], own, handle: settings.handle, web: settings.web, contact: settings.contact },
+      head: { name, skills: skill?.tags ?? [], own, handle, web: settings.web && !!handle, contact: settings.contact },
       record,
     });
   }
@@ -94,10 +94,9 @@ async function handlePOST(request: NextRequest) {
   }
 
   if (action === "settings") {
-    const cleaned = cleanSettings(body, await readSettings(me));
-    if (!cleaned.ok) return fail(cleaned.error);
-    const saved = await writeSettings(me, cleaned.value);
-    return saved.ok ? jsonWithCors(request, { settings: saved.value }) : fail(saved.error);
+    const [current, handle] = await Promise.all([readSettings(me), handleOf(me)]);
+    const settings = await writeSettings(me, cleanSettings(body, current, !!handle));
+    return jsonWithCors(request, { settings: { ...settings, handle } });
   }
 
   if (action === "contact") {
