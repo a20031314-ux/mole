@@ -9,6 +9,7 @@
   git fetch engine
   git merge engine/main        # 엔진 변경 가져오기(충돌은 보통 brand.config.ts·brand.css — mole 값 유지)
   ```
+- 이동식 에이전트 채팅(엔진 모듈 `navi`, 아래 "이동식 에이전트 채팅")은 mole에서 켠다(`brand.config.ts`). 운영자 화면 칸(키 등)은 /ops에서 운영자 키를 넣은 탭에서만 안내한다.
 - 데모 앱 안의 가상 사용자는 엔진 모듈 `agents`(아래 "데모 가상 사용자"). mole 가게 자체에서는 켜지 않는다.
 
 배포: 아직 없음. Vercel 새 프로젝트로 이 저장소를 연결하고 Upstash Redis·`AUTH_SECRET`·`CRON_SECRET`·`OPS_KEY`·`APP_NAME=mole`을 넣는다(키 목록 `docs/KEYS.md`). `brand.config.ts`가 mole이라 기본 가게(main)가 곧 mole — `NEXT_PUBLIC_TENANT`는 필요 없다. `appId`(`com.a20031314.mole`)는 스토어에 한 번 올리면 못 바꾼다.
