@@ -17,6 +17,8 @@ import { KeysPane } from "./KeysPane";
 import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
+import { SpacePane } from "./space/Space";
+import type { ShortcutTarget } from "@/lib/ideas/space";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
@@ -28,9 +30,10 @@ import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
- *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
+ *   작업실(멤버만, 처음 열면 여기): 공간 · 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
  *     키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)·출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
  *     소개(개요·기능 사용샷·데모·구조도 — 자동, 칸마다 고침, Intro.tsx)·구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
+ *     공간 = 프로젝트마다 꾸미는 워크스페이스(space/Space.tsx — 블록 편집·에이전트 만들기·직접 코드), 작업실을 열면 처음 여는 칸.
  *   공개회의실(누구나 보는 곳 — 멤버가 아닌 사람에게는 PublicProject.tsx가 같은 것을 보인다): 무대 · 회의 · 요청 · 업데이트(후보)
  *     무대 = 구조도 화면 하나(멤버가 띄움) + 공감 많은 의견 고정 + 실시간 채팅. 공감 많은 의견은 작업실 할 일 위에도.
  *     회의 중이면 전환의 공개회의실에 점.
@@ -43,10 +46,10 @@ import { RAIL_W, useWide } from "@/lib/wide";
  */
 
 export type Space = "work" | "public";
-type Section = "start" | "tasks" | MapSection | "demo" | "intro" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+type Section = "start" | "space" | "tasks" | MapSection | "demo" | "intro" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
 const MAPS: Section[] = ["screens", "features", "whole"];
 const SPACES: { id: Space; label: string; sections: Section[] }[] = [
-  { id: "work", label: "작업실", sections: ["start", "agent", "tasks", "screens", "features", "whole", "demo", "intro", "chat", "keys", "launch", "log"] },
+  { id: "work", label: "작업실", sections: ["space", "start", "agent", "tasks", "screens", "features", "whole", "demo", "intro", "chat", "keys", "launch", "log"] },
   { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
 const SOFTWARE_ONLY: Section[] = ["demo", "intro", ...MAPS];
@@ -72,7 +75,10 @@ const SUB_LABEL: Record<Section, string> = {
   requests: "요청",
   updates: "업데이트",
   setup: "설정",
+  space: "공간",
 };
+/** 공간 바로가기 블록이 여는 칸 — 후보는 공개회의실 업데이트 아래. */
+const shortcutSection = (t: ShortcutTarget): Section => (t === "round" ? "updates" : t);
 const spaceOf = (s: Section): Space => (SPACES[0].sections.includes(s) ? "work" : "public");
 
 const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
@@ -224,7 +230,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
   // 넓은 화면에서는 대화가 옆 칸에 늘 있으니 가운데에서 뺀다.
   const allowed = (s: Section) =>
     (s !== "start" || starting) && ((s !== "launch" && s !== "keys") || Boolean(view?.room.repo)) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && s === SIDE[spaceOf(s)]);
-  const homeOf = (sp: Space): Section => (sp === "work" ? (starting ? "start" : software ? "demo" : "tasks") : "pchat");
+  const homeOf = (sp: Space): Section => (sp === "work" ? (starting ? "start" : "space") : "pchat");
   const remembered = picked[space];
   const section: Section = setupOpen ? "setup" : remembered && allowed(remembered) ? remembered : homeOf(space);
   const sections = SPACES.find((x) => x.id === space)!.sections.filter((s) => allowed(s) && s !== "start");
@@ -395,6 +401,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       <div className="px-4">
         <ErrorLine error={error} />
       </div>
+      {view && section === "space" && <SpacePane cardId={id} open={(target) => go(shortcutSection(target), null)} available={(target) => { const t = shortcutSection(target); return allowed(t) || (wide && t === SIDE[spaceOf(t)]); }} />}
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
       {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
       {view && section === "intro" && (

@@ -16,6 +16,7 @@ import { Club } from "./Club";
 import { Book } from "./Book";
 import { Venture } from "./Venture";
 import { Ideas } from "./Ideas";
+import { ProfileHost } from "./ideas/space/Profile";
 import { PENDING_CHECKIN } from "./CheckinScreen";
 import { clearCardFromUrl, rememberCardFromUrl } from "@/lib/ideas/pending";
 import { Capacitor } from "@capacitor/core";
@@ -257,7 +258,7 @@ export function App() {
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && profile && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
           {tab === "chats" && <ChatList refreshKey={chatsKey} onOpen={setChat} />}
-          {tab === "me" && <MyPage account={account} profile={full ? profile : null} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
+          {tab === "me" && <MyPage account={account} profile={full ? profile : null} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} ideas={Boolean(tenant.config.modules.ideas)} />}
         </>
       )}
 
@@ -266,6 +267,8 @@ export function App() {
       {!wide && nav}
 
       {tenant.config.modules.navi && <AgentChat where="app" here={tab} />}
+      {/* 어디서나 openProfile(계정)로 여는 프로필(프로필 공간, ideas 모듈). */}
+      {tenant.config.modules.ideas && <ProfileHost />}
 
       {chat && (
         <ChatRoom

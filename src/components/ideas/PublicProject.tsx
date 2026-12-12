@@ -12,6 +12,8 @@ import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
 import { StructureTree } from "./structure/Tree";
 import { RAIL_W, useWide } from "@/lib/wide";
+import { SpacePane } from "./space/Space";
+import { spaceApi } from "@/lib/ideas/spaceClient";
 
 /**
  * 사용자 화면 = 멤버가 아닌 사람이 보는 공개회의실 — 두 층:
@@ -19,12 +21,13 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *                              상태 줄에 작게 써보고 싶어요(멤버면 방 열기) · 함께하기(빈 자리가 있으면 — 역할 고르기 시트)
  *   칸: 무대(구조도 화면 하나를 크게 — 멤버가 띄운 화면 · 공감 많은 의견 고정 · 실시간 채팅, 회의 중이면 회의실 먼저)
  *       · 소개(개요·기능 사용샷·데모·구조도 — Intro.tsx, 보기만) · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면·구역마다 "고치자" → 채팅에 건의)
+ *       · 공간(멤버가 공간을 공개로 켰고 "누구나" 블록이 있을 때만 — space/Space.tsx visitor)
  * 멤버는 같은 공개회의실을 방 안 "공개회의실" 공간에서 본다(Updates·PublicChat을 같이 쓰고 회의 열기·요청이 더해짐).
  * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 고르는 중인 후보가 있고 회의가 없으면 업데이트, 그 밖 → 무대.
  * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 메뉴는 남기고 머리 한 줄 · 가운데 무대(구조도 화면)/업데이트/구조도(여러 열) · 오른쪽 채팅 칸이 늘 열림.
  */
 
-type Tab = "intro" | "updates" | "map" | "chat";
+type Tab = "intro" | "updates" | "map" | "chat" | "space";
 const UPDATE_LABEL: Record<string, string> = { merge: "반영됨", decision: "결정", note: "회의" };
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -43,6 +46,18 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const [fixing, setFixing] = useState<RoomRef | null>(null);
   const [joining, setJoining] = useState(false);
   const wide = useWide();
+  const [hasSpace, setHasSpace] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    spaceApi.publicView(id).then(
+      (r) => alive && setHasSpace(Boolean(r.space)),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   useEffect(() => {
     let alive = true;
@@ -91,6 +106,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
     { id: "intro", label: "소개" },
     { id: "updates", label: "업데이트" },
     ...(hasMap ? [{ id: "map" as const, label: "구조도" }] : []),
+    ...(hasSpace ? [{ id: "space" as const, label: "공간" }] : []),
   ];
   // 무대(구조도 화면 + 실시간 채팅)부터. 고르는 중인 후보가 있고 회의가 없으면 업데이트부터.
   const first: Tab = !view?.meeting && view?.round?.status === "open" ? "updates" : "chat";
@@ -169,6 +185,11 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                   if (!wide) setTab("chat");
                 }}
               />
+            )}
+            {current === "space" && (
+              <div className="flex min-h-0 flex-1 flex-col pt-4">
+                <SpacePane cardId={id} visitor />
+              </div>
             )}
             {current === "chat" && <PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onFix={setFixing} onMeeting={() => setMeeting(true)} screens={view.screens} chat={!wide} />}
           </>
