@@ -3218,6 +3218,14 @@
           "kind": "part"
         },
         {
+          "id": "me.loginmanage",
+          "label": "로그인 관리",
+          "path": "src/components/account/LoginManage.tsx",
+          "actions": [],
+          "parent": "me.mypage",
+          "kind": "part"
+        },
+        {
           "id": "me.profileeditor",
           "label": "ProfileEditor",
           "path": "src/components/ProfileEditor.tsx",
@@ -3228,6 +3236,22 @@
             "dating.photoRemove"
           ],
           "parent": "me.mypage",
+          "kind": "part"
+        },
+        {
+          "id": "me.accountsetup",
+          "label": "계정 지키기",
+          "path": "src/components/account/AccountSetup.tsx",
+          "actions": [],
+          "parent": "me.loginmanage",
+          "kind": "part"
+        },
+        {
+          "id": "me.fingerprinticon",
+          "label": "지문 아이콘",
+          "path": "src/components/account/FingerprintIcon.tsx",
+          "actions": [],
+          "parent": "me.accountsetup",
           "kind": "part"
         }
       ]
