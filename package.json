@@ -12,6 +12,7 @@
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"src/**/*.test.ts\" \"packages/*/src/**/*.test.ts\"",
     "keys": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/keys.ts",
     "structure": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/structure.ts",
+    "intro-shots": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/intro-shots.ts",
     "build:capacitor": "node scripts/build-capacitor.mjs",
     "build:android": "npm run build:capacitor && npx cap sync android"
   },

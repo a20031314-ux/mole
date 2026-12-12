@@ -62,7 +62,7 @@ import {
   updateTask,
 } from "@/lib/server/roomStore";
 import { runAutoSetupLater, runAutoSyncLater, runDiagnoseLater } from "@/lib/server/roomAutoLater";
-import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, taskForBranch, type Room, type RoomTask, type StructureScreenView } from "@/lib/ideas/room";
+import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, structureImage, taskForBranch, type Room, type RoomTask, type StructureFeatureView, type StructureScreenView } from "@/lib/ideas/room";
 import { autoCanRun, githubLinks, syncCheckDue } from "@/lib/ideas/setup";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
@@ -88,6 +88,8 @@ import {
   setDrafts,
   setMeetingDemo,
 } from "@/lib/server/meetingStore";
+import { INTRO_LIMITS, cleanIntroEdit, introView, shotFromDataUrl, type IntroStored } from "@/lib/ideas/intro";
+import { dropUserShot, editIntro, putShot, readIntro } from "@/lib/server/introStore";
 import { addRequest, likeRequest, listRequests, markTried, mergeRequest, pinRequest, readTried, setRequestStatus, takeRequest } from "@/lib/server/requestStore";
 
 export const dynamic = "force-dynamic";
@@ -135,9 +137,14 @@ export const maxDuration = 300;
  *   room.setup { id, agent?, model?, skip? }  시작 단계: 에이전트("claude"·"none")·모델·코드 없는 프로젝트로 접기
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
+ *   room.intro.edit { id, section: overview|demo|structure, value }   서비스 소개 칸 고치기(value null = 자동으로 되돌림)
+ *   room.intro.edit { id, section: feature, item: 화면, title?, text?, hidden?, reset? } / { section: features, reset: true }   기능 한 장 고치기·숨기기
+ *   room.intro.shot { id, screen, image }   사용샷 직접 올리기(data URL, 450KB 안 — 자동 캡처가 덮지 않음), image "" = 지우고 자동으로
+ *   서비스 소개 자동 캡처는 /api/ideas/shot(라우트 머리 주석 — 저장소 GitHub Actions가 배포 뒤 화면마다 찍어 올림)
  * 공개(가게 회원 누구나)
  *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기),
- *                                       screens(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }
+ *                                       screens(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개),
+ *                                       intro(서비스 소개 — 개요·기능(사용샷)·데모·구조도, 자동 + 고친 칸, 숨긴 기능 빼고) }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
  *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
  *   credits.get { id }             → { left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft, topup }  카드(팀) AI 크레딧 추이(멤버)
@@ -275,10 +282,19 @@ function meetingView(m: Meeting, me: string, isHost: boolean) {
 
 /** 사용자 화면 구조도(보기 전용): 화면 이름·캡처 주소(원본 옆으로 풀어서)·구역 이름. */
 function publicScreens(room: Room, structure: { screens?: StructureScreenView[] } | null) {
-  const source = room.structureUrl;
-  if (!structure?.screens || !source) return [];
-  const img = (image: string) => (!image ? "" : source === "self" ? `/${image}` : source.slice(0, source.lastIndexOf("/") + 1) + image);
-  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: img(s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) }));
+  if (!structure?.screens || !room.structureUrl) return [];
+  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: structureImage(room, s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) }));
+}
+
+/** 서비스 소개 보기(intro.ts introView) — 사용샷 주소는 /api/ideas/shot(앱은 가게·API 주소를 붙여 씀). */
+function introOf(card: IdeaCard, room: Room, structure: { features: StructureFeatureView[]; screens?: StructureScreenView[] } | null, stored: IntroStored, members: boolean) {
+  const repoImages = Object.fromEntries(publicScreens(room, structure).map((s) => [s.id, s.image]));
+  return introView(
+    { title: card.title, problem: card.problem, demoUrl: room.demoUrl, structure: structure ? { features: structure.features, screens: structure.screens ?? [] } : null, repoImages, source: room.structureUrl === "auto" ? room.setup.auto.source : room.structureUrl },
+    stored,
+    (screen, kind, v) => `/api/ideas/shot?c=${card.id}&s=${encodeURIComponent(screen)}&k=${kind}&v=${v}`,
+    members,
+  );
 }
 
 async function roundBrief(cardId: string, now: number): Promise<{ title: string; status: Round["status"] } | null> {
@@ -504,6 +520,7 @@ async function handlePOST(request: NextRequest) {
     }
     const names = await namesOf([card.creator, ...cardMembers(card), ...room.timeline.flatMap((e) => (e.account ? [e.account] : []))]);
     const contributions = contributionsOf(room.timeline);
+    const [structure, intro] = await Promise.all([readStructure(card.id), readIntro(card.id)]);
     return jsonWithCors(request, {
       card: cardView(card, me, names, now),
       timeline: room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? "알 수 없음") : null })).reverse(),
@@ -512,7 +529,8 @@ async function handlePOST(request: NextRequest) {
       demoUrl: room.demoUrl,
       meeting: await liveMeetingOf(card.id),
       round: await roundBrief(card.id, now),
-      screens: publicScreens(room, await readStructure(card.id)),
+      screens: publicScreens(room, structure),
+      intro: introOf(card, room, structure, intro, false),
       updates: room.timeline
         .filter((e) => e.kind === "merge" || e.kind === "decision" || e.kind === "note")
         .slice(-10)
@@ -833,7 +851,7 @@ async function handlePOST(request: NextRequest) {
       result.ok ? jsonWithCors(request, out(result.value as never)) : bad(request, result.error, statusOf(result.error));
 
     if (action === "room.get") {
-      const [room, messages, cached, config] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig()]);
+      const [room, messages, cached, config, intro] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig(), readIntro(card.id)]);
       // 이 서비스 자신의 구조도면 이 가게에서 켜진 모듈만.
       const enabled = config.modules as Record<string, boolean>;
       const on = (id: string | null) => !id || Boolean(enabled[id]);
@@ -863,6 +881,8 @@ async function handlePOST(request: NextRequest) {
         messages: messages.slice(-100).map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })),
         codeowners: codeownersText(card.roles, room as Room, card.creator),
         structure,
+        intro: introOf(card, room, structure, intro, true),
+        shotsUrl: `${origin}/api/ideas/shot?t=${encodeURIComponent(tenantId)}&card=${card.id}`,
         me,
       });
     }
@@ -965,6 +985,25 @@ async function handlePOST(request: NextRequest) {
       return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     }
     if (action === "room.demo") return done(await setDemoUrl(card.id, body.url));
+    if (action === "room.intro.edit") {
+      const edit = cleanIntroEdit(body);
+      if (!edit.ok) return bad(request, edit.error, edit.error === "NOT_FOUND" ? 404 : 400);
+      await editIntro(card.id, edit.value, now);
+      return jsonWithCors(request, { ok: true });
+    }
+    if (action === "room.intro.shot") {
+      const screen = str(body.screen);
+      const cached = await readStructure(card.id);
+      if (!(cached?.screens ?? []).some((s) => s.id === screen)) return bad(request, "NOT_FOUND", 404);
+      if (body.image === "") {
+        await dropUserShot(card.id, screen);
+        return jsonWithCors(request, { ok: true });
+      }
+      const shot = shotFromDataUrl(body.image);
+      if (!shot) return bad(request, "BAD_IMAGE", 400);
+      await putShot(card.id, screen, "user", shot.type, shot.bytes, now);
+      return jsonWithCors(request, { ok: true, max: INTRO_LIMITS.shotBytes });
+    }
     if (action === "room.setup") return done(await setSetup(card.id, body));
     if (action === "room.web") {
       if (card.creator !== me) return bad(request, "NOT_OWNER", 403);

@@ -22,6 +22,8 @@ import {
   type StructureData,
 } from "../ideas/autoStructure.ts";
 import { DIAG_FILES, diagnose, type Diagnosis } from "../ideas/launch.ts";
+import { INTRO_DOCS, introSource } from "../ideas/intro.ts";
+import { saveIntroSource } from "./introStore.ts";
 import { askLong } from "./ideasAi.ts";
 import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from "./roomStore.ts";
 import { hostToken, isHosted } from "./githubApp.ts";
@@ -402,5 +404,19 @@ export async function runDiagnose(cardId: string, options: DiagnoseOptions = {})
   for (const [p, text] of texts) if (text) files[p] = text;
   const diag = diagnose({ paths, files, demoUrl: (await readRoom(cardId)).demoUrl, sha: /^[0-9a-f]{40}$/.test(ref) ? ref : "", now });
   await changeRoom(cardId, (r) => (r.repo === repo ? { ...r, setup: { ...r.setup, launch: diag } } : r));
+  // 서비스 소개의 개요 재료(README·PRODUCT.md의 소개 절 → package.json → 저장소 설명) — 실패해도 진단은 그대로.
+  try {
+    const docPaths = INTRO_DOCS.filter((p) => paths.includes(p));
+    const docs: Record<string, string> = {};
+    for (const [p, text] of await ghFiles(fetcher, repo, ref, docPaths)) if (text) docs[p] = text.slice(0, 200_000);
+    let src = introSource({ docs, pkg: files["package.json"] });
+    if (!src.overview) {
+      const info = await ghJson<{ description?: string | null }>(fetcher, `/repos/${repo}`);
+      if (info.ok) src = introSource({ docs: {}, repoDescription: info.value.description });
+    }
+    if ((await readRoom(cardId)).repo === repo) await saveIntroSource(cardId, { ...src, sha: diag.sha ?? "" }, now);
+  } catch (error) {
+    console.error("[roomIntro]", error);
+  }
   return diag;
 }

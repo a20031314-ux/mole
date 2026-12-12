@@ -338,7 +338,7 @@ function Pick({ on, title, sub, disabled, onClick }: { on: boolean; title: strin
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center gap-2">
       <span className="w-16 shrink-0 text-muted">{label}</span>
@@ -366,7 +366,7 @@ function CopyButton({ text, label = "복사" }: { text: string; label?: string }
 }
 
 /** 저장소에 넣을 파일 한 개: 이름 · 복사 · (저장소가 있으면) GitHub에서 바로 만들기 + 내용 미리 보기. */
-function FileBox({ path, text, repo }: { path: string; text: string; repo: string }) {
+export function FileBox({ path, text, repo }: { path: string; text: string; repo: string }) {
   const [open, setOpen] = useState(false);
   const create = repo ? `${githubLinks(repo).newFile(path)}&value=${encodeURIComponent(text)}` : "";
   return (

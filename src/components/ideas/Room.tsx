@@ -14,6 +14,7 @@ import { MeetPane, MeetingScreen } from "./Meeting";
 import { PublicChat, TopAgreed, Updates } from "./PublicProject";
 import { HelpButton } from "../Help";
 import { KeysPane } from "./KeysPane";
+import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
@@ -27,9 +28,9 @@ import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
- *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 대화 · 키 · 출시 · 기록
+ *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
  *     키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)·출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
- *     구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
+ *     소개(개요·기능 사용샷·데모·구조도 — 자동, 칸마다 고침, Intro.tsx)·구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
  *   공개회의실(누구나 보는 곳 — 멤버가 아닌 사람에게는 PublicProject.tsx가 같은 것을 보인다): 무대 · 회의 · 요청 · 업데이트(후보)
  *     무대 = 구조도 화면 하나(멤버가 띄움) + 공감 많은 의견 고정 + 실시간 채팅. 공감 많은 의견은 작업실 할 일 위에도.
  *     회의 중이면 전환의 공개회의실에 점.
@@ -42,13 +43,13 @@ import { RAIL_W, useWide } from "@/lib/wide";
  */
 
 export type Space = "work" | "public";
-type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+type Section = "start" | "tasks" | MapSection | "demo" | "intro" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
 const MAPS: Section[] = ["screens", "features", "whole"];
 const SPACES: { id: Space; label: string; sections: Section[] }[] = [
-  { id: "work", label: "작업실", sections: ["start", "agent", "tasks", "screens", "features", "whole", "demo", "chat", "keys", "launch", "log"] },
+  { id: "work", label: "작업실", sections: ["start", "agent", "tasks", "screens", "features", "whole", "demo", "intro", "chat", "keys", "launch", "log"] },
   { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
-const SOFTWARE_ONLY: Section[] = ["demo", ...MAPS];
+const SOFTWARE_ONLY: Section[] = ["demo", "intro", ...MAPS];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = MAPS;
 /** 넓은 화면에서 옆 칸으로 가는 대화(공개회의실은 무대는 가운데 · 채팅은 옆 칸으로 나뉜다). */
@@ -56,6 +57,7 @@ const SIDE: Record<Space, Section | null> = { work: "chat", public: null };
 const SUB_LABEL: Record<Section, string> = {
   start: "시작",
   tasks: "명령",
+  intro: "소개",
   launch: "출시",
   keys: "키",
   agent: "에이전트",
@@ -395,6 +397,15 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       </div>
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
       {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
+      {view && section === "intro" && (
+        <IntroPane
+          intro={view.intro}
+          screens={introTree(view.intro, view.structure?.screens ?? [])}
+          demoBase={view.room.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.room.demoUrl}
+          edit={{ cardId: id, busy, run, repo: view.room.repo, secret: view.room.secret, shotsUrl: view.shotsUrl }}
+          onScreen={openDemo}
+        />
+      )}
       {ctx && isMap && !hasMap && <NoStructure ctx={ctx} />}
       {ctx && hasMap && section === "screens" && <ScreenMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {ctx && hasMap && section === "features" && <FeatureMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
