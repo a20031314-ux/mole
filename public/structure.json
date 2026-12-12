@@ -2751,9 +2751,9 @@
           "id": "navi.ask",
           "name": "ask",
           "label": "ask",
-          "args": "{ question, here?, hints? }",
-          "result": "{ answer, places, left }",
-          "note": "AI(Haiku)에게 자리 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌",
+          "args": "{ question, here?, hints?, actions?, subject?, today? }",
+          "result": "{ answer, places, action?, left }",
+          "note": "AI(Haiku)에게 자리·동작 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌",
           "admin": false
         },
         {
@@ -2950,7 +2950,9 @@
           "actions": [
             "ideas.room.launch",
             "ideas.room.setup"
-          ]
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.setuppane",
