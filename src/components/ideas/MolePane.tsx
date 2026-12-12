@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { MOLE_KINDS, MOLE_KIND_NAMES, MOLE_LIMITS, perUnitCredits, wonLabel, type MoleRates, type Settlement } from "@/lib/ideas/mole";
-import { moleApi, type ClaimView, type MoleCardView, type MoleHistory } from "@/lib/ideas/moleClient";
+import { moleApi, type ClaimView, type MoleCardView, type MoleHistory, type RevenueView } from "@/lib/ideas/moleClient";
 import { JobsPane } from "./JobsPane";
 import { Button, Chip, ErrorLine, Field, Sheet, inputClass } from "../ui";
 
@@ -201,8 +201,20 @@ function OwnerTools({ cardId, members, share, total, busy, run }: { cardId: stri
   const [reason, setReason] = useState("");
   const [month, setMonth] = useState(lastMonth());
   const [revenue, setRevenue] = useState("");
-  const money = Number(revenue.replace(/[,\s원]/g, ""));
+  const [auto, setAuto] = useState<RevenueView | null>(null);
+  useEffect(() => {
+    moleApi.revenue(cardId).then(setAuto, () => setAuto(null));
+  }, [cardId]);
+  const autoMonth = auto?.source ? auto.months.find((m) => m.month === month) ?? null : null;
+  const typed = revenue.replace(/[,\s원]/g, "");
+  const money = typed === "" ? autoMonth?.won ?? NaN : Number(typed);
   const pool = Number.isFinite(money) ? Math.floor((money * share) / 100) : 0;
+  const link = (tenant: string | null) =>
+    run(async () => {
+      if (tenant) await moleApi.revenueLink(cardId, tenant);
+      else await moleApi.revenueUnlink(cardId);
+      setAuto(await moleApi.revenue(cardId));
+    });
 
   return (
     <div className="space-y-4 rounded-2xl border border-line p-4">
@@ -236,16 +248,40 @@ function OwnerTools({ cardId, members, share, total, busy, run }: { cardId: stri
 
       <div className="space-y-2">
         <p className="text-[13px] text-muted">달 정산</p>
+        {auto && (auto.source || auto.tenants.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2" aria-label="매출 가게">
+            {[...new Set([...(auto.source ? [auto.source.tenant] : []), ...auto.tenants.map((t) => t.id)])].map((id) => {
+              const on = auto.source?.tenant === id;
+              return (
+                <Chip key={id} on={on} onClick={() => !busy && link(on ? null : id)}>
+                  {auto.tenants.find((t) => t.id === id)?.name ?? id}
+                </Chip>
+              );
+            })}
+          </div>
+        )}
         <div className="flex gap-2">
           <input className={`${inputClass} w-40`} type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="달" />
-          <input className={inputClass} inputMode="numeric" value={revenue} onChange={(e) => setRevenue(e.target.value)} placeholder="매출(원)" aria-label="매출" />
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            value={revenue}
+            onChange={(e) => setRevenue(e.target.value)}
+            placeholder={autoMonth ? `자동 ${autoMonth.won.toLocaleString("ko-KR")}원` : "매출(원)"}
+            aria-label="매출"
+          />
         </div>
-        {revenue && Number.isFinite(money) && (
+        {autoMonth && (
+          <p className="text-[13px] text-muted">
+            자동 매출 {wonLabel(autoMonth.won)} · 결제 {autoMonth.count}건{autoMonth.refunds > 0 ? ` · 환불 ${autoMonth.refunds}건` : ""}
+          </p>
+        )}
+        {Number.isFinite(money) && (
           <p className="text-[13px] text-muted">
             나눌 돈 {wonLabel(pool)} · 1 mole {total > 0 ? wonLabel(pool / total) : "—"}
           </p>
         )}
-        <Button className="h-10 w-full" disabled={busy || !month || !revenue || !Number.isFinite(money)} onClick={() => run(() => moleApi.settle(cardId, month, money))}>
+        <Button className="h-10 w-full" disabled={busy || !month || !Number.isFinite(money)} onClick={() => run(() => moleApi.settle(cardId, month, typed === "" ? null : money))}>
           정산
         </Button>
       </div>
