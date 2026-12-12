@@ -9,7 +9,21 @@ import { cardMembers } from "@/lib/ideas/rules";
 import { readCard } from "@/lib/server/ideasStore";
 import { askLong, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents } from "@/lib/server/agents";
-import { SPACE_LIMITS, cleanSignal, cleanSpace, findBlock, generatePrompt, pageFromRecipe, parseGenerated, publicSpace, recipeFor, visitorMay, type BlockKind, type Space, type SpacePage } from "@/lib/ideas/space";
+import {
+  SPACE_LIMITS,
+  cleanSignal,
+  cleanSpace,
+  findBlock,
+  generatePrompt,
+  pageFromRecipe,
+  parseGenerated,
+  publicSpace,
+  recipeFor,
+  visitorMay,
+  type BlockKind,
+  type Space,
+  type SpacePage,
+} from "@/lib/ideas/space";
 import {
   countGenerate,
   dropBlockData,
@@ -118,7 +132,10 @@ async function handlePOST(request: NextRequest) {
     const saved = await writeSpace(card.id, cleaned.value, me, typeof body.base === "number" ? body.base : undefined);
     if (!saved.ok) return fail(saved.error);
     const kept = blockIds(saved.value);
-    await dropBlockData(card.id, [...blockIds(before)].filter((b) => !kept.has(b)));
+    await dropBlockData(
+      card.id,
+      [...blockIds(before)].filter((b) => !kept.has(b)),
+    );
     return jsonWithCors(request, { space: saved.value });
   }
 
@@ -141,6 +158,9 @@ async function handlePOST(request: NextRequest) {
     if (ideasAiReady()) {
       const answer = await askLong(generatePrompt(prompt, card, target), 12000, 120_000);
       if (answer.ok) page = parseGenerated(answer.text, prompt, rand, target?.id);
+      // 캔버스 블록은 AI가 id만 돌려줘도 지금 디자인을 그대로 둔다.
+      if (page && target)
+        page = { ...page, blocks: page.blocks.map((b) => (b.kind === "design" ? { ...b, design: target.blocks.find((x) => x.id === b.id && x.kind === "design")?.design ?? b.design } : b)) };
       if (page) via = "ai";
     }
     if (!page) {
@@ -156,7 +176,10 @@ async function handlePOST(request: NextRequest) {
     const saved = await writeSpace(card.id, cleaned.value, me);
     if (!saved.ok) return fail(saved.error);
     const kept = blockIds(saved.value);
-    await dropBlockData(card.id, [...blockIds(space)].filter((b) => !kept.has(b)));
+    await dropBlockData(
+      card.id,
+      [...blockIds(space)].filter((b) => !kept.has(b)),
+    );
     const finalPage = saved.value.pages.find((p) => p.id === page!.id) ?? saved.value.pages.at(-1)!;
     return jsonWithCors(request, { space: saved.value, pageId: finalPage.id, via });
   }
@@ -220,7 +243,11 @@ async function handlePOST(request: NextRequest) {
   if (action === "voice.leave" && need("voice")) {
     const roster = await readRoster(card.id, block.id, now);
     await leaveVoice(card.id, block.id, me, now);
-    await Promise.all(Object.keys(roster).filter((id) => id !== me).map((id) => sendSignal(card.id, block.id, id, { from: me, type: "bye", data: null })));
+    await Promise.all(
+      Object.keys(roster)
+        .filter((id) => id !== me)
+        .map((id) => sendSignal(card.id, block.id, id, { from: me, type: "bye", data: null })),
+    );
     return jsonWithCors(request, { ok: true });
   }
 

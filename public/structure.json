@@ -2873,6 +2873,12 @@
           "actions": []
         },
         {
+          "id": "ideas.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",

@@ -13,9 +13,7 @@ import { Button, ErrorLine } from "../../ui";
  */
 
 const ICE: RTCConfiguration = {
-  iceServers: [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
-  ],
+  iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }],
 };
 const POLL_MS = 1500;
 
@@ -25,13 +23,7 @@ type Link = {
   pending: RTCIceCandidateInit[];
 };
 
-export function VoiceBlock({
-  cardId,
-  blockId,
-}: {
-  cardId: string;
-  blockId: string;
-}) {
+export function VoiceBlock({ cardId, blockId }: { cardId: string; blockId: string }) {
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
   const [peers, setPeers] = useState<VoicePeerView[]>([]);
@@ -65,8 +57,7 @@ export function VoiceBlock({
     audio.setAttribute("playsinline", "");
     document.body.appendChild(audio);
     local.current?.getTracks().forEach((t) => pc.addTrack(t, local.current!));
-    pc.onicecandidate = (e) =>
-      e.candidate && send(id, "ice", e.candidate.toJSON());
+    pc.onicecandidate = (e) => e.candidate && send(id, "ice", e.candidate.toJSON());
     pc.ontrack = (e) => {
       audio.srcObject = e.streams[0] ?? new MediaStream([e.track]);
       audio.play().catch(() => {});
@@ -118,18 +109,13 @@ export function VoiceBlock({
       await pc.setLocalDescription(answer);
       send(from, "answer", pc.localDescription?.toJSON());
     } else if (signal.type === "answer") {
-      if (pc.signalingState === "have-local-offer")
-        await pc.setRemoteDescription(signal.data as RTCSessionDescriptionInit);
+      if (pc.signalingState === "have-local-offer") await pc.setRemoteDescription(signal.data as RTCSessionDescriptionInit);
     } else if (signal.type === "ice") {
-      if (pc.remoteDescription)
-        await pc
-          .addIceCandidate(signal.data as RTCIceCandidateInit)
-          .catch(() => {});
+      if (pc.remoteDescription) await pc.addIceCandidate(signal.data as RTCIceCandidateInit).catch(() => {});
       else link.pending.push(signal.data as RTCIceCandidateInit);
       return;
     }
-    for (const c of link.pending.splice(0))
-      await pc.addIceCandidate(c).catch(() => {});
+    for (const c of link.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
   }
 
   async function call(id: string) {
@@ -149,16 +135,12 @@ export function VoiceBlock({
         setPeers(r.peers);
         setError(null);
         me.current = r.peers.find((p) => p.me)?.id ?? me.current;
-        for (const s of r.signals)
-          await handle(s).catch((e) => console.error("[voice]", e));
+        for (const s of r.signals) await handle(s).catch((e) => console.error("[voice]", e));
         const others = new Set(r.peers.filter((p) => !p.me).map((p) => p.id));
         // 새로 온 사람: 내가 청할 차례면 연결을 청한다.
-        for (const id of others)
-          if (!links.current.has(id) && offerer(me.current, id) === me.current)
-            await call(id).catch((e) => console.error("[voice]", e));
+        for (const id of others) if (!links.current.has(id) && offerer(me.current, id) === me.current) await call(id).catch((e) => console.error("[voice]", e));
         // 나간 사람: 끊는다.
-        for (const id of [...links.current.keys()])
-          if (!others.has(id)) drop(id);
+        for (const id of [...links.current.keys()]) if (!others.has(id)) drop(id);
       } catch (caught) {
         if (alive) setError(caught);
       }
@@ -223,9 +205,7 @@ export function VoiceBlock({
           const talking = !p.muted && speaking[p.me ? "me" : p.id];
           return (
             <li key={p.id} className="flex w-16 flex-col items-center gap-1">
-              <span
-                className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-night text-[17px] font-semibold ${talking ? "border-marigold" : "border-line"}`}
-              >
+              <span className={`flex h-12 w-12 items-center justify-center rounded-full border-2 bg-night text-[17px] font-semibold ${talking ? "border-marigold" : "border-line"}`}>
                 {p.name.slice(0, 1) || "?"}
               </span>
               <span className="w-full truncate text-center text-[12px] text-muted">
@@ -235,9 +215,7 @@ export function VoiceBlock({
             </li>
           );
         })}
-        {joined && shown.length === 0 && (
-          <li className="text-[14px] text-muted">연결 중…</li>
-        )}
+        {joined && shown.length === 0 && <li className="text-[14px] text-muted">연결 중…</li>}
       </ul>
       <div className="mt-auto flex gap-2">
         {joined ? (
@@ -245,11 +223,7 @@ export function VoiceBlock({
             <Button tone="quiet" className="h-11 flex-1" onClick={toggleMute}>
               {muted ? "음소거 풀기" : "음소거"}
             </Button>
-            <Button
-              tone="danger"
-              className="h-11 flex-1"
-              onClick={() => hangUp()}
-            >
+            <Button tone="danger" className="h-11 flex-1" onClick={() => hangUp()}>
               나가기
             </Button>
           </>
