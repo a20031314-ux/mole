@@ -310,31 +310,48 @@ function Like({ count, on, own, onClick }: { count: number; on: boolean; own: bo
 }
 
 /** 공감 많은 의견(위에 고정, 많은 순 3개). 멤버는 눌러 요청으로. 작업실에서도 쓴다. */
-function TopList({ top, isHost, onPick }: { top: ChatState["top"]; isHost: boolean; onPick: (m: ChatMessageView) => void }) {
+function TopList({ top, isHost, onPick, onCommand }: { top: ChatState["top"]; isHost: boolean; onPick: (m: ChatMessageView) => void; onCommand?: (m: ChatMessageView) => void }) {
   if (top.length === 0) return null;
+  const line = (m: ChatState["top"][number]) => (
+    <>
+      <span className="flex w-10 shrink-0 items-center gap-1 text-[12px] tabular-nums text-marigold">
+        <Icon.agree className="h-4 w-4" />
+        {m.likes}
+      </span>
+      <span className="line-clamp-1 min-w-0 flex-1">
+        {m.ref && <span className="mr-1.5 text-[12px] text-muted">{m.ref.label} ·</span>}
+        {m.text}
+      </span>
+    </>
+  );
   return (
     <ul aria-label="공감 많은 의견" className="mx-4 mt-3 shrink-0 divide-y divide-line rounded-2xl border border-marigold px-3">
       {top.map((m) => (
         <li key={m.id}>
-          <button className="flex min-h-10 w-full items-center gap-3 py-1 text-left text-[14px]" disabled={!isHost} onClick={() => onPick(m)}>
-            <span className="flex w-10 shrink-0 items-center gap-1 text-[12px] tabular-nums text-marigold">
-              <Icon.agree className="h-4 w-4" />
-              {m.likes}
-            </span>
-            <span className="line-clamp-1 min-w-0 flex-1">
-              {m.ref && <span className="mr-1.5 text-[12px] text-muted">{m.ref.label} ·</span>}
-              {m.text}
-            </span>
-            {isHost && <span className="shrink-0 text-[13px] text-marigold">요청으로</span>}
-          </button>
+          {onCommand && isHost ? (
+            <div className="flex min-h-10 w-full items-center gap-3 py-1 text-[14px]">
+              {line(m)}
+              <button className="h-9 shrink-0 px-1 text-[13px] text-muted" onClick={() => onPick(m)}>
+                요청으로
+              </button>
+              <button className="h-9 shrink-0 rounded-full bg-marigold px-3 text-[13px] font-semibold text-night" onClick={() => onCommand(m)}>
+                명령
+              </button>
+            </div>
+          ) : (
+            <button className="flex min-h-10 w-full items-center gap-3 py-1 text-left text-[14px]" disabled={!isHost} onClick={() => onPick(m)}>
+              {line(m)}
+              {isHost && <span className="shrink-0 text-[13px] text-marigold">요청으로</span>}
+            </button>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-/** 작업실 맨 위: 공개회의실에서 공감 많은 의견. 30초마다. 없으면 아무것도 안 보인다. */
-export function TopAgreed({ cardId }: { cardId: string }) {
+/** 작업실 맨 위: 공개회의실에서 공감 많은 의견. 30초마다. 없으면 아무것도 안 보인다. onCommand를 주면 줄마다 "명령"(명령 초안으로). */
+export function TopAgreed({ cardId, onCommand }: { cardId: string; onCommand?: (m: ChatMessageView) => void }) {
   const [state, setState] = useState<ChatState | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [tick, setTick] = useState(0);
@@ -355,6 +372,7 @@ export function TopAgreed({ cardId }: { cardId: string }) {
       <TopList
         top={state.top}
         isHost={state.isHost}
+        onCommand={onCommand}
         onPick={(m) =>
           void chatApi.request(cardId, m.id).then(
             () => setTick((t) => t + 1),

@@ -5,9 +5,10 @@ import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { ideasApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
-import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
+import type { RoomRef, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { CardLookEditor } from "./CardLookEditor";
+import { Commands } from "./Commands";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { PublicChat, TopAgreed, Updates } from "./PublicProject";
@@ -49,7 +50,7 @@ const WEB_ONLY: Section[] = MAPS;
 const SIDE: Record<Space, Section | null> = { work: "chat", public: null };
 const SUB_LABEL: Record<Section, string> = {
   start: "시작",
-  tasks: "할 일",
+  tasks: "명령",
   screens: "화면",
   features: "기능",
   whole: "전체",
@@ -64,11 +65,6 @@ const SUB_LABEL: Record<Section, string> = {
 };
 const spaceOf = (s: Section): Space => (SPACES[0].sections.includes(s) ? "work" : "public");
 
-const STATUS: { id: TaskStatus; label: string }[] = [
-  { id: "todo", label: "할 일" },
-  { id: "doing", label: "진행 중" },
-  { id: "done", label: "끝냄" },
-];
 const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
 
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
@@ -202,6 +198,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
   const [asking, setAsking] = useState<RoomRef | null>(null);
   // 무대에서 "고치자"로 고른 대상 — 채팅에 건의로 붙는다.
   const [fixing, setFixing] = useState<RoomRef | null>(null);
+  const [draft, setDraft] = useState<{ text: string; from: string } | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
   // 공개회의실이 보이는 것(회의 중 · 후보 · 업데이트) — 멤버가 아닌 사람과 같은 읽기.
   const [pub, setPub] = useState<PublicView | null>(null);
@@ -383,8 +380,8 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
       {view && section === "tasks" && (
         <>
-          <TopAgreed cardId={id} />
-          <Tasks view={view} busy={busy} run={run} />
+          <TopAgreed cardId={id} onCommand={(m) => setDraft({ text: m.text, from: m.text })} />
+          <Commands view={view} busy={busy} run={run} draft={draft} onDraftUsed={() => setDraft(null)} />
         </>
       )}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
@@ -478,107 +475,6 @@ function Chat({ id, messages, onSent, onRef }: { id: string; messages: RoomMessa
 }
 
 type RunProps = { view: RoomView; busy: boolean; run: (work: () => Promise<unknown>) => void };
-
-function Tasks({ view, busy, run }: RunProps) {
-  const id = view.card.id;
-  const areas = [{ id: "", name: "공용" }, ...view.card.roles.map((r) => ({ id: r.id, name: r.name }))];
-  const [title, setTitle] = useState("");
-  const [area, setArea] = useState(view.card.roles.find((r) => r.mine)?.id ?? "");
-  const [assignee, setAssignee] = useState(view.me);
-  const areaName = (areaId: string) => areas.find((a) => a.id === areaId)?.name ?? "공용";
-
-  return (
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
-      <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
-        <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="시간표 공유 기능" />
-        <div className="flex gap-2">
-          <select className={`${inputClass} flex-1`} value={area} onChange={(e) => setArea(e.target.value)} aria-label="영역">
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <select className={`${inputClass} flex-1`} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="담당">
-            <option value="">담당 없음</option>
-            {view.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button
-          className="h-11 w-full"
-          disabled={busy || !title.trim()}
-          onClick={() =>
-            run(async () => {
-              await roomApi.addTask(id, { title, area, assignee });
-              setTitle("");
-            })
-          }
-        >
-          할 일 더하기
-        </Button>
-      </section>
-
-      {STATUS.map((status) => {
-        const tasks = view.room.tasks.filter((t) => t.status === status.id);
-        if (tasks.length === 0) return null;
-        return (
-          <section key={status.id} className="space-y-2">
-            <h3 className="text-[13px] text-muted">
-              {status.label} {tasks.length}
-            </h3>
-            <ul className="space-y-2">
-              {tasks.map((task) => (
-                <li key={task.id} className="space-y-2 rounded-2xl border border-line bg-surface p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className={`text-[15px] ${task.status === "done" ? "text-muted line-through" : ""}`}>{task.title}</p>
-                    <button aria-label="지우기" className="text-muted" disabled={busy} onClick={() => run(() => roomApi.removeTask(id, task.id))}>
-                      <Icon.close className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <p className="text-[13px] text-muted">
-                    {areaName(task.area)} · {task.assigneeName ?? "담당 없음"}
-                  </p>
-                  <div className="flex items-center gap-2 text-[12px] text-muted">
-                    <code className="min-w-0 flex-1 truncate">{task.branch}</code>
-                    <Copy text={task.branch} />
-                  </div>
-                  {task.pr && (
-                    <div className="flex gap-4 text-[13px]">
-                      <a className="text-marigold" href={task.pr.url} target="_blank" rel="noreferrer">
-                        PR #{task.pr.number} · {task.pr.state === "merged" ? "반영됨" : task.pr.state === "open" ? "열림" : "닫힘"}
-                      </a>
-                      {task.pr.preview && (
-                        <a className="text-marigold" href={task.pr.preview} target="_blank" rel="noreferrer">
-                          미리보기
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {STATUS.filter((s) => s.id !== task.status).map((s) => (
-                      <Button key={s.id} tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { status: s.id }))}>
-                        {s.label}
-                      </Button>
-                    ))}
-                    {task.assignee !== view.me && (
-                      <Button tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { assignee: view.me }))}>
-                        내가 맡기
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
 
 function Log({ view, busy, run }: RunProps) {
   const id = view.card.id;

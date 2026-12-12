@@ -1923,6 +1923,42 @@
           "admin": false
         },
         {
+          "id": "ideas.room.cmd.add",
+          "name": "room.cmd.add",
+          "label": "더하기",
+          "args": "{ id, text, title?, from?, agent?, area?, assignee? }",
+          "result": "{ task, issueUrl }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.get",
+          "name": "room.cmd.get",
+          "label": "보기",
+          "args": "{ id, taskId }",
+          "result": "{ task, items(이름), issueUrl, commentUrl }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.say",
+          "name": "room.cmd.say",
+          "label": "추가 명령",
+          "args": "{ id, taskId, text, agent? }",
+          "result": "{ item, copy?, open? }",
+          "note": "추가 명령. agent면 copy = \"@claude …\", open = 이슈 댓글 칸",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.share",
+          "name": "room.cmd.share",
+          "label": "공개회의실 업데이트에 올리기",
+          "args": "{ id, taskId }",
+          "result": "",
+          "note": "공개회의실 업데이트에 올리기(타임라인 note \"반영 · 제목\")",
+          "admin": false
+        },
+        {
           "id": "ideas.room.decide",
           "name": "room.decide",
           "label": "결정 기록",
@@ -2385,6 +2421,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/Commands.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/GroupTabs.tsx"
         },
         {
@@ -2767,9 +2807,6 @@
             "ideas.public",
             "ideas.room.messages",
             "ideas.room.say",
-            "ideas.room.task.add",
-            "ideas.room.task.remove",
-            "ideas.room.task.update",
             "ideas.room.decide",
             "ideas.room.setup",
             "ideas.room.web",
@@ -2817,6 +2854,20 @@
           "path": "src/components/ideas/CardLookEditor.tsx",
           "actions": [
             "ideas.card.look"
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.commands",
+          "label": "작업실 명령",
+          "path": "src/components/ideas/Commands.tsx",
+          "actions": [
+            "ideas.room.cmd.add",
+            "ideas.room.cmd.get",
+            "ideas.room.cmd.say",
+            "ideas.room.cmd.share",
+            "ideas.room.task.update"
           ],
           "parent": "ideas.room",
           "kind": "part"
