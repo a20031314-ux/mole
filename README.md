@@ -62,7 +62,9 @@
 
 원본 테스트도 함께 옮겨 통과를 확인했습니다(`kv`·`account`·`dmStore`·`groupStore`·`socialStore`·`presenceStore`·`profileFacts`·`countries`·`dmSeen`).
 
-**아직 안 옮긴 것(모듈 후보):** 처음엔 데이팅 앱에 필요한 것만 옮겼을 뿐, 아래는 "안 쓰기로 한 것"이 아니라 **범용 모듈로 옮길 수 있는 후보**입니다 — 학습 기능(AI 채팅·음성 통화·문제은행·첫 측정·영상 자막), 인앱 구독(RevenueCat)·포인트·광고, 음성 채팅방(Room)·1:1 영상통화·방 게임, 게시판·팔로우·이모티콘, 팀 워크스페이스, 사진 Blob 저장, 화면 14개 언어, AI 호출 표·사용량 계량, 친구 초대 보상, 의견 보내기, 업데이트 알림. 후보마다 영어앱 코드 위치·엔진에 있는 것·옮기는 정도·쓸 수 있는 업종은 [docs/MODULE-CANDIDATES.md](docs/MODULE-CANDIDATES.md). 화면 컴포넌트(`components/rooms/*`)는 학습 기능과 얽혀 있어 새로 만들었습니다.
+**결제 두 갈래:** 웹·실물·현장 서비스(수강료·회비·이용권)는 `pay`(PG — 국내 포트원 V2 + 토스페이먼츠 등 채널, 해외 Stripe), 앱(스토어 빌드) 안에서 파는 디지털 상품(구독·포인트·잠금 해제)은 `iap`(RevenueCat — Google Play 결제·App Store 인앱 결제, `src/lib/iap/`·`src/lib/server/iapStore.ts`·`/api/iap`·`/api/iap/webhook`). 둘 다 서버가 결제사에서 직접 확인한 뒤에만 지급하고, 테스트 키(포트원 테스트 채널·Stripe `sk_test_`·RevenueCat Test Store `test_`)로 돈 없이 끝까지 돈다. 스토어·PG 심사에 넣을 `/privacy`·`/terms`(환불 규정)는 켠 모듈에 맞춰 `src/lib/legal.ts`가 글을 고르고, 운영자 정보는 `brand.config.ts` `legal`.
+
+**아직 안 옮긴 것(모듈 후보):** 처음엔 데이팅 앱에 필요한 것만 옮겼을 뿐, 아래는 "안 쓰기로 한 것"이 아니라 **범용 모듈로 옮길 수 있는 후보**입니다 — 학습 기능(AI 채팅·음성 통화·문제은행·첫 측정·영상 자막), 포인트·광고(인앱 구독은 `iap`로 옮김), 음성 채팅방(Room)·1:1 영상통화·방 게임, 게시판·팔로우·이모티콘, 팀 워크스페이스, 사진 Blob 저장, 화면 14개 언어, AI 호출 표·사용량 계량, 친구 초대 보상, 의견 보내기, 업데이트 알림. 후보마다 영어앱 코드 위치·엔진에 있는 것·옮기는 정도·쓸 수 있는 업종은 [docs/MODULE-CANDIDATES.md](docs/MODULE-CANDIDATES.md). 화면 컴포넌트(`components/rooms/*`)는 학습 기능과 얽혀 있어 새로 만들었습니다.
 
 ## 새로 만든 것
 
@@ -118,7 +120,7 @@
 - **기본 가게 `main`**은 접두어가 없어 지금까지의 데이터를 그대로 씁니다.
 - 요청의 가게: 헤더 `x-tenant` → 쿼리 `t` → 서브도메인(`<가게>.TENANT_ROOT_DOMAIN`) → `main`. 없는 가게·멈춘 가게는 404 `TENANT_NOT_FOUND`.
 - 앱은 주소의 `?t=<가게>` 또는 빌드 때 `NEXT_PUBLIC_TENANT`로 가게를 정해 헤더·사진 주소에 싣습니다(`core/tenantClient.ts`).
-- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`·`pay`·`comp`·`venture`·`ideas`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
+- **모듈**: 가게마다 켜고 끄는 기능 묶음(`src/lib/modules.ts` — `dating`·`meet`·`club`·`learn`·`record`·`book`·`pay`·`iap`·`comp`·`venture`·`ideas`). 기본값은 `brand.config.ts`의 `features`, 가게 설정이 덮음. 꺼진 모듈의 탭은 사라지고 API는 403 `MODULE_OFF`(데이팅은 추천·좋아요·매칭 동작만 — 프로필은 모임도 쓰니 늘 열림).
 - **홈 화면 설치(웹앱)**: 화면이 가게 설정을 받으면 `<link rel="manifest">`·`apple-touch-icon`을 그 가게 주소로 걸고 `public/sw.js`(캐시 없는 최소 서비스 워커, 운영 빌드에서만)를 등록 → 안드로이드 크롬은 "앱 설치", 아이폰은 홈 화면에 추가하면 가게 이름·아이콘으로 설치(`src/lib/install.ts`). **`/install?t=<가게>`**는 네이버 플레이스·카톡·매장 QR에 거는 설치 안내: 앱 안 브라우저(네이버·카톡 등)면 바깥 브라우저로 다시 열기(안드로이드 크롬 intent·카톡 openExternal, iOS 네이버는 링크 복사 + Safari로 열기 단계), 크롬은 설치 버튼, Safari는 공유 → 홈 화면에 추가 단계. 앱(Capacitor) 안에서는 하지 않고, `/install`은 앱 빌드에서 뺌.
 - **가게 화면 설정**: 앱은 처음에 `GET /api/tenant`로 이름·문구·색·켠 모듈을 받아 입힘(`src/lib/tenant/client.ts`). 색은 `brand.css` 토큰 이름(`night`·`surface`·`line`·`ink`·`muted`·`marigold`·`rose`)만 바꿀 수 있음. 로고: `brand.config.ts`에 `logo: { mark, icon }`(마크 SVG·아이콘 PNG 앞부분, `src/lib/brandLogo.ts`)를 두면 PC 왼쪽 메뉴·웹 머리줄 이름 옆에 마크(`BrandMark`, 글자색으로 칠함), 아이콘 기본값도 그 PNG. 제목 글꼴(`font-serif`)은 `brand.css`의 `--font-display`가 있으면 그것(없으면 고운바탕).
 
@@ -185,6 +187,7 @@
 | `role:v1:staff` (가게별) | 직원 역할 `{id, role: manager \| staff, at, by}` 최대 100명(관리자는 가게 설정 `owners`) | 지울 때까지 |
 | `pay:v1:i:<청구>` · `pay:v1:all` · `pay:v1:mine:<계정>` · `pay:v1:lock:<청구>` (가게별) | 청구서(받는 사람·항목·금액(통화의 가장 작은 단위)·통화(없으면 원)·상태 open/paid/canceled/refunded·기한·이용권 종류·발급한 이용권·결제 시도 10개(포트원 paymentId / Stripe 세션 id)·환불용 id(Stripe PaymentIntent)·결제 시각·카드), 전체·내 청구 목록(점수 = 만든 시각), 결제 확인·환불 잠금 | 지울 때까지 / 10초 |
 | `paykeys:v1:<가게>` | 회원 결제용 가게 PG 키(상점 아이디·채널 키·**암호화한** API 비밀 키) — 운영자만 | 지울 때까지 |
+| `iap:v1:ent:<계정>` · `iap:v1:tx:<거래>` | 앱 안 결제(`iap` 모듈): RevenueCat에서 읽은 살아 있는 권한 캐시(웹훅 `/api/iap/webhook`이 오면 지움), 한 번 산 것을 지급한 거래(계정·상품·시각 — 같은 거래 두 번 지급 막기). 서비스 전체(계정 id가 하나라서) | 5분 / 400일 |
 | `tban:v1:<계정>` (가게별) | 가게 관리자가 그 가게에서만 정지 `{at, until, note}` | 정지 끝까지 |
 
 **운영자 화면 `/ops`**(키 `OPS_KEY`): 가게 만들기·고치기·멈추기, 모듈 켜기, 관리자 지정(아이디·이메일·계정 id), 가게별 회원·신고, 서비스 전체 정지.

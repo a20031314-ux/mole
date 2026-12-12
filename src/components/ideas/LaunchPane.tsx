@@ -290,13 +290,25 @@ export function LaunchPane({
                   열기
                 </a>
               )}
+              {item.state === "todo" && item.optional && (
+                <span className="text-[13px] text-muted">선택</span>
+              )}
               {item.state === "todo" &&
                 item.by === "claude" &&
                 item.path &&
-                item.path !== path && (
+                (item.path !== path || item.modules) && (
                   <button
                     className="text-[13px] text-marigold"
-                    onClick={() => setPicked(stageOfPath(item.path!))}
+                    onClick={() => {
+                      if (item.path !== path) setPicked(stageOfPath(item.path!));
+                      // 결제처럼 모듈이 정해진 줄은 그 모듈 칩을 같이 켬(이미 있는 것은 빼고).
+                      if (item.modules) {
+                        const add = item.modules.filter(
+                          (id) => !diag?.has.includes(id) && !chosen.includes(id),
+                        );
+                        if (add.length) setModules([...chosen, ...add]);
+                      }
+                    }}
                   >
                     {PATH_LABEL[item.path]}
                   </button>

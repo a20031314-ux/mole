@@ -4,6 +4,7 @@
  * 방에 저장소를 적으면 서버가 파일 목록과 몇몇 설정 파일을 읽어 지금 어느 단계인지 진단한다(roomAuto.ts runDiagnose):
  *   idea      구상 — 문서·메모뿐(코드 파일 3개 미만)          → 엔진으로 앱 뼈대 만들기
  *   building  제작 중 — 코드는 있는데 배포 주소가 없음         → 있는 코드는 두고 빠진 모듈(로그인·결제·알림…) 채우기
+ * 결제는 두 갈래(PAY_MODULES): pay = PG(웹·실물·현장 서비스), iap = 스토어 결제(앱 안 디지털 상품). 체크리스트에선 선택 줄.
  *   web       웹 서비스만 — 웹 화면이 있고 배포 주소가 있음      → Capacitor(원격 껍데기)·PWA로 감싸기
  *   app       이미 앱 — Capacitor·Expo·React Native·Flutter·Android·iOS 프로젝트가 있음 → 데모·구조도만 잇기
  * 어느 길이든 끝은 같다: 데모(배포 주소) · 구조도(roomAuto 자동) · 출시 체크리스트(launchChecklist).
@@ -32,9 +33,16 @@ export const LAUNCH_MODULES: readonly LaunchModule[] = [
   {
     id: "pay",
     label: "결제",
-    paths: ["packages/core/src/billing/", "packages/core/src/server/billing.ts", "packages/core/src/portone/", "src/lib/pay/", "src/app/api/pay/"],
-    deps: /^(stripe|@stripe\/|@tosspayments\/|@portone\/|iamport|@revenuecat\/|@paddle\/|@lemonsqueezy\/)/,
-    files: /(^|\/)(pay|payment|payments|billing|checkout|subscribe|subscription)(\/|\.|$)/i,
+    paths: ["src/lib/pay/", "src/lib/server/payStore.ts", "src/app/api/pay/", "packages/core/src/server/memberPay.ts", "packages/core/src/server/stripePay.ts", "packages/core/src/portone/"],
+    deps: /^(stripe|@stripe\/|@tosspayments\/|@portone\/|iamport|@paddle\/|@lemonsqueezy\/)/,
+    files: /(^|\/)(pay|payment|payments|billing|checkout)(\/|\.|$)/i,
+  },
+  {
+    id: "iap",
+    label: "앱 안 결제",
+    paths: ["src/lib/iap/", "src/lib/server/iapStore.ts", "src/app/api/iap/"],
+    deps: /^(@revenuecat\/|react-native-purchases|react-native-iap|expo-iap|expo-in-app-purchases|cordova-plugin-purchase|@capgo\/native-purchases)/,
+    files: /(^|\/)(iap|in-app-purchases?|subscribe|subscription|subscriptions|paywall)(\/|\.|$)/i,
   },
   {
     id: "dm",
@@ -87,6 +95,13 @@ export const LAUNCH_MODULES: readonly LaunchModule[] = [
   },
 ];
 export const MODULE_IDS = LAUNCH_MODULES.map((m) => m.id);
+
+/** 결제 모듈 둘 — pay = PG(웹·실물·현장 서비스), iap = 스토어 결제(앱 안 디지털 상품). */
+export const PAY_MODULES = ["pay", "iap"] as const;
+export const hasPayment = (d: Pick<Diagnosis, "has"> | null): boolean => Boolean(d?.has.some((id) => (PAY_MODULES as readonly string[]).includes(id)));
+
+/** 결제사 가입·키를 넣는 곳 — 앱 안 결제가 있으면 RevenueCat, 아니면 포트원(국내 PG 테스트 채널: 토스페이먼츠 등). */
+export const PAY_CONSOLE = { pay: "https://admin.portone.io", iap: "https://app.revenuecat.com" } as const;
 
 export type Diagnosis = {
   at: number;
@@ -259,6 +274,20 @@ type IssueInput = { repo: string; title: string; problem: string; diag: Diagnosi
 const moduleLines = (ids: string[]) =>
   LAUNCH_MODULES.filter((m) => ids.includes(m.id)).map((m) => `- ${m.label} (\`${m.id}\`) — 엔진 ${m.paths.map((p) => `\`${p}\``).join(" · ")}`);
 
+/** 결제 모듈을 고른 이슈에 붙는 줄 — 무엇을 파느냐로 길이 갈림(스토어 정책). */
+const PAY_LINES = (ids: string[]) =>
+  ids.some((id) => (PAY_MODULES as readonly string[]).includes(id))
+    ? [
+        "",
+        "결제 고르기",
+        "- 앱(스토어 빌드) 안에서 파는 **디지털 상품**(구독·포인트·기능 잠금 해제)은 스토어 결제가 필수 → `iap`(RevenueCat — Google Play 결제·App Store 인앱 결제를 한 SDK로, 서버가 RevenueCat REST로 권한 확인).",
+        "- **실물·현장 서비스**(수강료·회비·예약 이용권·상품 배송)와 웹 결제 → `pay`(PG — 국내는 포트원 V2 + 토스페이먼츠 등 채널, 해외는 Stripe). 서버가 결제사에서 금액·상태를 다시 확인한 뒤에만 결제됨.",
+        "- 문서·코드로 무엇을 파는지 보고 필요한 쪽만 붙인다. 파는 게 없으면 결제는 붙이지 않고 PR 설명에 그렇게 적는다.",
+        "- 처음엔 **테스트 모드**로만: 포트원 테스트 채널 키 · Stripe `sk_test_` · RevenueCat Test Store 키(`test_…`). 실제 키는 넣지 않는다.",
+        "- 결제 화면 옆에 이용약관(환불 규정 포함)·개인정보 처리방침 링크(PG 가입 심사와 스토어 심사가 본다), 앱 안 결제가 있으면 \"구매 복원\" 버튼.",
+      ]
+    : [];
+
 const SHELL_LINES = (input: IssueInput) => {
   const appId = input.diag.appId || suggestAppId(input.repo);
   return [
@@ -296,6 +325,7 @@ export function launchIssue(path: Exclude<LaunchPath, "connect">, input: IssueIn
         "",
         "켤 모듈",
         ...(input.modules.length ? moduleLines(input.modules) : ["- (문서를 보고 필요한 것만)"]),
+        ...PAY_LINES(input.modules),
         "",
         "앱 껍데기",
         ...SHELL_LINES(input),
@@ -316,6 +346,7 @@ export function launchIssue(path: Exclude<LaunchPath, "connect">, input: IssueIn
         "",
         "붙일 모듈",
         ...moduleLines(input.modules),
+        ...PAY_LINES(input.modules),
         "",
         "방법",
         `- \`.engine/\`(${ENGINE_REPO})이 있으면 위 경로의 코드를 이 저장소 구조·기술에 맞게 옮긴다(저장소·인증 방식이 다르면 이 앱 쪽에 맞춘다). 없으면 같은 기능을 이 앱의 방식으로 만든다.`,
@@ -344,7 +375,18 @@ export function launchIssue(path: Exclude<LaunchPath, "connect">, input: IssueIn
 
 /** 체크리스트 한 줄. by: auto = 서비스가 알아서 · claude = @claude 이슈로 · you = 사람 계정이 필요. */
 export type CheckState = "done" | "todo";
-export type CheckItem = { id: string; label: string; state: CheckState; by: "auto" | "claude" | "you"; link: string; path: LaunchPath | null };
+export type CheckItem = {
+  id: string;
+  label: string;
+  state: CheckState;
+  by: "auto" | "claude" | "you";
+  link: string;
+  path: LaunchPath | null;
+  /** 파는 게 없는 앱은 없어도 출시할 수 있음(결제) — 진행 수에서 남은 것으로 세지 않음. */
+  optional?: boolean;
+  /** 이 줄의 길을 열 때 같이 고를 모듈(결제 → pay·iap). */
+  modules?: string[];
+};
 
 type ChecklistInput = { repo: string; repoOk: boolean; demoUrl: string; hasStructure: boolean; diag: Diagnosis | null };
 
@@ -358,6 +400,8 @@ export function launchChecklist(input: ChecklistInput): CheckItem[] {
     item("repo", "저장소", input.repoOk, "auto"),
     item("code", "앱 코드", hasApp, "claude", "", "scaffold"),
     item("login", "로그인", Boolean(d?.has.includes("account")), "claude", "", hasApp ? "modules" : "scaffold"),
+    { ...item("pay", "결제", hasPayment(d), "claude", "", hasApp ? "modules" : "scaffold"), optional: true, modules: [...PAY_MODULES] },
+    ...(hasPayment(d) ? [item("payKeys", "결제사 가입·테스트 키", false, "you", d?.has.includes("iap") ? PAY_CONSOLE.iap : PAY_CONSOLE.pay)] : []),
     item("deploy", "배포(데모)", Boolean(input.demoUrl), "you", `https://vercel.com/new/import?s=${encodeURIComponent(gh)}`),
     item("structure", "구조도", input.hasStructure, "auto"),
     item("shell", "앱 껍데기", Boolean(d?.native), "claude", "", hasApp ? "wrap" : "scaffold"),
@@ -368,9 +412,10 @@ export function launchChecklist(input: ChecklistInput): CheckItem[] {
   ];
 }
 
-/** 체크리스트에서 사람이 할 것을 빼고 끝난 수 / 전체. */
+/** 끝난 수 / 전체 — 선택 줄(결제)은 끝났을 때만 셈. */
 export function checklistProgress(items: CheckItem[]): { done: number; total: number } {
-  return { done: items.filter((i) => i.state === "done").length, total: items.length };
+  const counted = items.filter((i) => !i.optional || i.state === "done");
+  return { done: counted.filter((i) => i.state === "done").length, total: counted.length };
 }
 
 /** 지금 단계 — 진단 뒤에 데모 주소가 생긴 웹 프로젝트는 웹만으로(서버 진단을 다시 기다리지 않음). */

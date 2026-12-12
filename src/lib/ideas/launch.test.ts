@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appIdOf, defaultModules, diagnose, launchChecklist, launchIssue, stageNow, suggestAppId } from "./launch.ts";
+import { appIdOf, defaultModules, diagnose, checklistProgress, launchChecklist, launchIssue, stageNow, suggestAppId } from "./launch.ts";
 
 const pkg = (deps: Record<string, string>) => JSON.stringify({ dependencies: deps });
 
@@ -85,5 +85,35 @@ test("출시 체크리스트: 진단·방 상태로 자동, 사람 계정이 필
     hasStructure: true,
     diag: diagnose({ paths: ["capacitor.config.ts", "src/app/privacy/page.tsx", "src/app/login/page.tsx", "a.ts", "b.ts"], files: { "capacitor.config.ts": "appId: 'com.team.app'" }, demoUrl: "https://a.app" }),
   });
-  assert.deepEqual(app.filter((i) => i.state === "todo").map((i) => i.id), ["store"]);
+  assert.deepEqual(app.filter((i) => i.state === "todo").map((i) => i.id), ["pay", "store"]);
+  // 결제는 선택 줄 — 없어도 진행 수에서 남은 것으로 세지 않음
+  assert.equal(app.find((i) => i.id === "pay")?.optional, true);
+  assert.deepEqual(checklistProgress(app), { done: app.length - 2, total: app.length - 1 });
+});
+
+test("결제: PG(pay)와 스토어 결제(iap)를 따로 알아보고, 있으면 결제사 키 줄(사람)", () => {
+  const web = diagnose({ paths: ["src/app/page.tsx", "src/app/checkout/page.tsx", "a.ts"], files: { "package.json": pkg({ next: "16", "@tosspayments/tosspayments-sdk": "2" }) }, demoUrl: "" });
+  assert.deepEqual(web.has.filter((id) => id === "pay" || id === "iap"), ["pay"]);
+  const store = diagnose({ paths: ["capacitor.config.ts", "a.ts", "b.ts", "c.ts"], files: { "package.json": pkg({ "@capacitor/core": "8", "@revenuecat/purchases-capacitor": "15" }) }, demoUrl: "" });
+  assert.deepEqual(store.has.filter((id) => id === "pay" || id === "iap"), ["iap"]);
+  const items = launchChecklist({ repo: "team/app", repoOk: true, demoUrl: "", hasStructure: false, diag: store });
+  const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+  assert.equal(byId.pay.state, "done");
+  assert.equal(byId.payKeys.by, "you");
+  assert.equal(byId.payKeys.link, "https://app.revenuecat.com");
+  // 결제가 없으면 키 줄도 없고, 결제 줄을 누르면 pay·iap 칩을 같이 켬
+  const none = launchChecklist({ repo: "team/app", repoOk: true, demoUrl: "", hasStructure: false, diag: web });
+  assert.equal(none.find((i) => i.id === "payKeys")?.link, "https://admin.portone.io");
+  const bare = launchChecklist({ repo: "team/app", repoOk: true, demoUrl: "", hasStructure: false, diag: diagnose({ paths: ["a.ts", "b.ts", "c.ts"], files: {}, demoUrl: "" }) });
+  assert.equal(bare.some((i) => i.id === "payKeys"), false);
+  assert.deepEqual(bare.find((i) => i.id === "pay")?.modules, ["pay", "iap"]);
+});
+
+test("결제를 고른 이슈엔 디지털(iap)·실물(pay) 고르기와 테스트 모드 줄", () => {
+  const diag = diagnose({ paths: ["a.ts", "b.ts", "c.ts"], files: {}, demoUrl: "" });
+  const body = launchIssue("modules", { repo: "team/app", title: "앱", problem: "", diag, demoUrl: "", modules: ["pay", "iap"] }).body;
+  assert.ok(body.includes("src/lib/iap/"));
+  assert.ok(body.includes("결제 고르기"));
+  assert.ok(body.includes("RevenueCat Test Store"));
+  assert.ok(!launchIssue("modules", { repo: "team/app", title: "앱", problem: "", diag, demoUrl: "", modules: ["push"] }).body.includes("결제 고르기"));
 });

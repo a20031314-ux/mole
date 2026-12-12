@@ -111,3 +111,13 @@
 | 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
 |---|---|---|---|---|---|---|---|
 | `GITHUB_TOKEN` | 직접 발급(비밀) | 선택 | 모듈 ideas | 키 시트·환경 변수 | 아이디어 프로젝트 방 저장소 자동 준비(데모 주소 찾기·구조도 만들기)에서 비공개 저장소 읽기. 읽기 전용 토큰 | 공개 저장소만 읽음(시간당 60번), 비공개 저장소는 "저장소를 읽을 수 없음" | [GitHub → Settings → Developer settings → Fine-grained tokens(Contents·Metadata·Deployments 읽기)](https://github.com/settings/personal-access-tokens/new) · `github_pat_… 또는 ghp_…` |
+
+## 앱 안 결제
+
+| 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
+|---|---|---|---|---|---|---|---|
+| `IAP_REVENUECAT_SECRET_KEY` | 직접 발급(비밀) | 기능 | 모듈 iap | 키 시트·환경 변수 | 앱 안 결제(iap 모듈): 서버가 RevenueCat에서 계정의 구독 권한·한 번 산 것을 직접 확인하는 비밀 키 | 앱 안 결제 권한을 알 수 없음(아무것도 지급하지 않음) | [RevenueCat 대시보드 → Project settings → API keys → Secret API key(v1)](https://app.revenuecat.com) · `sk_…` · 비용: RevenueCat 요금(revenuecat.com/pricing — 작은 매출까지 무료, 넘으면 매출 비율, 구매자 계정) + 스토어 수수료(Play·App Store) |
+| `IAP_REVENUECAT_WEBHOOK_AUTH` | 자동 생성 | 선택 | 모듈 iap | 키 시트·환경 변수 | RevenueCat 웹훅(/api/iap/webhook) Authorization 헤더 값 — 대시보드 웹훅 설정에 같은 값 | 웹훅을 받지 않음(권한 캐시 5분 뒤 새로 읽음) | 무작위 24바이트 |
+| `NEXT_PUBLIC_IAP_REVENUECAT_ANDROID_KEY` | 직접 발급(공개) | 기능 | 모듈 iap | 환경 변수 | 안드로이드 앱에 싣는 RevenueCat 공개 SDK 키(Test Store 키 test_…면 가짜 결제) | 안드로이드 앱 안 결제 숨김 | [RevenueCat 대시보드 → Apps → Play Store 앱(또는 Test Store) → Public API key](https://app.revenuecat.com) · `goog_… / test_…` · 빌드 때 앱에 박힘 — 바꾸면 앱을 다시 빌드 |
+| `NEXT_PUBLIC_IAP_REVENUECAT_IOS_KEY` | 직접 발급(공개) | 선택 | 모듈 iap | 환경 변수 | iOS 앱에 싣는 RevenueCat 공개 SDK 키(Test Store 키 test_…면 가짜 결제) | iOS 앱 안 결제 숨김 | [RevenueCat 대시보드 → Apps → App Store 앱(또는 Test Store) → Public API key](https://app.revenuecat.com) · `appl_… / test_…` · 빌드 때 앱에 박힘 — 바꾸면 앱을 다시 빌드 |
+| `IAP_REVENUECAT_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 iap | 환경 변수 | 가짜 RevenueCat 서버 주소 | 실제 API |  |
