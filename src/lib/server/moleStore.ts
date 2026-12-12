@@ -8,6 +8,7 @@ import {
   eventsOf,
   holdingsOf,
   lastClosed,
+  perUnitCredits,
   settle,
   sumUnits,
   type Clean,
@@ -70,9 +71,12 @@ export async function moleState(card: string): Promise<MoleState> {
   return { policy, events, settlements, holdings: holdingsOf(settlements, events), pending: sumUnits(events, lastClosed(settlements)) };
 }
 
-/** 프로필용: 카드마다 그 사람의 mole(켠 카드만) · 지난 정산 몫 · 받은 합(원). */
-export async function molesOf(account: string, cards: string[]): Promise<Map<string, { units: number; lastWon: number; lastMonth: string; paidWon: number }>> {
-  const out = new Map<string, { units: number; lastWon: number; lastMonth: string; paidWon: number }>();
+/** 프로필용 한 프로젝트: 가진 mole · 지난 정산 몫·달 · 받은 합(원) · 지난 정산의 1 mole 값(크레딧, 프로젝트끼리 비교). */
+export type MoleHeld = { units: number; lastWon: number; lastMonth: string; paidWon: number; unitCredits: number };
+
+/** 프로필용: 카드마다 그 사람의 mole(켠 카드만). */
+export async function molesOf(account: string, cards: string[]): Promise<Map<string, MoleHeld>> {
+  const out = new Map<string, MoleHeld>();
   if (cards.length === 0) return out;
   const [policies, grants, settles, rooms, meetings] = await Promise.all([
     Promise.all(cards.map(readPolicy)),
@@ -86,7 +90,7 @@ export async function molesOf(account: string, cards: string[]): Promise<Map<str
     const events = eventsOf(policies[i].rates, rooms[i]?.timeline ?? [], meetings[i], grants[i]);
     const units = holdingsOf(settles[i], events)[account] ?? 0;
     const mine = settles[i].map((s) => s.rows.find((r) => r.account === account)?.won ?? 0);
-    out.set(card, { units, lastWon: mine[0] ?? 0, lastMonth: settles[i][0]?.month ?? "", paidWon: mine.reduce((n, x) => n + x, 0) });
+    out.set(card, { units, lastWon: mine[0] ?? 0, lastMonth: settles[i][0]?.month ?? "", paidWon: mine.reduce((n, x) => n + x, 0), unitCredits: perUnitCredits(settles[i][0]?.perUnit ?? 0) });
   });
   return out;
 }

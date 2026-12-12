@@ -9,8 +9,9 @@ const call = <T>(action: string, body: Record<string, unknown> = {}) => postActi
 export type PortfolioHead = { name: string; skills: string[]; own: boolean; handle: string; web: boolean; contact: boolean };
 export type PortfolioRecord = { rows: RecordRow[]; totals: RecordTotals };
 /** mole(기여 지분) — 켠 프로젝트만. 금액은 주인에게만(남에게는 0). */
-export type MoleCard = { units: number; lastWon: number; lastMonth: string; paidWon: number };
-export type PortfolioMoles = { total: number; projects: number; cards: Record<string, MoleCard> };
+export type MoleCard = { units: number; lastWon: number; lastMonth: string; paidWon: number; unitCredits: number };
+/** score = 돈과 무관한 서비스 전체 기여 점수(lib/ideas/mole.ts contributionScore). */
+export type PortfolioMoles = { score: number; total: number; projects: number; cards: Record<string, MoleCard> };
 export type VisitView = { id: string; name: string; at: number };
 export type ContactView = { id: string; from: string; name: string; text: string; reach: string; at: number };
 

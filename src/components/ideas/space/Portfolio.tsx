@@ -41,9 +41,18 @@ export function RecordList({
   if (record.rows.length === 0) return null;
   return (
     <section aria-label="이력" className="space-y-3 px-4 pb-4">
-      {moles && moles.total > 0 && (
-        <p className="text-[15px]">
-          <b className="font-semibold"><MoleAmount n={moles.total} /></b> <span className="text-muted">· {moles.projects}개 프로젝트</span>
+      {moles && (moles.score > 0 || moles.total > 0) && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+          {moles.score > 0 && (
+            <span>
+              <span className="text-muted">기여 점수</span> <b className="font-semibold">{moles.score.toLocaleString("ko-KR")}</b>
+            </span>
+          )}
+          {moles.total > 0 && (
+            <span>
+              <b className="font-semibold"><MoleAmount n={moles.total} /></b> <span className="text-muted">· {moles.projects}개 프로젝트</span>
+            </span>
+          )}
         </p>
       )}
       {chips.length > 0 && (
@@ -70,8 +79,9 @@ export function RecordList({
               {moles?.cards[r.id] && (
                 <button className="shrink-0 text-right" onClick={() => setHistory({ card: r.id, title: r.title })}>
                   <span className="block rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold"><MoleAmount n={moles.cards[r.id].units} /></span>
+                  {moles.cards[r.id].unitCredits > 0 && <span className="block pt-0.5 text-[11px] text-muted">1 mole {moles.cards[r.id].unitCredits.toLocaleString("ko-KR")} 크레딧</span>}
                   {own && moles.cards[r.id].lastMonth && (
-                    <span className="block pt-0.5 text-[11px] text-muted">
+                    <span className="block text-[11px] text-muted">
                       {moles.cards[r.id].lastMonth} {wonLabel(moles.cards[r.id].lastWon)}
                     </span>
                   )}

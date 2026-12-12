@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { MOLE_KINDS, MOLE_KIND_NAMES, MOLE_LIMITS, wonLabel, type MoleRates, type Settlement } from "@/lib/ideas/mole";
+import { MOLE_KINDS, MOLE_KIND_NAMES, MOLE_LIMITS, perUnitCredits, wonLabel, type MoleRates, type Settlement } from "@/lib/ideas/mole";
 import { moleApi, type MoleCardView, type MoleHistory } from "@/lib/ideas/moleClient";
 import { Button, Chip, ErrorLine, Field, Sheet, inputClass } from "../ui";
 
@@ -199,7 +199,7 @@ function Settlements({ rows, people, me, owner }: { rows: Settlement[]; people: 
           <li key={s.month} className="px-4 py-3 text-[14px]">
             <button className="flex w-full items-center gap-3 text-left" onClick={() => setOpen(open === s.month ? null : s.month)}>
               <span className="flex-1">{s.month}</span>
-              <span className="text-[12px] text-muted">1 mole {wonLabel(s.perUnit)}</span>
+              <span className="text-[12px] text-muted">1 mole {perUnitCredits(s.perUnit).toLocaleString("ko-KR")} 크레딧</span>
               {mine && <span className="font-semibold">{wonLabel(mine.won)}</span>}
             </button>
             {open === s.month && (

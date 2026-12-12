@@ -6,7 +6,9 @@
  * - mole은 기여로만 생긴다. 사기·팔기·넘기기는 없다(그런 동작을 만들지 않는다) — 투자상품·가상자산이 되지 않게.
  * - 쌓이는 곳: 방 타임라인(합침·할 일·결정)·회의 기록(참여)·직접 주기. 정산할 때마다 그때까지의 것을 닫아 정산 기록에 고정한다
  *   (타임라인은 최근 500줄만 남으므로, 닫은 뒤의 것만 다시 센다).
- * - 달마다 정산: 그달 매출 × 기여자 몫 % = 나눌 돈, ÷ 전체 mole = 1 mole 값, 사람마다 가진 mole만큼(원 단위 내림).
+ * - 1 mole 값은 아무도 정하지 않는다 — 달마다 계산: 그달 매출 × 기여자 몫 % ÷ 전체 mole, 사람마다 가진 mole만큼(원 단위 내림).
+ *   mole은 프로젝트마다 따로(주식처럼 프로젝트마다 값이 다름). 비교용으로 1 mole 값을 크레딧으로도 보인다.
+ * - 몫 %를 내려도 소급하지 않는다: mole마다 받을 때(정산으로 닫힐 때)의 %를 기억하고, 그 뒤 몫이 올라가면 높은 쪽을 쓴다.
  * - 지급: 기본은 크레딧(1크레딧 = ₩10, 사람 지갑). 현금 지급(3.3% 원천징수 계산, 돈은 프로젝트 계좌에서 보냄 — 기록만)은
  *   운영자가 서버에서 허락해야(MOLE_CASH_PAYOUT=1) 고를 수 있고 기본은 꺼짐.
  */
@@ -41,6 +43,8 @@ export type SettleRow = {
   earned: number;
   /** 이번 정산 때 가진 mole(누적). */
   units: number;
+  /** 가진 mole을 받을 때의 기여자 몫 %별로(키 = %). 몫을 내려도 이미 받은 mole은 그때 % 그대로. 예전 기록에는 없음(= 그 정산의 share). */
+  byShare?: Record<string, number>;
   /** 몫(원). */
   won: number;
   /** 크레딧 지급이면 넣은 크레딧. */
@@ -75,8 +79,8 @@ export const WON_PER_CREDIT = 10;
 export const MOLE_TERMS = [
   "mole(기여 지분)은 프로젝트에 기여해서만 받습니다. 돈으로 살 수 없고, 다른 사람에게 넘기거나 팔 수 없으며, 거래소나 회원 사이 거래도 없습니다.",
   "mole은 그 프로젝트 수익 정산에서 내 몫을 정하는 기여 기록일 뿐, 회사 지분·투자상품·가상자산이 아니며 원금이나 수익을 보장하지 않습니다.",
-  "기여자 몫(수익의 %)·기여마다 주는 mole·직접 주기는 그 프로젝트를 만든 사람이 정하고, 바꾼 규칙은 다음 정산부터 적용됩니다. 이미 끝난 정산은 바꾸지 않습니다.",
-  "정산 금액은 서비스 크레딧으로 지급합니다(1크레딧 = 10원, 현금으로 바꿀 수 없음). 현금 지급을 열면 사업소득 원천징수(3.3%)를 뗀 금액을 지급하며, 이때 본인 확인과 지급 정보가 필요합니다.",
+  "1 mole의 값은 누구도 정하지 않고 달마다 그 프로젝트 매출 × 기여자 몫 ÷ 전체 mole로 계산됩니다. 기여자 몫·기여마다 주는 mole·직접 주기는 프로젝트를 만든 사람이 정하며, 몫을 내려도 이미 받은 mole에는 받을 때의 몫이 그대로 적용됩니다. 이미 끝난 정산은 바꾸지 않습니다.",
+  "정산 금액은 서비스 크레딧으로 지급합니다(1크레딧 = 10원, 현금으로 바꿀 수 없음). 받은 크레딧은 서비스 안 기능에만 씁니다. 현금 지급을 열면 사업소득 원천징수(3.3%)를 뗀 금액을 지급하며, 이때 본인 확인과 지급 정보가 필요합니다.",
   "올리는 자료는 내가 만든 것이거나 쓸 권리가 있는 것이어야 합니다. 남의 저작물(강의 슬라이드·시험 원본 등)을 올린 기여는 mole을 받지 못하고, 이미 받은 mole은 되돌릴 수 있습니다.",
 ] as const;
 
@@ -182,7 +186,8 @@ export function withholding(won: number): number {
 
 /**
  * 한 달 정산표. 지난 정산의 누적 + 이번에 닫는 것(closedUntil까지) = 이번 정산의 mole.
- * 몫 = floor(나눌 돈 × 내 mole ÷ 전체 mole) — 끝전은 나누지 않는다(합 ≤ 나눌 돈).
+ * 몫 = floor(매출 × Σ(내 mole × 그 mole의 %) ÷ 100 ÷ 전체 mole) — 몫이 한 번도 안 바뀌었으면 매출 × % × 내 mole ÷ 전체 mole.
+ * 나눌 돈(pool) = 몫의 합(끝전은 나누지 않음).
  */
 export function settle(input: {
   month: string;
@@ -200,22 +205,41 @@ export function settle(input: {
   if (settlements.some((s) => s.month === month)) return { ok: false, error: "ALREADY_SETTLED" };
   if (settlements[0] && month < settlements[0].month) return { ok: false, error: "OLD_MONTH" };
   const earned = sumUnits(events, lastClosed(settlements), closedUntil);
-  const units: Record<string, number> = {};
-  for (const r of settlements[0]?.rows ?? []) units[r.account] = r.units;
-  for (const [account, n] of Object.entries(earned)) units[account] = (units[account] ?? 0) + n;
-  const totalUnits = Object.values(units).reduce((n, x) => n + x, 0);
+  // 사람마다 %별 mole: 지난 정산 누적 + 이번에 닫는 것은 지금 %.
+  const buckets: Record<string, Record<string, number>> = {};
+  const add = (account: string, share: number, n: number) => {
+    const b = (buckets[account] ??= {});
+    b[share] = (b[share] ?? 0) + n;
+  };
+  for (const r of settlements[0]?.rows ?? []) for (const [sh, n] of Object.entries(r.byShare ?? { [settlements[0].share]: r.units })) add(r.account, Number(sh), n);
+  for (const [account, n] of Object.entries(earned)) add(account, policy.share, n);
+  const unitsOf = (b: Record<string, number>) => Object.values(b).reduce((n, x) => n + x, 0);
+  const totalUnits = Object.values(buckets).reduce((n, b) => n + unitsOf(b), 0);
   if (totalUnits === 0) return { ok: false, error: "NO_MOLE" };
-  const pool = Math.floor((revenue * policy.share) / 100);
-  const rows: SettleRow[] = Object.entries(units)
-    .filter(([, n]) => n > 0)
-    .map(([account, n]) => {
-      const won = Math.floor((pool * n) / totalUnits);
-      const cash = policy.payout === "cash";
+  // 받을 때 %와 지금 % 중 높은 쪽.
+  const weight = (b: Record<string, number>) => Object.entries(b).reduce((n, [sh, u]) => n + u * Math.max(Number(sh), policy.share), 0);
+  const cash = policy.payout === "cash";
+  const rows: SettleRow[] = Object.entries(buckets)
+    .filter(([, b]) => unitsOf(b) > 0)
+    .map(([account, b]) => {
+      const won = Math.floor((revenue * weight(b)) / 100 / totalUnits);
       const tax = cash ? withholding(won) : 0;
-      return { account, earned: earned[account] ?? 0, units: n, won, credits: cash ? 0 : Math.floor(won / WON_PER_CREDIT), tax, net: cash ? won - tax : 0 };
+      return { account, earned: earned[account] ?? 0, units: unitsOf(b), byShare: b, won, credits: cash ? 0 : Math.floor(won / WON_PER_CREDIT), tax, net: cash ? won - tax : 0 };
     })
     .sort((a, b) => b.units - a.units || a.account.localeCompare(b.account));
+  const pool = rows.reduce((n, r) => n + r.won, 0);
   return { ok: true, value: { month, revenue, share: policy.share, pool, totalUnits, perUnit: pool / totalUnits, payout: policy.payout, closedUntil, rows, by, at: now } };
+}
+
+/** 1 mole 값(원) → 크레딧(프로젝트끼리 비교용, 소수 한 자리). */
+export const perUnitCredits = (perUnit: number) => Math.round((perUnit / WON_PER_CREDIT) * 10) / 10;
+
+/**
+ * 서비스 전체 기여 점수 — 돈과 무관, 프로젝트를 넘어 합친다(프로필). mole과 달리 프로젝트 규칙이 아니라 고정 무게.
+ * 합친 PR 3 · 끝낸 할 일 1 · 결정 1 · 회의 참여 1 · 맡은 화면 1 · 데모 2 · 아이디어 글 1.
+ */
+export function contributionScore(t: { merges: number; tasks: number; decisions: number; meetings: number; screens: number; demos: number; ideas: number }): number {
+  return t.merges * 3 + t.tasks + t.decisions + t.meetings + t.screens + t.demos * 2 + t.ideas;
 }
 
 /** 화면 표시: `🐾 37 mole`. 단위 없이 숫자만 쓰지 않는다. */
