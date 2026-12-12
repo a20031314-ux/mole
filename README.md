@@ -395,7 +395,7 @@ npx cap open android       # Android Studio에서 서명·번들
 ## 폴더
 
 ```
-brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능·로고 (화이트라벨)
+brand.config.ts                         앱 이름·앱 id·첫 화면 문구·켤 기능 (화이트라벨)
 packages/core/src/                      공용 코어 — 계정·메시지·단체방·차단신고·인증·정지·저장소·라우트 (docs/CORE.md)
 src/
   brand.css                             색·제목 글꼴(--font-display, 선택)
