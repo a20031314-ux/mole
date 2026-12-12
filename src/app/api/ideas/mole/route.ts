@@ -32,6 +32,7 @@ import { readRecord } from "@/lib/server/portfolioStore";
 import { listTenants, readTenant, isTenantOwner } from "@community/core/server/tenantStore.ts";
 import { linkSource, readRevenue, readSource, recentRevenue, unlinkSource } from "@/lib/server/moleRevenueStore";
 import { readCard } from "@/lib/server/ideasStore";
+import { markSeen } from "@/lib/server/workbenchStore";
 import { addGrant, bumpReputation, cashAllowed, listJobs, moleState, newJobId, noteHolder, readPolicy, readReputation, runSettlement, saveClaim, saveJob, writePolicy } from "@/lib/server/moleStore";
 
 /**
@@ -198,6 +199,8 @@ async function handlePOST(request: NextRequest) {
             : ({ ok: false, error: "JOB_CLOSED" } as const);
     if (!next.ok) return fail(next.error);
     await saveJob(card.id, next.value);
+    // 구경하던 사람이 입찰에 지원하면 상태창의 "참여"로 센다.
+    if (action === "bid" && !members.includes(me)) await markSeen(card.id, me, "helper", true, now);
     if (action === "offer.answer" && next.value.status === "assigned") await bumpReputation(me, { picked: 1 });
     if (action === "bid" && !job.bids.some((b) => b.account === me)) {
       const name = (await namesOf([me])).get(me) ?? "누군가";

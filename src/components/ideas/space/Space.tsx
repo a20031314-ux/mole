@@ -10,12 +10,21 @@ import { VoiceBlock } from "./Voice";
 import { TeamTime } from "../time/TeamTime";
 import { DesignEditor, DesignView } from "./Design";
 import { starterDesign, type DesignNode } from "@/lib/ideas/design";
+import { AGENT_KINDS, workflowOf } from "@/lib/ideas/space";
+import { CoordinatorBlock, OutputsBlock, StatusBlock, StatusRow, ThreadBlock, ThreadsBlock } from "./Agent";
+import { WorkflowSheet, TemplateSheet } from "./Workflow";
+import { workbenchApi } from "@/lib/ideas/workbenchClient";
+import { JobsPane } from "../JobsPane";
+import { readCachedAccount } from "@community/core/account/session.ts";
+import type { ProjectStatus } from "@/lib/ideas/workbench";
 
 /**
  * 방 "공간" 칸 — 프로젝트마다 자유롭게 꾸미는 워크스페이스(lib/ideas/space.ts).
  *   위: 페이지 칩 · ✦ 만들기(에이전트에게 말하기) · 편집
  *   가운데: 블록(넓은 화면 2열, half 둘이 한 줄)
- *   편집: 블록 더하기·빼기·옮기기·이름·크기·색·높이·코드, 페이지 이름·더하기·빼기, 기록(예전 판·기본 템플릿)으로 되돌리기
+ *   편집: 블록 더하기·빼기·옮기기·이름·크기·색·높이·코드, 페이지 이름·더하기·빼기, 기록(예전 판·기본 템플릿)으로 되돌리기,
+ *         작업 방식(역할·묻기·저절로 스레드 — 배치와 같은 문서), 템플릿(내 작업 형태로 저장·다른 프로젝트에 씌우기)
+ *   에이전트 블록(상태창·코디네이터·스레드 목록·스레드·결과물)은 Agent.tsx — 엔진 /api/ideas/workbench 하나만 쓴다.
  * 저장하면 모든 멤버 화면이 5초 안에 바뀐다(배포 없이 프로젝트 데이터).
  */
 
@@ -24,7 +33,7 @@ const HEIGHT: Record<BlockHeight, string> = {
   2: "h-[300px]",
   3: "h-[460px]",
 };
-const EXAMPLES = ["보이스룸 회의실 만들어줘", "데일리 스탠드업 페이지", "팀 투표 만들어줘", "출시 준비 페이지"];
+const EXAMPLES = ["칸반 보드 만들어줘", "회의록 페이지", "입찰 보드 만들어줘", "보이스룸 회의실 만들어줘", "출시 준비 페이지"];
 const PROFILE_EXAMPLES = ["포트폴리오 페이지 만들어줘", "내 작업물 갤러리", "커피챗 신청 받기"];
 const STARTER_CODE = `<div style="padding:12px">
   <button id="b" style="background:var(--marigold);color:var(--night);border:0;border-radius:10px;padding:10px 16px;font-size:15px">+1</button>
@@ -74,6 +83,9 @@ export function SpacePane({
   const [stale, setStale] = useState(false);
   const [making, setMaking] = useState(false);
   const [history, setHistory] = useState(false);
+  const [workflowOpen, setWorkflowOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [visitorStatus, setVisitorStatus] = useState<ProjectStatus | null>(null);
   /** 캔버스로 그리는 중인 블록. */
   const [drawing, setDrawing] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -105,6 +117,18 @@ export function SpacePane({
     }, setError);
   }, [cardId, visitor]);
   useEffect(load, [load]);
+
+  // 구경하는 사람(프로젝트 공개 공간) — 상태창의 "구경 n명"에 세고, 상태창은 숫자만 받는다.
+  useEffect(() => {
+    if (!visitor || profile) return;
+    const tick = () => {
+      workbenchApi.seen(cardId, false).catch(() => {});
+      workbenchApi.status([cardId]).then((r) => setVisitorStatus(r.status[cardId] ?? null), () => {});
+    };
+    tick();
+    const timer = setInterval(tick, 10_000);
+    return () => clearInterval(timer);
+  }, [cardId, visitor, profile]);
 
   // 실시간 맞춤: 5초마다 판(at)만 보고, 바뀌었으면 다시 읽는다. 편집 중이면 덮지 않고 알린다.
   const at = view?.space.at;
@@ -189,7 +213,7 @@ export function SpacePane({
           size: "full",
           tone: "plain",
           share: "members",
-          h: kind === "shortcut" ? 1 : 2,
+          h: kind === "shortcut" || kind === "status" ? 1 : kind === "coordinator" || kind === "threads" || kind === "thread" ? 3 : 2,
           ...(kind === "shortcut" ? { target: "tasks" as const } : {}),
           ...(kind === "custom" ? { html: STARTER_CODE } : {}),
           ...(kind === "design" ? { design: starterDesign(rid) } : {}),
@@ -271,6 +295,14 @@ export function SpacePane({
           >
             {space.visibility === "public" ? "공개 공간" : "비공개 공간"}
           </Button>
+          {!profile && (
+            <Button tone="quiet" className="h-10 px-3 text-[13px]" onClick={() => setWorkflowOpen(true)}>
+              작업 방식
+            </Button>
+          )}
+          <Button tone="quiet" className="h-10 px-3 text-[13px]" onClick={() => setTemplatesOpen(true)}>
+            템플릿
+          </Button>
           <Button tone="quiet" className="h-10 px-3 text-[13px]" onClick={() => setHistory(true)}>
             기록
           </Button>
@@ -316,7 +348,7 @@ export function SpacePane({
               />
             ) : (
               <>
-                {b.kind !== "shortcut" && (
+                {b.kind !== "shortcut" && b.kind !== "status" && (
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <h3 className="text-[15px] font-semibold">{b.title}</h3>
                     {b.kind === "design" && !visitor && (
@@ -326,7 +358,13 @@ export function SpacePane({
                     )}
                   </div>
                 )}
-                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" || b.kind === "status" || b.kind === "jobs" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                  {b.kind === "status" && (visitor ? visitorStatus && <StatusRow status={visitorStatus} /> : <StatusBlock cardId={cardId} />)}
+                  {b.kind === "coordinator" && !visitor && <CoordinatorBlock cardId={cardId} />}
+                  {b.kind === "threads" && !visitor && <ThreadsBlock cardId={cardId} />}
+                  {b.kind === "thread" && !visitor && <ThreadBlock cardId={cardId} />}
+                  {b.kind === "outputs" && !visitor && <OutputsBlock cardId={cardId} />}
+                  {b.kind === "jobs" && <JobsPane cardId={cardId} me={readCachedAccount()?.id ?? ""} />}
                   {b.kind === "design" && b.design && <DesignView node={b.design} />}
                   {b.kind === "voice" && <VoiceBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "team" && !visitor && <TeamTime cardId={cardId} voiceBlock={page.blocks.find((x) => x.kind === "voice")?.id ?? null} />}
@@ -400,6 +438,28 @@ export function SpacePane({
             />
           );
         })()}
+
+      {workflowOpen && draft && (
+        <WorkflowSheet
+          value={workflowOf(draft)}
+          onClose={() => setWorkflowOpen(false)}
+          onChange={(workflow) => setDraft((d) => (d ? { ...d, workflow } : d))}
+        />
+      )}
+
+      {templatesOpen && (
+        <TemplateSheet
+          cardId={cardId}
+          onClose={() => setTemplatesOpen(false)}
+          onApplied={(next) => {
+            setView((v) => (v ? { ...v, space: next } : v));
+            setDraft(null);
+            setPageId("");
+            setTemplatesOpen(false);
+            load();
+          }}
+        />
+      )}
 
       {history && (
         <Sheet open onClose={() => setHistory(false)}>
@@ -478,12 +538,14 @@ function BlockEditor({
           block.kind !== "team" &&
           block.kind !== "projects" &&
           block.kind !== "design" &&
+          block.kind !== "status" &&
+          block.kind !== "jobs" &&
           ([1, 2, 3] as const).map((h) => (
             <button key={h} className={`${small} ${on(block.h === h)}`} onClick={() => patch({ h })}>
               {h === 1 ? "낮게" : h === 2 ? "보통" : "높게"}
             </button>
           ))}
-        {block.kind !== "shortcut" && (
+        {block.kind !== "shortcut" && (block.kind === "status" || !AGENT_KINDS.includes(block.kind)) && (
           <button className={`${small} ${on(block.share === "public")}`} disabled={!spacePublic} onClick={() => patch({ share: block.share === "public" ? "members" : "public" })}>
             {block.share === "public" ? "누구나" : "멤버만"}
           </button>

@@ -2635,6 +2635,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/JobsPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/KeysPane.tsx"
         },
         {
@@ -2644,6 +2648,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Meeting.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/MolePane.tsx"
         },
         {
           "kind": "screen",
@@ -3127,6 +3135,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.agent",
+          "label": "에이전트 작업 공간 블록",
+          "path": "src/components/ideas/space/Agent.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "part"
+        },
+        {
           "id": "ideas.weekeditor",
           "label": "내 시간표",
           "path": "src/components/ideas/time/WeekEditor.tsx",
@@ -3323,6 +3339,22 @@
           "kind": "part"
         },
         {
+          "id": "ideas.molepane",
+          "label": "MolePane",
+          "path": "src/components/ideas/MolePane.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.jobspane",
+          "label": "업무 입찰",
+          "path": "src/components/ideas/JobsPane.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
+          "kind": "part"
+        },
+        {
           "id": "ideas.grouptabs",
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
@@ -3406,6 +3438,14 @@
           "actions": [],
           "parent": "ideas.space",
           "kind": "screen"
+        },
+        {
+          "id": "ideas.workflow",
+          "label": "편집 모드의 두 시트.",
+          "path": "src/components/ideas/space/Workflow.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
         }
       ]
     },
@@ -3708,6 +3748,14 @@
           "kind": "part"
         },
         {
+          "id": "me.jobspane",
+          "label": "업무 입찰",
+          "path": "src/components/ideas/JobsPane.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
           "id": "me.grouptabs",
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
@@ -3812,6 +3860,30 @@
           "actions": [],
           "parent": "me.space",
           "kind": "screen"
+        },
+        {
+          "id": "me.agent",
+          "label": "에이전트 작업 공간 블록",
+          "path": "src/components/ideas/space/Agent.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.workflow",
+          "label": "편집 모드의 두 시트.",
+          "path": "src/components/ideas/space/Workflow.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.molepane",
+          "label": "MolePane",
+          "path": "src/components/ideas/MolePane.tsx",
+          "actions": [],
+          "parent": "me.portfolio",
+          "kind": "part"
         },
         {
           "id": "me.setuppane",

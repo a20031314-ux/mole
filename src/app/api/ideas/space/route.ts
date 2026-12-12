@@ -10,6 +10,7 @@ import { cardMembers, cardStatusAt } from "@/lib/ideas/rules";
 import { listCardsOf, readCard, readSkill } from "@/lib/server/ideasStore";
 import { askLong, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents } from "@/lib/server/agents";
+import { markSeen } from "@/lib/server/workbenchStore";
 import {
   PROFILE_INTRO,
   SPACE_LIMITS,
@@ -29,6 +30,9 @@ import {
 } from "@/lib/ideas/space";
 import {
   countGenerate,
+  dropTemplate,
+  listTemplates,
+  saveTemplate,
   profileSid,
   dropBlockData,
   leaveVoice,
@@ -56,6 +60,8 @@ import {
  *   version                     → { at }  바뀌었나만(실시간 맞춤)
  *   save { space, base }        공간 통째로(편집기) — base(읽었던 at)가 지금과 다르면 409 SPACE_CHANGED. 빠진 블록의 데이터는 지움
  *   restore { at }              예전 판으로(0 = 기본 템플릿). 지금 판은 기록으로
+ *   templates                   → { templates[{ id, name, at, pages }] }  내가 저장한 작업 형태(배치 + 일하는 방식)
+ *   template.save { name }      지금 공간을 내 템플릿으로(10개까지) · template.apply { tpl } 이 공간에 씌움(지금 판은 기록으로) · template.drop { tpl }
  *   generate { prompt, pageId? } 에이전트 — 새 페이지를 만들거나(pageId 없음) 그 페이지를 고침. AI 키가 있으면 AI(카탈로그 + 직접 코드), 없거나 실패하면 레시피. 방 하루 20번
  *   data { block }              → { data }  메모·체크리스트·직접 코드 저장소
  *   notes { block, notes } · items { block, items } · kv { block, key, value }
@@ -168,6 +174,31 @@ async function handlePOST(request: NextRequest) {
     return result.ok ? jsonWithCors(request, { space: result.value }) : fail(result.error);
   }
 
+  if (action === "templates" || action === "template.save" || action === "template.apply" || action === "template.drop") {
+    if (action === "template.save") {
+      const saved = await saveTemplate(me, body.name, await readSpace(sid), now);
+      if (!saved.ok) return fail(saved.error);
+    }
+    if (action === "template.drop") await dropTemplate(me, str(body.tpl));
+    if (action === "template.apply") {
+      const tpl = (await listTemplates(me)).find((t) => t.id === str(body.tpl));
+      if (!tpl) return fail("NOT_FOUND");
+      const cleaned = cleanSpace(tpl.space, now, rand, kind);
+      if (!cleaned.ok) return fail(cleaned.error);
+      const before = await readSpace(sid);
+      const saved = await writeSpace(sid, cleaned.value, me);
+      if (!saved.ok) return fail(saved.error);
+      const kept = blockIds(saved.value);
+      await dropBlockData(
+        sid,
+        [...blockIds(before)].filter((b) => !kept.has(b)),
+      );
+      return jsonWithCors(request, { space: saved.value });
+    }
+    const list = await listTemplates(me);
+    return jsonWithCors(request, { templates: list.map((t) => ({ id: t.id, name: t.name, at: t.at, pages: t.space.pages.length })) });
+  }
+
   if (action === "generate") {
     const prompt = str(body.prompt).trim().slice(0, SPACE_LIMITS.prompt);
     if (!prompt) return fail("EMPTY_TEXT");
@@ -217,6 +248,8 @@ async function handlePOST(request: NextRequest) {
   const writes = !["data", "projects", "chat"].includes(action);
   if (!isMember && !visitorMay(space, block.id, writes ? "write" : "read")) return fail("NOT_FOUND");
   const need = (kind: BlockKind) => block.kind === kind;
+  // 멤버가 아닌 사람이 공개 블록에 쓰면(통화·채팅·입찰 지원 등) 구경이 아니라 "참여"로 센다(상태창).
+  if (!isMember && !owner && (action === "kv" || action === "chat.say" || action === "voice.poll")) await markSeen(sid, me, "helper", true, now);
 
   if (action === "projects" && need("projects") && owner) {
     const cards = await listCardsOf(owner);

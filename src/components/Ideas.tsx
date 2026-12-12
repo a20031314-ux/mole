@@ -10,6 +10,9 @@ import { PublicScreen } from "./ideas/PublicProject";
 import { openProfile } from "./ideas/space/Profile";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
+import { StatusLine } from "./ideas/space/Agent";
+import { workbenchApi } from "@/lib/ideas/workbenchClient";
+import type { ProjectStatus } from "@/lib/ideas/workbench";
 import { WeekEditor } from "./ideas/time/WeekEditor";
 import { useWide } from "@/lib/wide";
 
@@ -721,6 +724,19 @@ function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: (
 
 /** 프로젝트 목록: 그림 + 이름 + 한 줄 + 상태 하나(역할 자리는 카드를 열면). */
 function CardList({ cards, grid = false, onOpen }: { cards: CardView[]; grid?: boolean; onOpen: (card: CardView) => void }) {
+  // 상태 줄(작업 중·회의 중·참여 n명·구경 n명) — 보이는 카드 20개까지, 20초마다.
+  const [live, setLive] = useState<Record<string, ProjectStatus>>({});
+  const ids = cards
+    .slice(0, 20)
+    .map((c) => c.id)
+    .join(",");
+  useEffect(() => {
+    if (!ids) return;
+    const tick = () => workbenchApi.status(ids.split(",")).then((r) => setLive(r.status), () => {});
+    tick();
+    const timer = setInterval(tick, 20_000);
+    return () => clearInterval(timer);
+  }, [ids]);
   return (
     <ul className={grid ? "grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4" : "space-y-3"}>
       {cards.map((card) => {
@@ -734,6 +750,7 @@ function CardList({ cards, grid = false, onOpen }: { cards: CardView[]; grid?: b
                 <span className="truncate text-[16px] font-semibold">{card.title}</span>
                 <span className="truncate text-[13px] text-muted">{card.look?.line || card.creatorName}</span>
                 <span className={`text-[13px] ${card.joined || (card.status === "forming" && open > 0) ? "text-marigold" : "text-muted"}`}>{meta}</span>
+                <StatusLine status={live[card.id]} />
               </span>
               <span aria-hidden="true" className="text-[18px] text-muted">
                 ›

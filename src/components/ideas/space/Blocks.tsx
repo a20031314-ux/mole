@@ -6,6 +6,7 @@ import { lookSrc } from "@/lib/ideas/client";
 import { ProjectTile } from "../ProjectTile";
 import { SHORTCUT_LABEL, type ChecklistItem, type ShortcutTarget } from "@/lib/ideas/space";
 import { Button, ErrorLine, inputClass } from "../../ui";
+import { openThread, threadsForFrame } from "./Agent";
 
 /**
  * 공간 블록들(통화는 Voice.tsx). 데이터는 블록 id로 저장되고, 멤버 모두가 같이 본다.
@@ -246,7 +247,7 @@ function frameDoc(html: string, me: string): string {
   const css = typeof window === "undefined" ? "" : getComputedStyle(document.documentElement);
   const vars = ["night", "surface", "line", "ink", "muted", "marigold"].map((n) => `--${n}:${(css ? css.getPropertyValue(`--${n}`) : "").trim() || "#888"};`).join("");
   const meJson = JSON.stringify({ name: me }).replace(/</g, "\\u003c");
-  const bridge = `(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(!d||d.mole!=="reply")return;var c=w[d.n];if(!c)return;delete w[d.n];d.error?c[1](new Error(d.error)):c[0](d.value)});function ask(op,key,value){return new Promise(function(ok,no){n++;w[n]=[ok,no];parent.postMessage({mole:op,n:n,key:key,value:value},"*")})}window.mole={me:${meJson},get:function(k){return ask("get",k)},set:function(k,v){return ask("set",k,v)},all:function(){return ask("all")}}})();`;
+  const bridge = `(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(!d||d.mole!=="reply")return;var c=w[d.n];if(!c)return;delete w[d.n];d.error?c[1](new Error(d.error)):c[0](d.value)});function ask(op,key,value){return new Promise(function(ok,no){n++;w[n]=[ok,no];parent.postMessage({mole:op,n:n,key:key,value:value},"*")})}window.mole={me:${meJson},get:function(k){return ask("get",k)},set:function(k,v){return ask("set",k,v)},all:function(){return ask("all")},threads:function(){return ask("threads")},open:function(id){return ask("open",id)}}})();`;
   return [
     `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`,
     // 네트워크를 막는다 — 직접 코드는 다리(mole.*)로만 저장하고, 바깥으로 보낼 수 없다.
@@ -275,9 +276,12 @@ export function CustomBlock({ cardId, blockId, html, me }: BlockProps & { html: 
         key?: unknown;
         value?: unknown;
       };
-      if (!d || typeof d.n !== "number" || (d.mole !== "get" && d.mole !== "set" && d.mole !== "all")) return;
+      if (!d || typeof d.n !== "number" || !["get", "set", "all", "threads", "open"].includes(String(d.mole))) return;
       const reply = (value: unknown, error?: string) => frame.current?.contentWindow?.postMessage({ mole: "reply", n: d.n, value, error }, "*");
       try {
+        // 에이전트 엔진 읽기(멤버만 — 아니면 엔진이 막아 빈 목록) · 스레드 블록에 열기.
+        if (d.mole === "threads") return reply(await threadsForFrame(cardId).catch(() => []));
+        if (d.mole === "open") return reply((openThread(cardId, String(d.key ?? "")), true));
         if (d.mole === "set") {
           const r = await spaceApi.kv(cardId, blockId, String(d.key ?? ""), d.value);
           reply(r.data.kv?.[String(d.key)] ?? null);

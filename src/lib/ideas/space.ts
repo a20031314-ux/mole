@@ -21,10 +21,14 @@
  */
 
 import { cleanDesign, starterDesign, type DesignNode } from "./design.ts";
+import { cleanWorkflow, defaultWorkflow, type Workflow } from "./workbench.ts";
+import { KANBAN_HTML } from "./blockKits.ts";
 
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "projects", "shortcut", "custom"] as const;
+export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "projects", "shortcut", "custom", "status", "coordinator", "threads", "thread", "outputs", "jobs"] as const;
+/** 에이전트 작업 공간 블록 — 엔진(/api/ideas/workbench)에 닿는다. 상태창 말고는 멤버만. */
+export const AGENT_KINDS: readonly BlockKind[] = ["status", "coordinator", "threads", "thread", "outputs"];
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** 바로가기 블록이 여는 방 칸(Room.tsx Section 중 일부). */
@@ -52,6 +56,12 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
   projects: "참여 프로젝트",
   shortcut: "바로가기",
   custom: "직접 코드",
+  status: "상태창",
+  coordinator: "코디네이터",
+  threads: "스레드 목록",
+  thread: "스레드",
+  outputs: "결과물",
+  jobs: "업무 입찰",
 };
 
 export type BlockSize = "full" | "half";
@@ -87,7 +97,10 @@ export type SpacePage = {
   prompt?: string;
 };
 
-export type Space = { pages: SpacePage[]; at: number; custom: boolean; visibility: SpaceVisibility };
+/** workflow: 일하는 방식(역할·묻기·저절로 스레드) — 배치와 같은 문서에 있어 판 기록·되돌리기·템플릿이 함께 다룬다. */
+export type Space = { pages: SpacePage[]; at: number; custom: boolean; visibility: SpaceVisibility; workflow?: Workflow };
+
+export const workflowOf = (space: Pick<Space, "workflow">): Workflow => cleanWorkflow(space.workflow);
 
 export const SPACE_LIMITS = {
   pages: 12,
@@ -116,13 +129,29 @@ function block(id: string, kind: BlockKind, title: string, extra: Partial<SpaceB
   return { id, kind, title, size: "full", tone: "plain", h: 2, share: "members", ...extra };
 }
 
-/** 기본 템플릿 — 공지 · 이번 주 체크리스트 · 방 칸 바로가기 · 공통 채팅. */
+/**
+ * 기본 템플릿 — 첫 페이지 "작업 공간"(코디네이터 모델: 상태창 · 코디네이터 · 스레드 목록 · 스레드 · 결과물),
+ * 둘째 "홈"(공지 · 이번 주 체크리스트 · 방 칸 바로가기 · 공통 채팅). 일하는 방식은 기본(개발자·디자이너·리뷰어).
+ */
 export function defaultSpace(): Space {
   return {
     custom: false,
     visibility: "private",
     at: 0,
+    workflow: defaultWorkflow(),
     pages: [
+      {
+        id: "work",
+        title: "작업 공간",
+        from: "template",
+        blocks: [
+          block("state", "status", "상태", { h: 1 }),
+          block("coord", "coordinator", "코디네이터", { size: "half", h: 3, tone: "accent" }),
+          block("threads", "threads", "스레드", { size: "half", h: 3 }),
+          block("thread", "thread", "스레드 보기", { h: 3 }),
+          block("outputs", "outputs", "결과물"),
+        ],
+      },
       {
         id: "home",
         title: "홈",
@@ -144,7 +173,7 @@ export type SpaceKind = "card" | "profile";
 /** 공간 종류마다 쓸 수 있는 블록. */
 export const KINDS_FOR: Record<SpaceKind, readonly BlockKind[]> = {
   card: BLOCK_KINDS.filter((k) => k !== "projects"),
-  profile: BLOCK_KINDS.filter((k) => k !== "shortcut" && k !== "team"),
+  profile: BLOCK_KINDS.filter((k) => k !== "shortcut" && k !== "team" && k !== "jobs" && !AGENT_KINDS.includes(k)),
 };
 
 /** 프로필 "소개" 블록 id — 이 블록의 글은 계정 소개(내 정보 "소개", 200자)와 같은 값이다(app/api/ideas/space). */
@@ -186,7 +215,8 @@ export function cleanBlock(input: unknown, fallbackId: string, rand: () => strin
   const tone: BlockTone = raw.tone === "accent" ? "accent" : "plain";
   const h: BlockHeight = raw.h === 1 || raw.h === 3 ? raw.h : 2;
   // 팀 시간표는 멤버 시간·상태라 공개하지 않는다.
-  const share: BlockShare = raw.share === "public" && kind !== "team" ? "public" : "members";
+  // 에이전트 블록은 멤버의 일이라 공개하지 않는다(상태창은 공개 가능 — 숫자만).
+  const share: BlockShare = raw.share === "public" && kind !== "team" && (kind === "status" || !AGENT_KINDS.includes(kind)) ? "public" : "members";
   const out: SpaceBlock = { id, kind, title, size, tone, h, share };
   if (kind === "shortcut") {
     const target = raw.target as ShortcutTarget;
@@ -252,7 +282,10 @@ export function cleanSpace(input: unknown, now: number, rand: () => string, kind
     pages.push(page);
   }
   if (JSON.stringify(pages).length > 900_000) return { ok: false, error: "SPACE_TOO_BIG" };
-  return { ok: true, value: { pages, at: now, custom: true, visibility: raw.visibility === "public" ? "public" : "private" } };
+  return {
+    ok: true,
+    value: { pages, at: now, custom: true, visibility: raw.visibility === "public" ? "public" : "private", ...(kind === "card" ? { workflow: cleanWorkflow(raw.workflow) } : {}) },
+  };
 }
 
 export function findBlock(space: Space, blockId: string): SpaceBlock | null {
@@ -267,7 +300,9 @@ export function findBlock(space: Space, blockId: string): SpaceBlock | null {
 export function publicSpace(space: Space): Space | null {
   if (space.visibility !== "public") return null;
   const pages = space.pages.map((p) => ({ ...p, prompt: undefined, blocks: p.blocks.filter((b) => b.share === "public" && b.kind !== "shortcut") })).filter((p) => p.blocks.length > 0);
-  return pages.length > 0 ? { ...space, pages } : null;
+  const { workflow: _workflow, ...rest } = space;
+  void _workflow;
+  return pages.length > 0 ? { ...rest, pages } : null;
 }
 
 /** 멤버가 아닌 사람이 이 블록에서 할 수 있나. */
@@ -287,6 +322,32 @@ const r = (kind: BlockKind, title: string, extra: Partial<SpaceBlock> = {}): Omi
 
 /** AI가 없을 때 낱말로 고르는 레시피. 앞에 있는 것이 먼저. */
 export const RECIPES: Recipe[] = [
+  {
+    test: /에이전트|코디네이터|스레드|agent|thread/i,
+    title: "작업 공간",
+    blocks: [
+      r("status", "상태", { h: 1 }),
+      r("coordinator", "코디네이터", { size: "half", h: 3, tone: "accent" }),
+      r("threads", "스레드", { size: "half", h: 3 }),
+      r("thread", "스레드 보기", { h: 3 }),
+      r("outputs", "결과물"),
+    ],
+  },
+  {
+    test: /칸반|kanban|보드로|진행\s*상황/i,
+    title: "칸반",
+    blocks: [r("status", "상태", { h: 1 }), r("custom", "칸반", { h: 3, html: KANBAN_HTML }), r("thread", "스레드 보기", { h: 3 })],
+  },
+  {
+    test: /회의록|minutes|회의\s*정리/i,
+    title: "회의록",
+    blocks: [r("voice", "통화"), r("notes", "회의록", { h: 3, tone: "accent" }), r("checklist", "정한 것", { size: "half" }), r("coordinator", "정한 것 맡기기", { size: "half" })],
+  },
+  {
+    test: /입찰|bid|외주|지원\s*받/i,
+    title: "입찰 보드",
+    blocks: [r("status", "상태", { h: 1, share: "public" }), r("jobs", "업무 입찰", { share: "public" }), r("chat", "질문", { share: "public" })],
+  },
   {
     test: /시간표|일정|가용|스케줄|회의\s*잡|schedule|availability|timeline/i,
     title: "팀 일정",
@@ -365,13 +426,18 @@ export function generatePrompt(ask: string, project: { title: string; problem: s
     kind === "card" ? `shortcut — 방의 다른 칸을 여는 버튼. target: ${SHORTCUTS.join(" | ")}` : `projects — 이 사람이 참여한 프로젝트 목록(저절로 채워짐).`,
     `design — 디자이너가 캔버스에 그린 화면(토큰·컴포넌트 트리). 새로 만들지 않는다. 지금 페이지에 있으면 {"id","kind":"design","title"}만 돌려주면 그대로 남는다.
   "이 디자인대로 동작하게"라는 요청이면 design 트리의 모양(틀·글·버튼·입력칸, 색 토큰)을 그대로 살린 custom 블록을 design 블록 바로 뒤에 만든다.`,
+    kind === "card" ? `status — 프로젝트 상태창(작업 중 스레드·회의 중·참여 n명·구경 n명). 공개 가능.` : "",
+    kind === "card" ? `coordinator — 코디네이터 채팅: 말하면 일을 스레드로 나눠 역할(개발자·디자이너·리뷰어)에게 맡긴다.` : "",
+    kind === "card" ? `jobs — 업무 입찰(할 일을 올리면 누구나 n mole 또는 무상으로 지원, 만든 사람이 골라 맡김). 공개 가능.` : "",
+    kind === "card" ? `threads — 스레드 목록(상태별). thread — 고른 스레드의 차례·결과물·확인. outputs — 모든 스레드의 PR·데모·파일.` : "",
     `custom — 위에 없는 기능은 직접 코드로. html에 한 장짜리 HTML(인라인 <style>·<script>만, 바깥 파일·네트워크 요청 불가).
   저장은 await mole.get(key) / await mole.set(key, value)(이 블록만의 공유 저장소, JSON 값, 모든 멤버가 같이 씀, 모두 합쳐 ${SPACE_LIMITS.data}자).
   다른 사람이 바꾼 값을 보려면 몇 초마다 mole.get을 다시 부른다. 내 이름은 mole.me.name.
+  에이전트 스레드는 await mole.threads()(읽기만 — [{id,title,role,status:"working|asking|review|done",last,outputs}]), 고르면 mole.open(id)로 스레드 블록에 연다.
   색은 CSS 변수만: var(--night) 바탕 · var(--surface) 칸 · var(--line) 선 · var(--ink) 글자 · var(--muted) 흐린 글자 · var(--marigold) 강조(버튼 글자는 var(--night)). 글자 15px, 여백 12px, 폭은 블록에 맞게(가로 스크롤 없게).
   기능 설명 글은 넣지 않는다(버튼·칸 이름·상태만).`,
   ].filter(Boolean).join("\n");
-  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|team|projects|shortcut|custom","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
+  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|team|projects|shortcut|custom|status|coordinator|threads|thread|outputs|jobs","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
   return [
     kind === "card"
       ? `너는 프로젝트 협업 공간을 꾸미는 에이전트다. 멤버의 요청에 맞게 페이지 하나를 블록으로 짠다.`

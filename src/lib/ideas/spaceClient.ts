@@ -13,6 +13,7 @@ const call = <T>(action: string, scope: SpaceScope, body: Record<string, unknown
   postAction<T>("/api/ideas/space", { action, ...(scope.startsWith("u:") ? { profile: scope.slice(2) } : { id: scope }), ...body });
 
 export type SpaceView = { space: Space; history: { at: number; name: string; pages: number }[]; aiReady: boolean; me: string; name: string };
+export type SpaceTemplateView = { id: string; name: string; at: number; pages: number };
 export type ProfileHead = { name: string; skills: string[]; own: boolean };
 export type ProjectCardView = { id: string; title: string; status: "forming" | "started" | "archived"; look: CardLook | null };
 export type SpaceChatView = { id: string; text: string; at: number; name: string; own: boolean; author: string };
@@ -24,6 +25,10 @@ export const spaceApi = {
   version: (scope: SpaceScope) => call<{ at: number }>("version", scope),
   save: (scope: SpaceScope, space: Space, base: number) => call<{ space: Space }>("save", scope, { space, base }),
   restore: (scope: SpaceScope, at: number) => call<{ space: Space }>("restore", scope, { at }),
+  templates: (scope: SpaceScope) => call<{ templates: SpaceTemplateView[] }>("templates", scope),
+  saveTemplate: (scope: SpaceScope, name: string) => call<{ templates: SpaceTemplateView[] }>("template.save", scope, { name }),
+  applyTemplate: (scope: SpaceScope, tpl: string) => call<{ space: Space }>("template.apply", scope, { tpl }),
+  dropTemplate: (scope: SpaceScope, tpl: string) => call<{ templates: SpaceTemplateView[] }>("template.drop", scope, { tpl }),
   generate: (scope: SpaceScope, prompt: string, pageId?: string) => call<{ space: Space; pageId: string; via: "ai" | "recipe" }>("generate", scope, { prompt, ...(pageId ? { pageId } : {}) }),
   projects: (scope: SpaceScope, block: string) => call<{ cards: ProjectCardView[] }>("projects", scope, { block }),
   data: (scope: SpaceScope, block: string) => call<{ data: BlockData }>("data", scope, { block }),
