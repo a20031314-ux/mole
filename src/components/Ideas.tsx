@@ -5,23 +5,26 @@ import { useCallback, useEffect, useState } from "react";
 import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
-import { RoomScreen } from "./ideas/Room";
+import { RoomScreen, type Space } from "./ideas/Room";
 import { PublicScreen } from "./ideas/PublicProject";
+import { openProfile } from "./ideas/space/Profile";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
+import { WeekEditor } from "./ideas/time/WeekEditor";
 import { useWide } from "@/lib/wide";
 
 /**
- * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
+ * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술 · 내 시간(시간표, ideas/time/WeekEditor).
  */
 
-type View = "all" | PostKind | "cards" | "skill";
+type View = "all" | PostKind | "cards" | "skill" | "time";
 const VIEWS: { id: View; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "idea", label: "아이디어" },
   { id: "call", label: "사람 찾기" },
   { id: "cards", label: "프로젝트" },
   { id: "skill", label: "내 기술" },
+  { id: "time", label: "내 시간" },
 ];
 const REACT_LABEL: Record<ReactKind, string> = {
   want: "써보고 싶어요",
@@ -54,7 +57,7 @@ export function Ideas() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(undefined);
   // 웹 공개 페이지의 "자리 잡기"로 왔으면 그 카드부터(lib/ideas/pending.ts).
-  const [opened, setOpened] = useState<{ id: string; room: boolean } | null>(() => {
+  const [opened, setOpened] = useState<{ id: string; room: boolean; space?: Space } | null>(() => {
     const id = typeof window === "undefined" ? null : takePendingCard();
     return id ? { id, room: false } : null;
   });
@@ -118,7 +121,7 @@ export function Ideas() {
             }}
           />
         )}
-        {opened?.room && <RoomScreen key={opened.id} id={opened.id} onClose={() => setOpened(null)} onSwitch={(id) => setOpened({ id, room: true })} />}
+        {opened?.room && <RoomScreen key={`${opened.id}:${opened.space ?? ""}`} id={opened.id} space={opened.space} onClose={() => setOpened(null)} onSwitch={(id, space) => setOpened({ id, room: true, space })} />}
         {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
         {cardFrom !== undefined && (
           <CardForm
@@ -139,7 +142,7 @@ export function Ideas() {
   const q = query.trim().toLowerCase();
   const posts = (home?.posts ?? []).filter((p) => !q || `${p.text} ${p.tags.join(" ")} ${p.authorName}`.toLowerCase().includes(q));
   const shownCards = (cards ?? []).filter((c) => !q || `${c.title} ${c.problem} ${c.creatorName}`.toLowerCase().includes(q));
-  const feed = view !== "cards" && view !== "skill";
+  const feed = view !== "cards" && view !== "skill" && view !== "time";
   // 오른쪽 상세 칸: 고른 글, 없으면 첫 글.
   const picked = feed ? (posts.find((p) => p.id === threadId) ?? posts[0] ?? null) : null;
 
@@ -159,7 +162,7 @@ export function Ideas() {
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <HelpButton screen="ideas" />
-            {view !== "skill" && (
+            {view !== "skill" && view !== "time" && (
               <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-muted focus-within:border-marigold">
                 <Icon.search className="h-5 w-5 shrink-0" />
                 <span className="sr-only">검색</span>
@@ -190,6 +193,11 @@ export function Ideas() {
             {view === "skill" && home && (
               <div className="max-w-xl">
                 <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />
+              </div>
+            )}
+            {view === "time" && (
+              <div className="max-w-xl">
+                <WeekEditor />
               </div>
             )}
             {view === "cards" && <CardList cards={shownCards} grid onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
@@ -257,17 +265,18 @@ export function Ideas() {
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-24">
         <ErrorLine error={error} />
 
-        {tag && view !== "cards" && view !== "skill" && (
+        {tag && feed && (
           <button className="flex items-center gap-1 text-[14px] text-marigold" onClick={() => setTag("")}>
             #{tag} <Icon.close className="h-4 w-4" />
           </button>
         )}
 
+        {view === "time" && <WeekEditor />}
         {view === "skill" && home && <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />}
 
         {view === "cards" && cards && <CardList cards={cards} onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
 
-        {view !== "cards" && view !== "skill" && home && (
+        {feed && home && (
           <ul className="space-y-3">
             {home.posts.map((post) => (
               <PostItem
@@ -284,7 +293,7 @@ export function Ideas() {
         )}
       </div>
 
-      {view !== "cards" && view !== "skill" && (
+      {feed && (
         <button
           aria-label="글쓰기"
           className={`${fab} flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg`}
@@ -501,7 +510,10 @@ function Thread({
           <div className="space-y-2">
             <p className="text-[13px] text-muted">
               {post.kind === "call" && <span className="mr-2 font-semibold text-marigold">사람 찾기</span>}
-              {post.authorName} · {ago(post.at, now)}
+              <button className="hover:text-ink" onClick={() => openProfile(post.author)}>
+                {post.authorName}
+              </button>{" "}
+              · {ago(post.at, now)}
             </p>
             <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{post.text}</p>
             {post.tags.length > 0 && <p className="text-[13px] text-marigold">{post.tags.map((t) => `#${t}`).join(" ")}</p>}

@@ -22,8 +22,11 @@ import {
   type StructureData,
 } from "../ideas/autoStructure.ts";
 import { DIAG_FILES, diagnose, type Diagnosis } from "../ideas/launch.ts";
+import { INTRO_DOCS, introSource } from "../ideas/intro.ts";
+import { saveIntroSource } from "./introStore.ts";
 import { askLong } from "./ideasAi.ts";
 import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from "./roomStore.ts";
+import { hostToken, isHosted } from "./githubApp.ts";
 
 /**
  * 저장소 자동 준비(`ideas` 모듈) — 방에 저장소를 적으면 서버가 알아서:
@@ -36,6 +39,7 @@ import { addTimeline, changeRoom, readRoom, readStructure, saveStructure } from 
  *
  * 환경 변수(사용자가 Vercel에 직접):
  *   GITHUB_TOKEN        선택. 읽기 전용 토큰(fine-grained: Contents·Metadata·Deployments 읽기). 없으면 공개 저장소만(시간당 60번)
+ *   GITHUB_APP_*        mole이 맡은 저장소(GITHUB_APP_ORG 조직)는 GitHub App 설치 토큰으로 읽음 — GITHUB_TOKEN 없이도 비공개로 됨
  *   ANTHROPIC_API_KEY   없으면 structure.json이 없는 저장소의 구조도는 못 만듦(AI_NOT_SET)
  *   IDEAS_STRUCT_MODEL  기본 claude-sonnet-5-5
  * AI 한도: 가게 하루 20번, 방 하루 3번(ideas:v1:autoday:<날>, ideas:v1:autocard:<카드>:<날> — 가게별, 2일).
@@ -58,16 +62,22 @@ export type AutoOptions = { fetcher?: Fetcher; ask?: Ask; now?: number; /** 구�
 
 const dayOf = (now: number) => new Date(now + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, "");
 
-function ghHeaders(accept = "application/vnd.github+json"): Record<string, string> {
+/** 저장소를 읽을 토큰: mole이 맡은 저장소(GITHUB_APP_ORG)면 GitHub App 설치 토큰, 아니면 GITHUB_TOKEN(없으면 공개 저장소만). */
+async function tokenFor(repo: string): Promise<string | undefined> {
+  if (isHosted(repo)) return (await hostToken()) ?? process.env.GITHUB_TOKEN;
+  return process.env.GITHUB_TOKEN;
+}
+
+function ghHeaders(token: string | undefined, accept = "application/vnd.github+json"): Record<string, string> {
   const headers: Record<string, string> = { accept, "user-agent": "appgongbang-engine", "x-github-api-version": "2022-11-28" };
-  const token = process.env.GITHUB_TOKEN;
   if (token) headers.authorization = `Bearer ${token}`;
   return headers;
 }
 
 async function ghJson<T>(fetcher: Fetcher, path: string): Promise<{ ok: true; value: T } | { ok: false; status: number }> {
   try {
-    const res = await fetcher(`https://api.github.com${path}`, { headers: ghHeaders(), signal: AbortSignal.timeout(10_000) });
+    const repo = /^\/repos\/([^/]+\/[^/?]+)/.exec(path)?.[1] ?? "";
+    const res = await fetcher(`https://api.github.com${path}`, { headers: ghHeaders(await tokenFor(repo)), signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return { ok: false, status: res.status };
     return { ok: true, value: (await res.json()) as T };
   } catch {
@@ -78,9 +88,10 @@ async function ghJson<T>(fetcher: Fetcher, path: string): Promise<{ ok: true; va
 /** 파일 한 개(원문). 없거나 1 MB 넘으면 null. 토큰이 없으면 raw.githubusercontent.com(API 시간당 한도를 쓰지 않음). */
 async function ghFile(fetcher: Fetcher, repo: string, path: string, ref: string): Promise<string | null> {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  const url = process.env.GITHUB_TOKEN ? `https://api.github.com/repos/${repo}/contents/${encoded}?ref=${encodeURIComponent(ref)}` : `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${encoded}`;
+  const token = await tokenFor(repo);
+  const url = token ? `https://api.github.com/repos/${repo}/contents/${encoded}?ref=${encodeURIComponent(ref)}` : `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${encoded}`;
   try {
-    const res = await fetcher(url, { headers: ghHeaders("application/vnd.github.raw+json"), signal: AbortSignal.timeout(10_000) });
+    const res = await fetcher(url, { headers: ghHeaders(token, "application/vnd.github.raw+json"), signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const text = await res.text();
     return text.length > 1_000_000 ? null : text;
@@ -393,5 +404,19 @@ export async function runDiagnose(cardId: string, options: DiagnoseOptions = {})
   for (const [p, text] of texts) if (text) files[p] = text;
   const diag = diagnose({ paths, files, demoUrl: (await readRoom(cardId)).demoUrl, sha: /^[0-9a-f]{40}$/.test(ref) ? ref : "", now });
   await changeRoom(cardId, (r) => (r.repo === repo ? { ...r, setup: { ...r.setup, launch: diag } } : r));
+  // 서비스 소개의 개요 재료(README·PRODUCT.md의 소개 절 → package.json → 저장소 설명) — 실패해도 진단은 그대로.
+  try {
+    const docPaths = INTRO_DOCS.filter((p) => paths.includes(p));
+    const docs: Record<string, string> = {};
+    for (const [p, text] of await ghFiles(fetcher, repo, ref, docPaths)) if (text) docs[p] = text.slice(0, 200_000);
+    let src = introSource({ docs, pkg: files["package.json"] });
+    if (!src.overview) {
+      const info = await ghJson<{ description?: string | null }>(fetcher, `/repos/${repo}`);
+      if (info.ok) src = introSource({ docs: {}, repoDescription: info.value.description });
+    }
+    if ((await readRoom(cardId)).repo === repo) await saveIntroSource(cardId, { ...src, sha: diag.sha ?? "" }, now);
+  } catch (error) {
+    console.error("[roomIntro]", error);
+  }
   return diag;
 }

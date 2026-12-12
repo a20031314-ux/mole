@@ -41,7 +41,7 @@ export function ProfileEditor({
   const [nickname, setNickname] = useState(account.profile.nickname);
   const [bio, setBio] = useState(account.profile.bio);
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
-  const [birthYear, setBirthYear] = useState<number>(profile?.birthYear ?? thisYear - 28);
+  const [birthYear, setBirthYear] = useState<number>(profile?.birthYear ?? account.birth?.year ?? thisYear - 28);
   const [region, setRegion] = useState<Region>(profile?.region ?? "seoul");
   const [wantGenders, setWantGenders] = useState<Gender[]>(profile?.want.genders ?? []);
   const [ageMin, setAgeMin] = useState(profile?.want.ageMin ?? 20);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { kvGetJson } from "./kv.ts";
-import { applyVault, keyStates, removeVaultKey, resetVaultCacheForTest, saveVaultKey, vaultAllows, vaultReady } from "./keyVault.ts";
+import { applyVault, keyStates, openValue, removeVaultKey, resetVaultCacheForTest, saveVaultKey, sealValue, vaultAllows, vaultReady } from "./keyVault.ts";
 
 // KV 접속 정보 없이 메모리로.
 delete process.env.KV_REST_API_URL;
@@ -77,4 +77,13 @@ test("열쇠가 다르면 열지 못한다(값이 얹히지 않음)", async () =
   const other = { KEYS_SECRET: "y".repeat(40) } as Record<string, string | undefined>;
   await applyVault({ force: true, env: other });
   assert.equal(other.VAULT_TEST_F, undefined);
+});
+
+test("sealValue·openValue: 같은 열쇠로만 풀리고, 열쇠가 없으면 받지 않음", () => {
+  const env = { KEYS_SECRET: "s".repeat(40) };
+  const sealed = sealValue("token-123", env);
+  assert.ok(sealed && !sealed.includes("token-123"));
+  assert.equal(openValue(sealed!, env), "token-123");
+  assert.equal(openValue(sealed!, { KEYS_SECRET: "t".repeat(40) }), null);
+  assert.equal(sealValue("x", {}), null);
 });

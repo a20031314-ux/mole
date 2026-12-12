@@ -9,19 +9,21 @@ import { fetchVerifyStatus, submitVerification, takeReturnedVerification, type V
 import { ChatList, ChatRoom } from "./Chats";
 import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
+import { AccountSetup } from "./account/AccountSetup";
 import { guestSignIn } from "@/lib/account/guest";
 import { Meetups } from "./Meetups";
 import { Club } from "./Club";
 import { Book } from "./Book";
 import { Venture } from "./Venture";
 import { Ideas } from "./Ideas";
+import { ProfileHost } from "./ideas/space/Profile";
 import { PENDING_CHECKIN } from "./CheckinScreen";
 import { clearCardFromUrl, rememberCardFromUrl } from "@/lib/ideas/pending";
 import { Capacitor } from "@capacitor/core";
 import { MyPage } from "./MyPage";
 import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
-import { Button, ErrorLine, Icon } from "./ui";
+import { ErrorLine, Icon } from "./ui";
 import { HelpButton } from "./Help";
 import { AgentChat } from "./navi/AgentChat";
 import { onNaviGo } from "@/lib/navi/client";
@@ -91,6 +93,8 @@ export function App() {
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  // 핸들을 정한 뒤 패스키·복구 코드가 남았는지(새로 고쳐도 이어서).
+  const [setupPending, setSetupPending] = useState(readSetupPending);
   const wide = useWide();
   const logo = logoFor(tenant.config.name);
   // 넓은 화면에서 머리줄·여러 열을 스스로 그리는 탭(가로를 다 씀).
@@ -146,7 +150,24 @@ export function App() {
 
   if (tenant.state === "missing") return <Splash text="없는 주소예요" />;
   if (!ready || tenant.state === "loading") return <Splash />;
-  if (!account) return tenant.config.guest ? <GuestStart headline={tenant.config.headline} /> : <LoginScreen headline={tenant.config.headline} />;
+  // 첫 화면: 지문·얼굴로 로그인 · 새로 시작(손님 모드면 손님 계정) · Google·Apple·카카오 · 아이디·복구 코드.
+  if (!account) return <LoginScreen headline={tenant.config.headline} onStart={tenant.config.guest ? guestSignIn : undefined} />;
+  // 계정 지키기: @핸들이 없으면(새로 시작한 손님 포함) 핸들 → 지문·얼굴 → 복구 코드. 중간에 닫아도 이어서.
+  if (!account.handle || setupPending) {
+    return (
+      <AccountSetup
+        account={account}
+        onHandleSaved={() => {
+          writeSetupPending(true);
+          setSetupPending(true);
+        }}
+        onDone={() => {
+          writeSetupPending(false);
+          setSetupPending(false);
+        }}
+      />
+    );
+  }
   if (profile === undefined) return <Splash />;
 
   // 처음(이름만 받는 가게): 이름을 적으면 시작.
@@ -238,7 +259,7 @@ export function App() {
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && profile && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
           {tab === "chats" && <ChatList refreshKey={chatsKey} onOpen={setChat} />}
-          {tab === "me" && <MyPage account={account} profile={full ? profile : null} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} />}
+          {tab === "me" && <MyPage account={account} profile={full ? profile : null} verify={verify} onProfile={setProfile} onVerify={setVerify} dating={dating} ideas={Boolean(tenant.config.modules.ideas)} />}
         </>
       )}
 
@@ -247,6 +268,8 @@ export function App() {
       {!wide && nav}
 
       {tenant.config.modules.navi && <AgentChat where="app" here={tab} actions={tenant.config.modules.ideas ? IDEAS_NAVI_ACTIONS : undefined} />}
+      {/* 어디서나 openProfile(계정)로 여는 프로필(프로필 공간, ideas 모듈). */}
+      {tenant.config.modules.ideas && <ProfileHost />}
 
       {chat && (
         <ChatRoom
@@ -267,31 +290,19 @@ function Splash({ text = "…" }: { text?: string }) {
   return <div className="flex min-h-dvh items-center justify-center font-serif text-[22px] text-muted">{text}</div>;
 }
 
-/** 손님 모드: 로그인 화면 대신 손님 계정을 만들고 바로 들어간다. 실패하면 다시 해 보기 · 로그인. */
-function GuestStart({ headline }: { headline: string[] }) {
-  const [failed, setFailed] = useState(false);
-  const [login, setLogin] = useState(false);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    guestSignIn().catch(() => setFailed(true));
-  }, [tries]);
-  if (login) return <LoginScreen headline={headline} />;
-  if (!failed) return <Splash />;
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6">
-      <p className="text-[15px] text-muted">들어가지 못했어요</p>
-      <Button
-        className="h-12 px-8"
-        onClick={() => {
-          setFailed(false);
-          setTries((t) => t + 1);
-        }}
-      >
-        다시 해 보기
-      </Button>
-      <button className="text-[14px] text-muted" onClick={() => setLogin(true)}>
-        로그인
-      </button>
-    </div>
-  );
+const SETUP_KEY = "mole_setup_pending";
+
+function readSetupPending(): boolean {
+  try {
+    return typeof window !== "undefined" && localStorage.getItem(SETUP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSetupPending(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SETUP_KEY, "1");
+    else localStorage.removeItem(SETUP_KEY);
+  } catch {}
 }

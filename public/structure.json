@@ -838,6 +838,60 @@
           "admin": true
         },
         {
+          "id": "learn.words",
+          "name": "words",
+          "label": "📗 단어장 목록",
+          "args": "",
+          "result": "{ books }",
+          "note": "📗 단어장 목록(제목·쓰는 반·단원별 단어 수)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.get",
+          "name": "word.get",
+          "label": "단어장",
+          "args": "{ id }",
+          "result": "{ book }",
+          "note": "단어장(단원별 단어·뜻·예문)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.preview",
+          "name": "word.preview",
+          "label": "붙여넣기 → 단원·단어",
+          "args": "{ text }",
+          "result": "{ units, errors }",
+          "note": "붙여넣기 → 단원·단어, 빈 뜻·예문은 단어 데이터에서(저장 안 함)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.save",
+          "name": "word.save",
+          "label": "저장",
+          "args": "{ book }",
+          "result": "{ book }",
+          "note": "id 있으면 고치기. { title, classIds, units: [{ id?, name, words: [{ w, m }] }] }",
+          "admin": true
+        },
+        {
+          "id": "learn.word.remove",
+          "name": "word.remove",
+          "label": "그 단어로 만든 문제",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "그 단어로 만든 문제·문제은행 단원도 지움(풀이 기록은 남음)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.test",
+          "name": "word.test",
+          "label": "단어 시험지",
+          "args": "{ book, units?, types, count, classId, mode, title? }",
+          "result": "{ sheets, skipped }",
+          "note": "단어 시험지(common 반 공통 · each 학생마다 · wrong 틀린 단어만), 보통 시험지로 저장",
+          "admin": true
+        },
+        {
           "id": "learn.share.get",
           "name": "share.get",
           "label": "학부모 링크",
@@ -1574,6 +1628,56 @@
       ]
     },
     {
+      "id": "iap",
+      "label": "앱 안 결제(스토어 구독·상품)",
+      "summary": "앱 안 디지털 상품을 Google Play·App Store 결제로, 서버가 권한 확인",
+      "description": "앱 안 결제 — 스토어 빌드에서 디지털 상품(구독·포인트·잠금 해제)을 Google Play·App Store 결제로(RevenueCat). 서버가 RevenueCat에서 직접 확인, 한 번 산 것은 거래마다 한 번 지급. 웹은 pay(PG).",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "iap.status",
+          "name": "status",
+          "label": "status",
+          "args": "",
+          "result": "{ configured, test, entitlements: [{ id, productId, expiresAt }] | null }",
+          "note": "null = 지금 알 수 없음(키 없음·RevenueCat 장애)",
+          "admin": false
+        },
+        {
+          "id": "iap.claim",
+          "name": "claim",
+          "label": "claim",
+          "args": "",
+          "result": "{ configured, test, purchases: [{ transactionId, productId, purchasedAt, sandbox }] | null }",
+          "note": "",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/iap/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/iap/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/iapStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/iap/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/iapStore.test.ts"
+        }
+      ]
+    },
+    {
       "id": "comp",
       "label": "대회(대진표·순위표)",
       "summary": "토너먼트·리그 대진, 결과 입력, 공개 순위표",
@@ -1923,6 +2027,42 @@
           "admin": false
         },
         {
+          "id": "ideas.room.cmd.add",
+          "name": "room.cmd.add",
+          "label": "더하기",
+          "args": "{ id, text, title?, from?, agent?, area?, assignee? }",
+          "result": "{ task, issueUrl }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.get",
+          "name": "room.cmd.get",
+          "label": "보기",
+          "args": "{ id, taskId }",
+          "result": "{ task, items(이름), issueUrl, commentUrl }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.say",
+          "name": "room.cmd.say",
+          "label": "추가 명령",
+          "args": "{ id, taskId, text, agent? }",
+          "result": "{ item, copy?, open? }",
+          "note": "추가 명령. agent면 copy = \"@claude …\", open = 이슈 댓글 칸",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.cmd.share",
+          "name": "room.cmd.share",
+          "label": "공개회의실 업데이트에 올리기",
+          "args": "{ id, taskId }",
+          "result": "",
+          "note": "공개회의실 업데이트에 올리기(타임라인 note \"반영 · 제목\")",
+          "admin": false
+        },
+        {
           "id": "ideas.room.decide",
           "name": "room.decide",
           "label": "결정 기록",
@@ -2040,6 +2180,33 @@
           "admin": false
         },
         {
+          "id": "ideas.room.intro.edit",
+          "name": "room.intro.edit",
+          "label": "서비스 소개 칸 고치기",
+          "args": "{ id, section: overview|demo|structure, value }",
+          "result": "",
+          "note": "서비스 소개 칸 고치기(value null = 자동으로 되돌림)",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.intro.edit",
+          "name": "room.intro.edit",
+          "label": "room.intro.edit",
+          "args": "{ id, section: feature, item: 화면, title?, text?, hidden?, reset? }",
+          "result": "",
+          "note": "{ section: features, reset: true }   기능 한 장 고치기·숨기기",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.intro.shot",
+          "name": "room.intro.shot",
+          "label": "사용샷 직접 올리기",
+          "args": "{ id, screen, image }",
+          "result": "",
+          "note": "사용샷 직접 올리기(data URL, 450KB 안 — 자동 캡처가 덮지 않음), image \"\" = 지우고 자동으로",
+          "admin": false
+        },
+        {
           "id": "ideas.public",
           "name": "public",
           "label": "공개 페이지",
@@ -2054,7 +2221,16 @@
           "label": "screens",
           "args": "",
           "result": "",
-          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }",
+          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개),",
+          "admin": false
+        },
+        {
+          "id": "ideas.intro",
+          "name": "intro",
+          "label": "intro",
+          "args": "",
+          "result": "",
+          "note": "(서비스 소개 — 개요·기능(사용샷)·데모·구조도, 자동 + 고친 칸, 숨긴 기능 빼고) }",
           "admin": false
         },
         {
@@ -2076,11 +2252,47 @@
           "admin": false
         },
         {
+          "id": "ideas.credits.get",
+          "name": "credits.get",
+          "label": "카드",
+          "args": "{ id }",
+          "result": "{ left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft, topup }",
+          "note": "카드(팀) AI 크레딧 추이(멤버)",
+          "admin": false
+        },
+        {
+          "id": "ideas.topup",
+          "name": "topup",
+          "label": "topup",
+          "args": "",
+          "result": "",
+          "note": "= { account, packs, requests } 무통장입금 충전(DEPOSIT_ACCOUNT 있을 때, 없으면 null)",
+          "admin": false
+        },
+        {
+          "id": "ideas.credits.topup",
+          "name": "credits.topup",
+          "label": "credits.topup",
+          "args": "{ id, pack }",
+          "result": "",
+          "note": "credits.get과 같음   충전 신청(pack = 상품 번호) — 안내 금액(가격 − 끝자리)을 이체하면 입금 확인 뒤 충전. 지갑마다 열린 신청 3개까지(TOO_MANY_OPEN)",
+          "admin": false
+        },
+        {
+          "id": "ideas.credits.cancel",
+          "name": "credits.cancel",
+          "label": "취소",
+          "args": "{ id, deposit }",
+          "result": "",
+          "note": "credits.get과 같음   열린 충전 신청 취소",
+          "admin": false
+        },
+        {
           "id": "ideas.req.list",
           "name": "req.list",
           "label": "목록",
           "args": "{ id }",
-          "result": "",
+          "result": "{ requests, canManage, canTake, aiReady, credits(카드 만든 사람·AI 있을 때 { left, prices }) }",
           "note": "",
           "admin": false
         },
@@ -2152,8 +2364,8 @@
           "name": "req.suggest",
           "label": "req.suggest",
           "args": "{ id }",
-          "result": "{ groups[{ into{id,text}, items[{id,text}] }] }",
-          "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge",
+          "result": "{ groups[{ into{id,text}, items[{id,text}] }], credits }",
+          "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때, 크레딧 1 — 모자라면 CREDITS_SHORT) — 누르면 req.merge",
           "admin": false
         },
         {
@@ -2161,8 +2373,26 @@
           "name": "chat.get",
           "label": "3초마다",
           "args": "{ id, since }",
-          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }",
+          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면), likes{글: 수}, liked[내가 공감한 글], top[공감 많은 글 3], stage(무대 화면 id) }",
           "note": "3초마다",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.like",
+          "name": "chat.like",
+          "label": "공감 넣기/빼기",
+          "args": "{ id, msgId }",
+          "result": "",
+          "note": "공감 넣기/빼기(가게 회원 누구나, 내 글 빼고) → { on }",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.stage",
+          "name": "chat.stage",
+          "label": "무대에 구조도 화면 띄우기",
+          "args": "{ id, screen }",
+          "result": "",
+          "note": "무대에 구조도 화면 띄우기(멤버, \"\" = 내리기)",
           "admin": false
         },
         {
@@ -2197,7 +2427,7 @@
           "name": "meet.get",
           "label": "3초마다",
           "args": "{ id, since, records? }",
-          "result": "{ meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }",
+          "result": "{ meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, credits(진행자·AI 있을 때 { left, prices }), records(since 0이거나 records일 때), previews(진행자) }",
           "note": "3초마다",
           "admin": false
         },
@@ -2252,7 +2482,7 @@
           "label": "meet.draft",
           "args": "{ id }",
           "result": "",
-          "note": "AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }",
+          "note": "AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때, 크레딧 1) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }",
           "admin": false
         },
         {
@@ -2261,7 +2491,7 @@
           "label": "끝내기",
           "args": "{ id, summary? }",
           "result": "",
-          "note": "끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김",
+          "note": "끝내기 — 요약이 비면 AI 초안(키·크레딧 있을 때), 방 타임라인에 남김",
           "admin": false
         },
         {
@@ -2381,11 +2611,31 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/AgentPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/CardLookEditor.tsx"
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/Commands.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Credits.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/GroupTabs.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Intro.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/KeysPane.tsx"
         },
         {
           "kind": "screen",
@@ -2823,11 +3073,9 @@
           "actions": [
             "ideas.cards",
             "ideas.room.get",
+            "ideas.public",
             "ideas.room.messages",
             "ideas.room.say",
-            "ideas.room.task.add",
-            "ideas.room.task.remove",
-            "ideas.room.task.update",
             "ideas.room.decide",
             "ideas.room.setup",
             "ideas.room.web",
@@ -2852,11 +3100,21 @@
             "ideas.wait",
             "ideas.card.join",
             "ideas.tried",
+            "ideas.chat.stage",
             "ideas.chat.get",
-            "ideas.chat.say",
             "ideas.chat.request",
+            "ideas.chat.say",
+            "ideas.chat.like",
             "ideas.chat.hide"
           ],
+          "parent": "ideas.ideas",
+          "kind": "screen"
+        },
+        {
+          "id": "ideas.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": [],
           "parent": "ideas.ideas",
           "kind": "screen"
         },
@@ -2869,11 +3127,33 @@
           "kind": "part"
         },
         {
+          "id": "ideas.weekeditor",
+          "label": "내 시간표",
+          "path": "src/components/ideas/time/WeekEditor.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "part"
+        },
+        {
           "id": "ideas.cardlookeditor",
           "label": "카드 꾸미기",
           "path": "src/components/ideas/CardLookEditor.tsx",
           "actions": [
             "ideas.card.look"
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.commands",
+          "label": "작업실 명령",
+          "path": "src/components/ideas/Commands.tsx",
+          "actions": [
+            "ideas.room.cmd.add",
+            "ideas.room.cmd.get",
+            "ideas.room.cmd.say",
+            "ideas.room.cmd.share",
+            "ideas.room.task.update"
           ],
           "parent": "ideas.room",
           "kind": "part"
@@ -2919,27 +3199,21 @@
           "kind": "screen"
         },
         {
-          "id": "ideas.round",
-          "label": "후보",
-          "path": "src/components/ideas/Round.tsx",
-          "actions": [
-            "ideas.round.get",
-            "ideas.round.open",
-            "ideas.round.try",
-            "ideas.round.vote",
-            "ideas.wait",
-            "ideas.round.close",
-            "ideas.round.extend",
-            "ideas.round.decide"
-          ],
+          "id": "ideas.keyspane",
+          "label": "방 \"만들기 › 키\"",
+          "path": "src/components/ideas/KeysPane.tsx",
+          "actions": [],
           "parent": "ideas.room",
           "kind": "part"
         },
         {
-          "id": "ideas.grouptabs",
-          "label": "위 큰 칸",
-          "path": "src/components/ideas/GroupTabs.tsx",
-          "actions": [],
+          "id": "ideas.intro",
+          "label": "서비스 소개",
+          "path": "src/components/ideas/Intro.tsx",
+          "actions": [
+            "ideas.room.intro.edit",
+            "ideas.room.intro.shot"
+          ],
           "parent": "ideas.room",
           "kind": "part"
         },
@@ -2965,6 +3239,22 @@
             "ideas.room.demo",
             "ideas.room.structure.url"
           ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": [],
           "parent": "ideas.room",
           "kind": "part"
         },
@@ -3015,6 +3305,107 @@
           ],
           "parent": "ideas.room",
           "kind": "part"
+        },
+        {
+          "id": "ideas.agentpane",
+          "label": "프로젝트 방 \"에이전트\" 칸",
+          "path": "src/components/ideas/AgentPane.tsx",
+          "actions": [
+            "agent.status",
+            "agent.poll",
+            "agent.pr",
+            "agent.connect",
+            "agent.say",
+            "agent.disconnect",
+            "agent.transfer"
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
+          ],
+          "parent": "ideas.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.tree",
+          "label": "앱 지도 나무",
+          "path": "src/components/ideas/structure/Tree.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
+          "actions": [],
+          "parent": "ideas.profile",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.common",
+          "label": "시간표 칸 색",
+          "path": "src/components/ideas/time/common.tsx",
+          "actions": [],
+          "parent": "ideas.weekeditor",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.credits",
+          "label": "AI 크레딧 표시",
+          "path": "src/components/ideas/Credits.tsx",
+          "actions": [
+            "ideas.credits.get",
+            "ideas.credits.topup",
+            "ideas.credits.cancel"
+          ],
+          "parent": "ideas.requests",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "screen"
         }
       ]
     },
@@ -3052,7 +3443,7 @@
       "id": "club",
       "label": "홈",
       "feature": "club",
-      "image": "structure/screens/club.png",
+      "image": "",
       "open": "?tab=club",
       "parts": [
         {
@@ -3237,6 +3628,14 @@
           "kind": "part"
         },
         {
+          "id": "me.loginmanage",
+          "label": "로그인 관리",
+          "path": "src/components/account/LoginManage.tsx",
+          "actions": [],
+          "parent": "me.mypage",
+          "kind": "part"
+        },
+        {
           "id": "me.profileeditor",
           "label": "ProfileEditor",
           "path": "src/components/ProfileEditor.tsx",
@@ -3247,6 +3646,205 @@
             "dating.photoRemove"
           ],
           "parent": "me.mypage",
+          "kind": "part"
+        },
+        {
+          "id": "me.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": [],
+          "parent": "me.mypage",
+          "kind": "screen"
+        },
+        {
+          "id": "me.accountsetup",
+          "label": "계정 지키기",
+          "path": "src/components/account/AccountSetup.tsx",
+          "actions": [],
+          "parent": "me.loginmanage",
+          "kind": "part"
+        },
+        {
+          "id": "me.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.stage",
+            "ideas.chat.get",
+            "ideas.chat.request",
+            "ideas.chat.say",
+            "ideas.chat.like",
+            "ideas.chat.hide"
+          ],
+          "parent": "me.profile",
+          "kind": "screen"
+        },
+        {
+          "id": "me.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": [],
+          "parent": "me.profile",
+          "kind": "part"
+        },
+        {
+          "id": "me.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
+          "actions": [],
+          "parent": "me.profile",
+          "kind": "part"
+        },
+        {
+          "id": "me.fingerprinticon",
+          "label": "지문 아이콘",
+          "path": "src/components/account/FingerprintIcon.tsx",
+          "actions": [],
+          "parent": "me.accountsetup",
+          "kind": "part"
+        },
+        {
+          "id": "me.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.intro",
+          "label": "서비스 소개",
+          "path": "src/components/ideas/Intro.tsx",
+          "actions": [
+            "ideas.room.intro.edit",
+            "ideas.room.intro.shot"
+          ],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.meeting",
+          "label": "회의",
+          "path": "src/components/ideas/Meeting.tsx",
+          "actions": [
+            "meet.get",
+            "ideas.tried",
+            "ideas.meet.draft",
+            "ideas.meet.request",
+            "ideas.meet.hide",
+            "ideas.meet.mute",
+            "ideas.meet.demo",
+            "ideas.meet.close",
+            "ideas.meet.say",
+            "ideas.meet.draft.drop",
+            "ideas.meet.draft.accept",
+            "ideas.meet.summary",
+            "ideas.meet.open"
+          ],
+          "parent": "me.publicproject",
+          "kind": "screen"
+        },
+        {
+          "id": "me.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
+          ],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.tree",
+          "label": "앱 지도 나무",
+          "path": "src/components/ideas/structure/Tree.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "screen"
+        },
+        {
+          "id": "me.setuppane",
+          "label": "방 시작 단계",
+          "path": "src/components/ideas/SetupPane.tsx",
+          "actions": [
+            "ideas.room.setup",
+            "ideas.room.auto",
+            "ideas.room.repo",
+            "ideas.room.demo",
+            "ideas.room.structure.url"
+          ],
+          "parent": "me.intro",
+          "kind": "part"
+        },
+        {
+          "id": "me.credits",
+          "label": "AI 크레딧 표시",
+          "path": "src/components/ideas/Credits.tsx",
+          "actions": [
+            "ideas.credits.get",
+            "ideas.credits.topup",
+            "ideas.credits.cancel"
+          ],
+          "parent": "me.meeting",
+          "kind": "part"
+        },
+        {
+          "id": "me.common",
+          "label": "시간표 칸 색",
+          "path": "src/components/ideas/time/common.tsx",
+          "actions": [],
+          "parent": "me.teamtime",
           "kind": "part"
         }
       ]

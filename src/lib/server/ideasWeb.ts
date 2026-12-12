@@ -1,5 +1,5 @@
 import { cardStatusAt, type CardCategory, type CardLookKind, type IdeaCard } from "../ideas/rules.ts";
-import type { Room } from "../ideas/room.ts";
+import { structureImage, type Room } from "../ideas/room.ts";
 import { readCard, readCards } from "./ideasStore.ts";
 import { peekRooms, readRoom, readStructure, webCardIds } from "./roomStore.ts";
 import { rankRequests } from "../ideas/requests.ts";
@@ -8,6 +8,8 @@ import { listRequests, readTried } from "./requestStore.ts";
 import { readMeeting } from "./meetingStore.ts";
 import { readRound } from "./roundStore.ts";
 import { readChat } from "./publicChatStore.ts";
+import { readIntro } from "./introStore.ts";
+import { introView, type IntroView } from "../ideas/intro.ts";
 
 /**
  * 웹 둘러보기(/w)용 공개 카드 — 방에서 "웹에 공개"를 켠 카드만, 보관된 카드는 빼고.
@@ -101,14 +103,16 @@ export type WebCardExtras = {
   /** 업데이트: 반영·결정·회의 최근 8개. */
   updates: { kind: string; text: string; at: number }[];
   /** 구조도 화면(보기 전용, 캡처 주소를 풀어서). */
-  screens: { id: string; label: string; image: string }[];
+  screens: { id: string; label: string; image: string; parts: { id: string; label: string; parent: string | null; kind: "screen" | "part" }[] }[];
   /** 공개 채팅 최근 5개(이름 없이, 숨긴 글 빼고) · 전체 수. */
   chat: { text: string; suggest: boolean; at: number }[];
   chatCount: number;
+  /** 서비스 소개(숨긴 기능 빼고). 사용샷 주소는 /api/ideas/shot…(가게 t는 페이지가 붙임). */
+  intro: IntroView;
 };
 
 export async function webCardExtras(id: string, now = Date.now()): Promise<WebCardExtras> {
-  const [list, tried, meeting, round, room, structure, chat] = await Promise.all([
+  const [list, tried, meeting, round, room, structure, chat, intro, card] = await Promise.all([
     listRequests(id),
     readTried(id),
     readMeeting(id),
@@ -116,12 +120,20 @@ export async function webCardExtras(id: string, now = Date.now()): Promise<WebCa
     readRoom(id),
     readStructure(id),
     readChat(id),
+    readIntro(id),
+    readCard(id),
   ]);
   const source = room.structureUrl;
-  const img = (image: string) => (!image || !source ? "" : source === "self" ? `/${image}` : source.slice(0, source.lastIndexOf("/") + 1) + image);
+  const img = (image: string) => structureImage(room, image);
   const shown = chat.filter((m) => !m.hidden);
   const open = rankRequests(list, tried, now).filter((r) => r.request.status === "open" || r.request.status === "taken");
+  const screens = source && structure?.screens ? structure.screens.map((sc) => ({ id: sc.id, label: sc.label, image: img(sc.image), parts: (sc.parts ?? []).map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) })) : [];
   return {
+    intro: introView(
+      { title: card?.title ?? "", problem: card?.problem ?? "", demoUrl: room.demoUrl, structure: structure ? { features: structure.features, screens: structure.screens ?? [] } : null, repoImages: Object.fromEntries(screens.map((s) => [s.id, s.image])), source: room.structureUrl === "auto" ? room.setup.auto.source : room.structureUrl },
+      intro,
+      (screen, kind, v) => `/api/ideas/shot?c=${id}&s=${encodeURIComponent(screen)}&k=${kind}&v=${v}`,
+    ),
     requests: open.slice(0, 3).map((r) => ({ text: r.request.text, likes: r.request.likes.length, same: r.children.length, bug: r.request.kind === "bug" })),
     openRequests: open.length,
     meeting: isLive(meeting) ? { title: meeting.title } : null,
@@ -131,7 +143,7 @@ export async function webCardExtras(id: string, now = Date.now()): Promise<WebCa
       .slice(-8)
       .reverse()
       .map((e) => ({ kind: e.kind, text: e.text, at: e.at })),
-    screens: source && structure?.screens ? structure.screens.map((sc) => ({ id: sc.id, label: sc.label, image: img(sc.image) })) : [],
+    screens,
     chat: shown.slice(-5).map((m) => ({ text: m.text, suggest: m.kind === "suggest", at: m.at })),
     chatCount: shown.length,
   };

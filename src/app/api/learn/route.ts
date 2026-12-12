@@ -8,6 +8,7 @@ import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { brand } from "../../../../brand.config";
+import { makeWordTests, previewWords, readWordBook, readWordBooks, removeWordBook, saveWordBook } from "@/lib/server/learnWords";
 import {
   addClass,
   addConcept,
@@ -91,6 +92,12 @@ export const dynamic = "force-dynamic";
  *   book.remove { id }                       → { ok }       학생 회독 기록도 지움
  *   book.board { id, classId | "all" | "none" } → BookBoard 학생마다 회독·진행·다시 볼 번호, 많이 틀린 번호
  *   book.answers { parts, image }            → { read: { answers, newParts, count } }   빠른 정답 사진 → 번호·답(저장 안 함)
+ *   words                                    → { books }    📗 단어장 목록(제목·쓰는 반·단원별 단어 수)
+ *   word.get { id }                          → { book }     단어장(단원별 단어·뜻·예문)
+ *   word.preview { text }                    → { units, errors }   붙여넣기 → 단원·단어, 빈 뜻·예문은 단어 데이터에서(저장 안 함)
+ *   word.save { book }                       → { book }     id 있으면 고치기. { title, classIds, units: [{ id?, name, words: [{ w, m }] }] }
+ *   word.remove { id }                       → { ok }       그 단어로 만든 문제·문제은행 단원도 지움(풀이 기록은 남음)
+ *   word.test { book, units?, types, count, classId, mode, title? } → { sheets, skipped }   단어 시험지(common 반 공통 · each 학생마다 · wrong 틀린 단어만), 보통 시험지로 저장
  *   share.get { student } / share.make { student } / share.remove { student }   → { share: { key, at } | null }   학부모 링크(다시 만들면 옛 링크는 끊김)
  *   (회차를 비우면 오늘 날짜 "11/15")
  */
@@ -228,6 +235,20 @@ async function handlePOST(request: NextRequest) {
       if (!result.ok) return bad(request, result.error, result.error === "AI_NOT_SET" ? 503 : result.error === "SNAP_LIMIT" ? 429 : result.error === "AI_FAILED" ? 502 : 400);
       return jsonWithCors(request, { read: result.value });
     }
+    case "words":
+      return jsonWithCors(request, { books: await readWordBooks() });
+    case "word.get": {
+      const book = await readWordBook(body.id);
+      return book ? jsonWithCors(request, { book }) : bad(request, "NOT_FOUND", 404);
+    }
+    case "word.preview":
+      return jsonWithCors(request, previewWords(body.text));
+    case "word.save":
+      return answer(request, await saveWordBook(body.book), (book) => ({ book }));
+    case "word.remove":
+      return answer(request, await removeWordBook(body.id), () => ok);
+    case "word.test":
+      return answer(request, await makeWordTests(body), (made) => made);
     case "share.get":
       return jsonWithCors(request, { share: await shareFor(body.student) });
     case "share.make":

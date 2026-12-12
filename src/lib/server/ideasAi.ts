@@ -9,7 +9,14 @@
  * 한 번에 입력 수천 토큰·출력 1천 토큰 안. 부르는 사람은 카드 만든 사람·회의 진행자뿐.
  */
 
+import { countUsage } from "@community/core/server/usageStore.ts";
+
 const DEFAULT_MODEL = "claude-haiku-5-5";
+
+/** 부른 횟수·토큰을 가게 사용량(usage:v1)에 센다 — 비용 계산의 실제 값. */
+async function meter(usage: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } | undefined) {
+  await countUsage({ ai: 1, ai_in: usage?.input_tokens ?? 0, ai_out: usage?.output_tokens ?? 0, ai_cache: usage?.cache_read_input_tokens ?? 0 });
+}
 
 export function ideasAiReady(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -31,7 +38,8 @@ export async function askText(prompt: string, maxTokens = 1000, model?: string):
       console.error("[ideasAi]", res.status, (await res.text()).slice(0, 300));
       return { ok: false, error: "AI_FAILED" };
     }
-    const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+    const body = (await res.json()) as { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number } };
+    await meter(body.usage);
     return { ok: true, text: (body.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("") };
   } catch (error) {
     console.error("[ideasAi]", error);

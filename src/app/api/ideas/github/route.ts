@@ -14,7 +14,8 @@ export const maxDuration = 300;
  * 프로젝트 방 GitHub 웹훅(`ideas` 모듈) — 방 멤버가 저장소 Settings → Webhooks에 넣는다:
  *   주소: https://<서버>/api/ideas/github?t=<가게>&card=<카드>   (방 "설정"에 그대로 보임)
  *   Content type: application/json, Secret: 방 "설정"의 비밀 값
- *   이벤트: Pushes, Pull requests, Deployment statuses(배포 미리보기 — Vercel 등이 보냄)
+ *   이벤트: Pushes, Pull requests, Deployment statuses(배포 미리보기 — Vercel 등이 보냄),
+ *           @claude 명령을 쓰면 Issues · Issue comments도(명령 이슈·에이전트 진행 댓글 → 명령 스레드)
  * 로그인 없음 — 서명(X-Hub-Signature-256)으로 확인. 방에 적은 저장소와 다른 저장소의 이벤트는 무시.
  * 처음 받은 이벤트(웹훅을 만들 때 오는 ping 포함)가 방 시작 단계 ② "저장소 연결"을 끝낸다.
  * 기본 브랜치 push(병합 포함) → 응답 뒤 구조도를 바뀐 만큼만 고침(자동 구조도 = roomAuto.runAutoSync,

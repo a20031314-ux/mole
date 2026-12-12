@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { roomApi, type RoomView } from "@/lib/ideas/client";
+import { keysApi, type KeysView } from "@/lib/ideas/keysClient";
 import {
   LAUNCH_MODULES,
   PATH_LABEL,
@@ -37,6 +38,8 @@ type Props = {
   reload: () => void;
   onDemo: () => void;
   onStart: () => void;
+  /** 체크리스트 "API 키" → 만들기 › 키. */
+  onKeys: () => void;
 };
 
 export function LaunchPane({
@@ -46,6 +49,7 @@ export function LaunchPane({
   reload,
   onDemo,
   onStart,
+  onKeys,
 }: Props) {
   const room = view.room;
   const diag = room.setup.launch;
@@ -54,7 +58,22 @@ export function LaunchPane({
   const stage = picked ?? detected;
   const [modules, setModules] = useState<string[] | null>(null);
   const chosen = modules ?? (diag ? defaultModules(diag) : []);
+  // 키 줄: 저장해 둔 찾기 결과 + Vercel·GitHub에 들어 있나(저장소를 다시 훑지 않음).
+  const [keys, setKeys] = useState<KeysView["summary"] | null>(null);
+  const cardId = view.card.id;
+  useEffect(() => {
+    if (!room.repo) return;
+    let alive = true;
+    keysApi
+      .summary(cardId)
+      .then((r) => alive && setKeys(r.summary))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cardId, room.repo]);
   const items = launchChecklist({
+    keys,
     repo: room.repo,
     repoOk: room.setup.repoOkAt > 0 || room.setup.hookAt > 0,
     demoUrl: room.demoUrl,
@@ -280,6 +299,11 @@ export function LaunchPane({
               >
                 {item.label}
               </span>
+              {item.id === "keys" && (
+                <button className="text-[13px] text-marigold" onClick={onKeys}>
+                  {keys && keys.todo > 0 ? `${keys.todo}개 남음` : "열기"}
+                </button>
+              )}
               {item.state === "todo" && item.by === "you" && item.link && (
                 <a
                   className="text-[13px] text-marigold"
@@ -290,13 +314,25 @@ export function LaunchPane({
                   열기
                 </a>
               )}
+              {item.state === "todo" && item.optional && (
+                <span className="text-[13px] text-muted">선택</span>
+              )}
               {item.state === "todo" &&
                 item.by === "claude" &&
                 item.path &&
-                item.path !== path && (
+                (item.path !== path || item.modules) && (
                   <button
                     className="text-[13px] text-marigold"
-                    onClick={() => setPicked(stageOfPath(item.path!))}
+                    onClick={() => {
+                      if (item.path !== path) setPicked(stageOfPath(item.path!));
+                      // 결제처럼 모듈이 정해진 줄은 그 모듈 칩을 같이 켬(이미 있는 것은 빼고).
+                      if (item.modules) {
+                        const add = item.modules.filter(
+                          (id) => !diag?.has.includes(id) && !chosen.includes(id),
+                        );
+                        if (add.length) setModules([...chosen, ...add]);
+                      }
+                    }}
                   >
                     {PATH_LABEL[item.path]}
                   </button>

@@ -4,8 +4,10 @@ import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
 import type { RequestKind, RequestStatus } from "./requests";
 import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
-import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
-import type { RoomSetup, SetupAgent, SetupModel } from "./setup";
+import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, ThreadItem, TimelineEntry } from "./room";
+import type { RoomSetup, SetupAgent, SetupAuth, SetupModel } from "./setup";
+import type { CreditsUsage, CreditsView } from "./credits";
+import type { IntroView } from "./intro";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
@@ -75,6 +77,8 @@ export const ideasApi = {
 
 
 export type RoomTaskView = RoomTask & { branch: string; assigneeName: string | null };
+export type ThreadItemView = ThreadItem & { name: string; own: boolean };
+export type CommandView = { task: RoomTaskView; items: ThreadItemView[]; issueUrl: string; commentUrl: string };
 export type RoomMember = { id: string; name: string; github: string; merge: number; task: number; decision: number };
 export type RoomMessageView = { id: string; author: string; text: string; at: number; name: string; own: boolean; ref?: RoomRef };
 export type RoomView = {
@@ -102,6 +106,10 @@ export type RoomView = {
   structure: StructureData | null;
   messages: RoomMessageView[];
   codeowners: string;
+  /** 서비스 소개(숨긴 기능 포함). */
+  intro: IntroView;
+  /** 사용샷 자동 캡처 워크플로가 부르는 주소(가게·카드 포함). */
+  shotsUrl: string;
   me: string;
 };
 export type PublicView = {
@@ -115,17 +123,32 @@ export type PublicView = {
   round: { title: string; status: "open" | "decide" | "done" } | null;
   screens: PublicScreenView[];
   updates: { kind: string; text: string; at: number }[];
+  intro: IntroView;
 };
-export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string }[] };
+export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string; parent: string | null; kind: "screen" | "part" }[] };
 
 // ── 공개 채팅 ──
 export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };
-export type ChatState = { messages: ChatMessageView[]; hiddenIds: string[]; isHost: boolean; meeting: { title: string; startedAt: number } | null };
+export type ChatState = {
+  messages: ChatMessageView[];
+  hiddenIds: string[];
+  isHost: boolean;
+  meeting: { title: string; startedAt: number } | null;
+  /** 글 id → 공감 수(0이면 없음). */
+  likes: Record<string, number>;
+  liked: string[];
+  /** 공감 많은 글(위에 고정). */
+  top: (ChatMessageView & { likes: number })[];
+  /** 무대에 띄운 구조도 화면 id("" = 없음). */
+  stage: string;
+};
 export const chatApi = {
   get: (id: string, since: number) => call<ChatState>("chat.get", { id, since }),
   say: (id: string, text: string, kind: "chat" | "suggest", ref?: RoomRef | null) => call<{ ok: true }>("chat.say", { id, text, kind, ...(ref ? { ref } : {}) }),
   hide: (id: string, msgId: string, hidden: boolean) => call<{ ok: true }>("chat.hide", { id, msgId, hidden }),
   request: (id: string, msgId: string) => call<{ ok: true }>("chat.request", { id, msgId }),
+  like: (id: string, msgId: string) => call<{ on: boolean }>("chat.like", { id, msgId }),
+  stage: (id: string, screen: string) => call<{ ok: true }>("chat.stage", { id, screen }),
 };
 
 export type RequestView = {
@@ -145,8 +168,14 @@ export type RequestView = {
   people: number;
   triedPeople: number;
 };
-export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean };
+export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean; credits: CreditsView | null };
 export type MergeSuggestion = { into: { id: string; text: string }; items: { id: string; text: string }[] };
+
+export const creditApi = {
+  usage: (id: string) => call<CreditsUsage>("credits.get", { id }),
+  topUp: (id: string, pack: number) => call<CreditsUsage>("credits.topup", { id, pack }),
+  cancelTopUp: (id: string, deposit: string) => call<CreditsUsage>("credits.cancel", { id, deposit }),
+};
 
 export const requestApi = {
   list: (id: string) => call<RequestsView>("req.list", { id }),
@@ -158,7 +187,7 @@ export const requestApi = {
   take: (id: string, reqId: string) => call<RequestsView>("req.take", { id, reqId }),
   brief: (id: string, reqId: string) => call<{ text: string }>("req.brief", { id, reqId }),
   tried: (id: string) => call<{ ok: true }>("tried", { id }),
-  suggest: (id: string) => call<{ groups: MergeSuggestion[] }>("req.suggest", { id }),
+  suggest: (id: string) => call<{ groups: MergeSuggestion[]; credits?: CreditsView }>("req.suggest", { id }),
 };
 
 // ── 공개회의실 ──
@@ -183,6 +212,7 @@ export type MeetingState = {
   hiddenIds: string[];
   isHost: boolean;
   aiReady: boolean;
+  credits: CreditsView | null;
   records: MeetingRecord[] | null;
   previews: { label: string; url: string }[];
 };
@@ -210,7 +240,13 @@ export const roomApi = {
   auto: (id: string, rebuild = false) => call<{ ok: true }>("room.auto", { id, rebuild }),
   /** 저장소 진단 다시(응답 뒤에 돌고 room.setup.launch에 결과). */
   launch: (id: string) => call<{ ok: true }>("room.launch", { id }),
-  setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
+  setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; auth?: SetupAuth; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
+  /** 명령 만들기(할 일 + 스레드). agent면 @claude — issueUrl을 열어 GitHub에 올린다. */
+  addCommand: (id: string, input: { text: string; title?: string; from?: string; agent: boolean; area?: string; assignee?: string }) =>
+    call<{ task: RoomTaskView; issueUrl: string }>("room.cmd.add", { id, ...input }),
+  command: (id: string, taskId: string) => call<CommandView>("room.cmd.get", { id, taskId }),
+  sayCommand: (id: string, taskId: string, text: string, agent: boolean) => call<{ item: ThreadItemView; copy?: string; open?: string }>("room.cmd.say", { id, taskId, text, agent }),
+  shareCommand: (id: string, taskId: string) => call<{ ok: true }>("room.cmd.share", { id, taskId }),
   web: (id: string, on: boolean) => call<{ ok: true }>("room.web", { id, on }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
   updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),
@@ -225,9 +261,19 @@ export const roomApi = {
   structureUrl: (id: string, url: string) => call<{ structure?: StructureData }>("room.structure.url", { id, url }),
   refreshStructure: (id: string) => call<{ structure: StructureData }>("room.structure.refresh", { id }),
   owner: (id: string, nodeId: string, on: boolean) => call<{ ok: true }>("room.owner", { id, nodeId, on }),
+  /** 서비스 소개 칸 고치기. value null = 자동으로. */
+  introEdit: (id: string, edit: { section: "overview" | "demo" | "structure"; value: string | null } | { section: "feature"; id: string; title?: string; text?: string; hidden?: boolean; reset?: boolean } | { section: "features"; reset: true }) =>
+    call<{ ok: true }>("room.intro.edit", edit.section === "feature" ? { ...edit, id, item: edit.id } : { id, ...edit }),
+  /** 사용샷 직접 올리기(data URL) · "" = 지우고 자동으로. */
+  introShot: (id: string, screen: string, image: string) => call<{ ok: true }>("room.intro.shot", { id, screen, image }),
   public: (id: string) => call<PublicView>("public", { id }),
   wait: (id: string) => call<PublicView>("wait", { id }),
 };
+
+/** 소개 사용샷 주소: 서버가 준 /api/ideas/shot… 은 API 서버·가게를 붙이고, 그 밖(저장소 캡처)은 그대로. */
+export function shotSrc(image: string): string {
+  return image.startsWith("/api/") ? withTenantQuery(apiUrl(image)) : image;
+}
 
 /** 카드 그림 주소(앱·웹 앱에서 <img>로). 그림이 없으면 "". */
 export function lookSrc(cardId: string, look: CardLook | undefined): string {

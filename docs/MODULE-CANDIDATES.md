@@ -54,7 +54,7 @@
 
 | 범용 모듈 | 영어앱에 있는 것 | 엔진에 지금 | 옮기는 정도 | 쓸 수 있는 곳(예) |
 |---|---|---|---|---|
-| 앱 안 구독(인앱결제) | RevenueCat 구독·플랜 표·같은 계정 웹 이어 쓰기·다른 스토어 중복 막기(`server/entitlementStore`·`revenueCat`, `billing/plans.ts`, `BillingScreen`) | PG(포트원·Stripe) 회원 결제만 | 보통 — 스토어 상품은 고객 명의로 | 스토어 출시형 납품 전부(앱 안 디지털 상품은 스토어 결제가 필수) |
+| 앱 안 구독(인앱결제) | RevenueCat 구독·플랜 표·같은 계정 웹 이어 쓰기·다른 스토어 중복 막기(`server/entitlementStore`·`revenueCat`, `billing/plans.ts`, `BillingScreen`) | **`iap` 모듈**(RevenueCat 권한 확인·한 번 산 것 거래마다 한 번 지급·웹훅·구매 복원) + PG 회원 결제(`pay`). 플랜 표·포인트·웹 이어 쓰기 화면은 아직 | 남은 것 보통 — 스토어 상품은 고객 명의로 | 스토어 출시형 납품 전부(앱 안 디지털 상품은 스토어 결제가 필수) |
 | 포인트 | 구매 포인트·차감·상점(`billing/points.ts`, `PointStore`, `/api/points/sync`) | 없음 | 보통 | 커뮤니티 보상, 쿠폰, 사용량 과금 |
 | 광고 | AdMob(안드로이드)·AdSense(웹), 자리 지도·전면 광고 순간·서버 설정 `ADS_*`(`lib/ads.ts`, `NativeAdSlot`·`WebAdSlot`) | 없음 | 보통 — 광고 계정은 고객 명의 | 무료 앱 수익화 |
 | 운영자 신고함 | 신고 목록·증거 줄·사람 기능 정지(`/ops`, `server/opsStore`) | 정지·`/ops` 있음, 신고함 화면은 README 할 일 | 쉬움 | 커뮤니티가 있는 모든 업종 |

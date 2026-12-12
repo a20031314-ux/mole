@@ -335,3 +335,9 @@ export async function leaveCardSeat(id: string, account: string, now = Date.now(
   await kvZRem(myCardsKey(account), id);
   return left;
 }
+
+/** 그 사람이 만들었거나 들어간 카드(최근 들어간 순, 30개) — 프로필 "참여 프로젝트". */
+export async function listCardsOf(account: string): Promise<IdeaCard[]> {
+  const ids = (await kvZRevRange(myCardsKey(account), 0, 29)).map((row) => row.member);
+  return (await readCards(ids)).filter((c): c is IdeaCard => Boolean(c));
+}
