@@ -22,6 +22,7 @@
     "@capgo/capacitor-passkey": "^8.5.10",
     "@capgo/capacitor-social-login": "^8.7.0",
     "@community/core": "*",
+    "@revenuecat/purchases-capacitor": "^15.2.0",
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.3",
     "next": "16.2.3",

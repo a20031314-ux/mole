@@ -9,6 +9,7 @@ import { brand } from "../../brand.config.ts";
  * - club:   동호회(가입·승인, 공지, 게시판, 회원 목록). 가게 하나 = 동호회 하나.
  * - book:   예약·이용권·출석(헬스장·PT·필라테스·클래스) — 이용권 종류·발급, 주간 시간표·정원·대기, 매장 QR 출석.
  * - pay:    회원 결제 — 가게 명의 PG로 회비·이용권·수강료 청구, 이용권 직접 구매(결제되면 자동 발급), 환불. PG 키는 운영자가(/ops).
+ * - iap:    앱 안 결제 — 스토어 빌드에서 디지털 상품(구독·포인트·잠금 해제)을 Google Play·App Store 결제로(RevenueCat). 서버가 RevenueCat에서 직접 확인, 한 번 산 것은 거래마다 한 번 지급. 웹은 pay(PG).
  * - learn:  학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
@@ -77,6 +78,19 @@ export const MODULES: readonly ModuleDef[] = [
     ],
   },
   {
+    id: "iap",
+    label: "앱 안 결제(스토어 구독·상품)",
+    summary: "앱 안 디지털 상품을 Google Play·App Store 결제로, 서버가 권한 확인",
+    billing: "monthly",
+    keys: [
+      "IAP_REVENUECAT_SECRET_KEY",
+      "IAP_REVENUECAT_WEBHOOK_AUTH",
+      "NEXT_PUBLIC_IAP_REVENUECAT_ANDROID_KEY",
+      "NEXT_PUBLIC_IAP_REVENUECAT_IOS_KEY",
+      "IAP_REVENUECAT_API_BASE",
+    ],
+  },
+  {
     id: "comp",
     label: "대회(대진표·순위표)",
     summary: "토너먼트·리그 대진, 결과 입력, 공개 순위표",
@@ -108,7 +122,7 @@ export const MODULES: readonly ModuleDef[] = [
 ] as const;
 
 export type ModuleId =
-  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas" | "agents";
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "iap" | "comp" | "venture" | "ideas" | "agents";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -125,6 +139,7 @@ const OFF_BY_DEFAULT: Record<string, boolean> = {
   record: false,
   book: false,
   pay: false,
+  iap: false,
   comp: false,
   venture: false,
   ideas: false,
