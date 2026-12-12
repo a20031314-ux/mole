@@ -14,6 +14,8 @@ import { StructureTree } from "./structure/Tree";
 import { RAIL_W, useWide } from "@/lib/wide";
 import { SpacePane } from "./space/Space";
 import { spaceApi } from "@/lib/ideas/spaceClient";
+import { workbenchApi } from "@/lib/ideas/workbenchClient";
+import type { ProjectStatus } from "@/lib/ideas/workbench";
 
 /**
  * 사용자 화면 = 멤버가 아닌 사람이 보는 공개회의실 — 두 층:
@@ -47,6 +49,18 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const [joining, setJoining] = useState(false);
   const wide = useWide();
   const [hasSpace, setHasSpace] = useState(false);
+  // 상태창 숫자 — 이 화면을 보는 사람은 "구경"(이름은 본인이 켰을 때만), 멤버·기여 중인 사람은 "참여".
+  const [live, setLive] = useState<ProjectStatus | null>(null);
+  const [named, setNamed] = useState(false);
+  useEffect(() => {
+    const tick = () => {
+      workbenchApi.seen(id, named).catch(() => {});
+      workbenchApi.status([id]).then((r) => setLive(r.status[id] ?? null), () => {});
+    };
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => clearInterval(timer);
+  }, [id, named]);
 
   useEffect(() => {
     let alive = true;
@@ -157,6 +171,22 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
                   {seats.length > 0 && (
                     <button className="text-muted" onClick={() => setJoining(true)}>
                       함께하기
+                    </button>
+                  )}
+                  {live && live.working > 0 && (
+                    <span className="flex items-center gap-1.5 text-muted">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-marigold" />
+                      작업 중
+                    </span>
+                  )}
+                  {live && (
+                    <span className="text-muted">
+                      참여 {live.participants.length} · 구경 {live.viewers}
+                    </span>
+                  )}
+                  {!card.joined && (
+                    <button aria-pressed={named} className={named ? "text-marigold" : "text-muted"} onClick={() => setNamed(!named)}>
+                      이름 보이기{named ? " ✓" : ""}
                     </button>
                   )}
                 </p>

@@ -28,6 +28,7 @@ import {
  *   ideas:v1:voice:<카드>:<블록>          통화 중인 사람 { 계정: { 이름·음소거·마지막 신호 } }
  *   ideas:v1:vsig:<카드>:<블록>:<계정>    그 사람에게 갈 연결 신호[](60초)
  *   ideas:v1:spaceday:<카드>:<날>         에이전트 만들기 횟수(2일)
+ *   ideas:v1:tpl:<계정>                   내가 저장한 작업 형태 템플릿[](최대 10 — 이름·배치·일하는 방식, 블록 데이터는 없음)
  */
 
 const rand = () => randomBytes(5).toString("hex");
@@ -70,6 +71,30 @@ export async function restoreSpace(card: string, at: number, by: string, now: nu
   const found = (await readHistory(card)).find((v) => v.at === at);
   if (!found) return { ok: false, error: "NOT_FOUND" };
   return writeSpace(card, { ...found.space, at: now }, by);
+}
+
+// ── 템플릿(잘 만든 작업 형태를 다른 프로젝트에) ──
+
+export type SpaceTemplate = { id: string; name: string; at: number; space: Space };
+const tplKey = (account: string) => `ideas:v1:tpl:${account}`;
+export const TEMPLATE_MAX = 10;
+
+export async function listTemplates(account: string): Promise<SpaceTemplate[]> {
+  return (await kvGetJson<SpaceTemplate[]>(tplKey(account))) ?? [];
+}
+
+/** 지금 공간을 템플릿으로 — 같은 이름이면 덮어씀, 10개까지(오래된 것부터 빠짐). */
+export async function saveTemplate(account: string, name: unknown, space: Space, now: number): Promise<Clean<SpaceTemplate>> {
+  const title = typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, SPACE_LIMITS.title) : "";
+  if (!title) return { ok: false, error: "EMPTY_TEXT" };
+  const list = (await listTemplates(account)).filter((t) => t.name !== title);
+  const tpl: SpaceTemplate = { id: rand(), name: title, at: now, space: { ...space, at: 0 } };
+  await kvSetJson(tplKey(account), [tpl, ...list].slice(0, TEMPLATE_MAX));
+  return { ok: true, value: tpl };
+}
+
+export async function dropTemplate(account: string, id: string): Promise<void> {
+  await kvSetJson(tplKey(account), (await listTemplates(account)).filter((t) => t.id !== id));
 }
 
 /** 에이전트 만들기 한 번 — 방 하루 한도. */

@@ -8,6 +8,7 @@ import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { readTenant } from "@community/core/server/tenantStore.ts";
 import { tenantRole } from "@community/core/server/staffStore.ts";
 import { can } from "@/lib/roles";
+import { autoThread } from "@/lib/server/workbench";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { currentTenantConfig } from "@/lib/server/tenantConfig";
 import { flushHeldLater, notifyLater } from "@/lib/server/notify";
@@ -578,7 +579,12 @@ async function handlePOST(request: NextRequest) {
     const after = async (result: { ok: true } | { ok: false; error: string }) => (result.ok ? reply() : bad(request, result.error, statusOf(result.error)));
 
     if (action === "req.list") return reply();
-    if (action === "req.add") return after(await addRequest(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, now));
+    if (action === "req.add") {
+      const added = await addRequest(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, now);
+      // 작업 방식에서 "새 요청"을 켰으면 에이전트 스레드로(lib/server/workbench.ts autoThread).
+      if (added.ok && typeof body.text === "string") await autoThread(card, "request", body.text, me, now);
+      return after(added);
+    }
     if (action === "req.like") return after(await likeRequest(card.id, reqId, me));
     if (action === "req.take") {
       if (!canTake) return bad(request, "NOT_MEMBER", 403);
@@ -771,6 +777,7 @@ async function handlePOST(request: NextRequest) {
       }
       const result = await closeMeeting(card.id, summary, now);
       if (result.ok) await addTimeline(card.id, { kind: "note", text: `회의 · ${meeting.title}`, account: null, at: now });
+      if (result.ok && summary) await autoThread(card, "meeting", `회의 정리 · ${meeting.title}`, me, now);
       return done(result);
     }
     return bad(request, "UNKNOWN_ACTION");

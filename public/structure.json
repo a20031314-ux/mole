@@ -3127,6 +3127,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.agent",
+          "label": "에이전트 작업 공간 블록",
+          "path": "src/components/ideas/space/Agent.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "part"
+        },
+        {
           "id": "ideas.weekeditor",
           "label": "내 시간표",
           "path": "src/components/ideas/time/WeekEditor.tsx",
@@ -3406,6 +3414,14 @@
           "actions": [],
           "parent": "ideas.space",
           "kind": "screen"
+        },
+        {
+          "id": "ideas.workflow",
+          "label": "편집 모드의 두 시트.",
+          "path": "src/components/ideas/space/Workflow.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
         }
       ]
     },
@@ -3812,6 +3828,22 @@
           "actions": [],
           "parent": "me.space",
           "kind": "screen"
+        },
+        {
+          "id": "me.agent",
+          "label": "에이전트 작업 공간 블록",
+          "path": "src/components/ideas/space/Agent.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.workflow",
+          "label": "편집 모드의 두 시트.",
+          "path": "src/components/ideas/space/Workflow.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
         },
         {
           "id": "me.setuppane",
