@@ -148,6 +148,7 @@ export function StatusRow({ status }: { status: ProjectStatus }) {
       </span>
       {status.onDuty > 0 && <span className={`${pill} text-muted`}>업무 시간 {status.onDuty}명</span>}
       {status.runner === "mock" && <span className="ml-auto text-[12px] text-muted">연습 실행기</span>}
+      {status.runner === "claude" && <span className="ml-auto text-[12px] text-muted">Claude Code</span>}
     </div>
   );
 }

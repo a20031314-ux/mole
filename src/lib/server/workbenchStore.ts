@@ -46,7 +46,7 @@ export async function readThread(card: string, id: string): Promise<Thread | nul
   return kvGetJson<Thread>(threadKey(card, id));
 }
 
-async function writeThread(card: string, t: Thread): Promise<void> {
+export async function writeThread(card: string, t: Thread): Promise<void> {
   await kvSetJson(threadKey(card, t.id), t);
 }
 
@@ -77,10 +77,10 @@ export async function countTurn(card: string, now: number): Promise<boolean> {
   return (await kvIncrBy(dayKey(card, kstDay(now)), 1, 2 * 86400)) <= WB_LIMITS.turnsPerDay;
 }
 
-export async function startTurn(card: string, id: string, by: string, text: unknown, now: number, runner: Runner): Promise<Clean<Thread>> {
+export async function startTurn(card: string, id: string, by: string, text: unknown, now: number, runner: Runner, agent?: string): Promise<Clean<Thread>> {
   const t = await readThread(card, id);
   if (!t) return { ok: false, error: "NOT_FOUND" };
-  const next = sayInThread(t, { id: `m-${rand()}`, by, text, now, runner });
+  const next = sayInThread(t, { id: `m-${rand()}`, by, text, now, runner, agent });
   if (!next.ok) return next;
   await writeThread(card, next.value);
   return next;
@@ -88,13 +88,23 @@ export async function startTurn(card: string, id: string, by: string, text: unkn
 
 /** 끝날 시각이 지난 차례를 마무리 — run이 실행기 답을 낸다(연습 답 또는 AI). */
 export async function settleThread(card: string, t: Thread, workflow: Workflow, now: number, run: (t: Thread, text: string) => Promise<TurnResult>): Promise<Thread> {
-  if (!t.pending || t.pending.due > now) return t;
+  if (!t.pending || t.pending.due > now || t.pending.agent) return t;
   // 두 요청이 같은 차례를 두 번 끝내지 않게 먼저 비워 둔다.
   const fresh = await readThread(card, t.id);
-  if (!fresh?.pending) return fresh ?? t;
+  if (!fresh?.pending || fresh.pending.agent) return fresh ?? t;
   const text = fresh.pending.text;
   await writeThread(card, { ...fresh, pending: null });
   const result = await run(fresh, text);
+  const done = finishTurn(fresh, result, workflow, now, rand);
+  await writeThread(card, done);
+  return done;
+}
+
+/** 차례 끝(Claude Code) — 아직 같은 차례가 걸려 있을 때만 한 번 붙인다. */
+export async function finishAgentTurn(card: string, id: string, mark: string, result: TurnResult, workflow: Workflow, now: number): Promise<Thread | null> {
+  const fresh = await readThread(card, id);
+  if (!fresh?.pending?.agent || fresh.pending.agent.mark !== mark) return fresh;
+  await writeThread(card, { ...fresh, pending: null });
   const done = finishTurn(fresh, result, workflow, now, rand);
   await writeThread(card, done);
   return done;
