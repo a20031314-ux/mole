@@ -7,7 +7,13 @@ import { leaveAllGroups } from "./groupStore.ts";
 import { runWithTenant } from "./tenant.ts";
 import { accountTenants, forgetTenantMember } from "./tenantStore.ts";
 import { isIdentified } from "./identity.ts";
+import { forgetPasskeys } from "./passkeyStore.ts";
 import {
+  RECOVERY_ALPHABET,
+  RECOVERY_LENGTH,
+  isReservedHandle,
+  type Birth,
+  type OAuthProvider,
   EMAIL_CODE_LENGTH,
   EMAIL_CODE_TTL_SECONDS,
   type AccountProfile,
@@ -27,6 +33,10 @@ import { factsOf, showOf, type ProfileFacts, type ProfileShow } from "../account
  *   account:v1:code:<email>    이메일 코드(해시·시도 수), 10분
  *   account:v1:send:<email>    코드 보낸 횟수, 1시간
  *   account:v1:purge           지운 계정의 기록 id 목록 — scripts/account-purge.mjs가 비움
+ *   account:v1:handle:<핸들>   프로필 아이디(@핸들) → 계정 id (SET NX)
+ *   account:v1:oauth:<곳>:<id> 바깥 로그인(apple·kakao·github) 사용자 → 계정 id
+ *   account:v1:recovery:<해시> 복구 코드 해시 → 계정 id (한 번 쓰면 지움)
+ *   패스키는 passkeyStore.ts (account:v1:pk:*)
  *
  * 기록을 옮기지 않는다. 처음 로그인한 기기의 사용자 id(`rc:…`)를 계정의
  * `dataUserId`로 정하고, 이후 어느 기기든 로그인 토큰이 있으면 그 id로 기록을
@@ -45,6 +55,17 @@ export type AccountRecord = {
   /** 아이디·비밀번호 계정. 예전 줄에는 없을 수 있다(undefined = null). */
   username?: string | null;
   passwordHash?: string | null;
+  /** 프로필 아이디(@핸들). 없으면 아직 안 정함. */
+  handle?: string | null;
+  /** 이어 둔 바깥 로그인: 곳 → { sub: 그쪽 사용자 id, label: 보여 줄 이름 }. */
+  links?: Partial<Record<OAuthProvider, { sub: string; label: string; at: string }>>;
+  /** 복구 코드 해시(지금 것 하나)와 만든 시각. */
+  recoveryHash?: string | null;
+  recoveryAt?: string | null;
+  /** 생일(카카오가 준 것 또는 본인이 넣은 것). */
+  birth?: Birth | null;
+  /** 등록한 패스키 수(passkeyStore가 고침). */
+  passkeys?: number;
   /** hidden: 사람 목록에서 숨김(없으면 보임). */
   profile: {
     nickname: string;
@@ -71,6 +92,9 @@ const userKey = (name: string) => `account:v1:user:${name}`;
 const failKey = (name: string) => `account:v1:fail:${name}`;
 const codeKey = (email: string) => `account:v1:code:${email}`;
 const sendKey = (email: string) => `account:v1:send:${email}`;
+const handleKey = (handle: string) => `account:v1:handle:${handle}`;
+const oauthKey = (provider: OAuthProvider, sub: string) => `account:v1:oauth:${provider}:${sub}`;
+const recoveryKey = (hash: string) => `account:v1:recovery:${hash}`;
 
 /** 한 주소에 한 시간 동안 보낼 수 있는 코드 수. */
 export const EMAIL_SENDS_PER_HOUR = 5;
@@ -91,6 +115,7 @@ export async function readAccount(id: string): Promise<AccountRecord | null> {
 export async function findAccountId(query: string): Promise<string | null> {
   const q = query.trim();
   if (/^lb_[0-9a-f]{24}$/.test(q)) return (await readAccount(q)) ? q : null;
+  if (q.startsWith("@")) return kvGetJson<string>(handleKey(q.slice(1).toLowerCase()));
   if (q.includes("@")) return kvGetJson<string>(emailKey(q.toLowerCase()));
   return (await kvGetJson<string>(userKey(q))) ?? (await kvGetJson<string>(userKey(q.toLowerCase())));
 }
@@ -111,6 +136,11 @@ export async function toPublic(record: AccountRecord): Promise<PublicAccount> {
     email: record.email,
     google: record.googleSub !== null,
     username: record.username ?? null,
+    handle: record.handle ?? null,
+    links: Object.fromEntries(Object.entries(record.links ?? {}).map(([provider, link]) => [provider, link?.label ?? ""])),
+    passkeys: record.passkeys ?? 0,
+    recoveryAt: record.recoveryAt ?? null,
+    birth: record.birth ?? null,
     profile: {
       nickname: record.profile.nickname,
       bio: record.profile.bio,
@@ -125,7 +155,9 @@ export async function toPublic(record: AccountRecord): Promise<PublicAccount> {
 
 export type LoginIdentity =
   | { kind: "google"; sub: string; email: string | null; name: string | null }
-  | { kind: "email"; email: string };
+  | { kind: "email"; email: string }
+  /** 바깥 로그인(apple·kakao·github). email은 그쪽이 확인한 것만. label은 연결 목록에 보일 이름. */
+  | { kind: OAuthProvider; sub: string; email: string | null; name: string | null; label: string; birth?: Birth | null };
 
 /**
  * 로그인한 신원으로 계정을 찾거나 만든다.
@@ -143,8 +175,11 @@ export async function findOrCreateAccount(
   if (identity.kind === "google") {
     id = await kvGetJson<string>(googleKey(identity.sub));
     if (!id && identity.email) id = await kvGetJson<string>(emailKey(identity.email));
-  } else {
+  } else if (identity.kind === "email") {
     id = await kvGetJson<string>(emailKey(identity.email));
+  } else {
+    id = await kvGetJson<string>(oauthKey(identity.kind, identity.sub));
+    if (!id && identity.email) id = await kvGetJson<string>(emailKey(identity.email));
   }
 
   const existing = id ? await readAccount(id) : null;
@@ -155,11 +190,23 @@ export async function findOrCreateAccount(
       await kvSetJson(googleKey(identity.sub), existing.id);
       changed = true;
     }
+    if (identity.kind !== "google" && identity.kind !== "email" && existing.links?.[identity.kind]?.sub !== identity.sub) {
+      existing.links = { ...existing.links, [identity.kind]: { sub: identity.sub, label: identity.label, at: now.toISOString() } };
+      await kvSetJson(oauthKey(identity.kind, identity.sub), existing.id);
+      changed = true;
+    }
     const email = identity.email;
     if (email && !existing.email) {
       existing.email = email;
       await kvSetJson(emailKey(email), existing.id);
       changed = true;
+    }
+    if (identity.kind !== "google" && identity.kind !== "email" && identity.birth) {
+      const merged = fillBirth(existing.birth, identity.birth);
+      if (merged !== existing.birth) {
+        existing.birth = merged;
+        changed = true;
+      }
     }
     if (changed) await kvSetJson(accountKey(existing.id), existing);
     return { account: existing, created: false };
@@ -174,8 +221,11 @@ export async function findOrCreateAccount(
     dataUserId: isIdentified(currentUserId) ? currentUserId : `acct:${accountId}`,
     email,
     googleSub: identity.kind === "google" ? identity.sub : null,
+    ...(identity.kind !== "google" && identity.kind !== "email"
+      ? { links: { [identity.kind]: { sub: identity.sub, label: identity.label, at: now.toISOString() } }, birth: identity.birth ?? null }
+      : {}),
     profile: {
-      nickname: identity.kind === "google" ? defaultNickname(identity.name) : "",
+      nickname: identity.kind !== "email" ? defaultNickname(identity.name) : "",
       bio: "",
       hasPhoto: false,
       updatedAt: now.toISOString(),
@@ -184,7 +234,127 @@ export async function findOrCreateAccount(
   await kvSetJson(accountKey(accountId), record);
   if (email) await kvSetJson(emailKey(email), accountId);
   if (record.googleSub) await kvSetJson(googleKey(record.googleSub), accountId);
+  if (identity.kind !== "google" && identity.kind !== "email") await kvSetJson(oauthKey(identity.kind, identity.sub), accountId);
   return { account: record, created: true };
+}
+
+// ── 바깥 로그인 잇기·끊기(예비 로그인) ───────────────────────
+
+export type LinkResult = { account: AccountRecord } | { error: "LINKED_ELSEWHERE" };
+
+/** 로그인한 계정에 바깥 로그인을 잇는다. 그 사용자가 이미 다른 계정이면 거절(계정을 합치지 않는다). */
+export async function linkProvider(
+  record: AccountRecord,
+  provider: OAuthProvider,
+  sub: string,
+  label: string,
+  now: Date = new Date(),
+): Promise<LinkResult> {
+  const owner = await kvGetJson<string>(oauthKey(provider, sub));
+  if (owner && owner !== record.id) return { error: "LINKED_ELSEWHERE" };
+  const old = record.links?.[provider];
+  if (old && old.sub !== sub) await kvDelete([oauthKey(provider, old.sub)]);
+  const updated: AccountRecord = { ...record, links: { ...record.links, [provider]: { sub, label, at: now.toISOString() } } };
+  await kvSetJson(oauthKey(provider, sub), record.id);
+  await kvSetJson(accountKey(record.id), updated);
+  return { account: updated };
+}
+
+export async function unlinkProvider(record: AccountRecord, provider: OAuthProvider): Promise<AccountRecord> {
+  const old = record.links?.[provider];
+  if (!old) return record;
+  const links = { ...record.links };
+  delete links[provider];
+  const updated: AccountRecord = { ...record, links };
+  await kvDelete([oauthKey(provider, old.sub)]);
+  await kvSetJson(accountKey(record.id), updated);
+  return updated;
+}
+
+// ── 프로필 아이디(@핸들) ──────────────────────────────────────
+
+export async function handleOwner(handle: string): Promise<string | null> {
+  return kvGetJson<string>(handleKey(handle));
+}
+
+export type HandleResult = { account: AccountRecord } | { error: "HANDLE_TAKEN" | "HANDLE_INVALID" | "STORE_FAILED" };
+
+/** 핸들을 정하거나 바꾼다(normalizeHandle을 거친 값). 먼저 잡은 사람이 가진다. 바꾸면 옛 핸들은 풀린다. */
+export async function setHandle(record: AccountRecord, handle: string): Promise<HandleResult> {
+  if (isReservedHandle(handle)) return { error: "HANDLE_INVALID" };
+  if (record.handle === handle) return { account: record };
+  if (!(await kvSetJsonIfAbsent(handleKey(handle), record.id))) {
+    const owner = await handleOwner(handle);
+    if (owner === record.id) return { account: { ...record, handle } };
+    return owner ? { error: "HANDLE_TAKEN" } : { error: "STORE_FAILED" };
+  }
+  if (record.handle) await kvDelete([handleKey(record.handle)]);
+  const updated: AccountRecord = { ...record, handle };
+  await kvSetJson(accountKey(record.id), updated);
+  return { account: updated };
+}
+
+/** 쓸 수 있는 핸들 후보 몇 개(이미 있는 것을 고를 때 아래에 보인다). */
+export async function suggestHandles(base: string, count = 2): Promise<string[]> {
+  const stem = base.replace(/[^a-z0-9_.]/g, "").replace(/[._]+$/, "").slice(0, 14) || "user";
+  const tries = [`${stem}_${randomInt(10, 100)}`, `${stem}.${randomInt(10, 100)}`, `${stem}${randomInt(100, 1000)}`, `${stem}_${randomInt(1000, 10000)}`];
+  const owners = await kvGetJsonMany<string>(tries.map(handleKey));
+  return tries.filter((_, i) => owners[i] === null && !isReservedHandle(tries[i])).slice(0, count);
+}
+
+// ── 복구 코드 ─────────────────────────────────────────────────
+
+function hashRecovery(code: string): string {
+  return createHash("sha256").update(`recovery:${code}`).digest("hex");
+}
+
+export function newRecoveryCode(): string {
+  let code = "";
+  for (let i = 0; i < RECOVERY_LENGTH; i++) code += RECOVERY_ALPHABET[randomInt(0, RECOVERY_ALPHABET.length)];
+  return code;
+}
+
+/** 새 복구 코드를 만들고(예전 것은 못 씀) 원문을 한 번만 돌려준다. 저장은 해시만. */
+export async function createRecoveryCode(record: AccountRecord, now: Date = new Date()): Promise<{ account: AccountRecord; code: string }> {
+  const code = newRecoveryCode();
+  const hash = hashRecovery(code);
+  if (record.recoveryHash) await kvDelete([recoveryKey(record.recoveryHash)]);
+  await kvSetJson(recoveryKey(hash), record.id);
+  const updated: AccountRecord = { ...record, recoveryHash: hash, recoveryAt: now.toISOString() };
+  await kvSetJson(accountKey(record.id), updated);
+  return { account: updated, code };
+}
+
+/** 복구 코드(normalizeRecoveryCode를 거친 값)로 계정을 찾고, 맞으면 그 코드를 지운다(한 번만 씀). */
+export async function redeemRecoveryCode(code: string): Promise<AccountRecord | null> {
+  const hash = hashRecovery(code);
+  const id = await kvGetJson<string>(recoveryKey(hash));
+  const account = id ? await readAccount(id) : null;
+  if (!account || account.recoveryHash !== hash) return null;
+  await kvDelete([recoveryKey(hash)]);
+  const updated: AccountRecord = { ...account, recoveryHash: null, recoveryAt: null };
+  await kvSetJson(accountKey(account.id), updated);
+  return updated;
+}
+
+/** 계정 줄 저장(다른 저장소가 계정 줄의 한 칸을 고칠 때 — passkeyStore). */
+export async function writeAccount(record: AccountRecord): Promise<void> {
+  await kvSetJson(accountKey(record.id), record);
+}
+
+/** 비어 있는 칸만 채운다(사람이 넣은 값을 덮지 않음). 바뀐 게 없으면 같은 객체. */
+export function fillBirth(current: Birth | null | undefined, given: Birth): Birth | null {
+  const year = current?.year ?? given.year;
+  const monthDay = current?.monthDay ?? given.monthDay;
+  if (current && current.year === year && current.monthDay === monthDay) return current;
+  return year === null && monthDay === null ? (current ?? null) : { year, monthDay };
+}
+
+/** 본인이 넣은 생일(빈 값이면 지움). */
+export async function saveBirth(record: AccountRecord, birth: Birth | null): Promise<AccountRecord> {
+  const updated: AccountRecord = { ...record, birth };
+  await kvSetJson(accountKey(record.id), updated);
+  return updated;
 }
 
 function defaultNickname(name: string | null): string {
@@ -232,7 +402,11 @@ export async function deleteAccount(record: AccountRecord, onDelete?: (accountId
   if (record.email) keys.push(emailKey(record.email), codeKey(record.email), sendKey(record.email));
   if (record.googleSub) keys.push(googleKey(record.googleSub));
   if (record.username) keys.push(userKey(record.username), failKey(record.username));
+  if (record.handle) keys.push(handleKey(record.handle));
+  if (record.recoveryHash) keys.push(recoveryKey(record.recoveryHash));
+  for (const [provider, link] of Object.entries(record.links ?? {})) if (link) keys.push(oauthKey(provider as OAuthProvider, link.sub));
   await kvDelete(keys);
+  await forgetPasskeys(record.id);
   await forgetPresence(record.id);
   // 가게(테넌트)마다 앱 전용 키를 지우고 단체방에서 나간다 — 이 계정이 쓴 가게 모두(tenantStore.accountTenants).
   for (const tenant of await accountTenants(record.id)) {
