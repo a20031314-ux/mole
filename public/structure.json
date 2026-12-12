@@ -3312,7 +3312,7 @@
       "id": "club",
       "label": "홈",
       "feature": "club",
-      "image": "structure/screens/club.png",
+      "image": "",
       "open": "?tab=club",
       "parts": [
         {
