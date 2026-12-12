@@ -21,6 +21,8 @@ export type NaviReply = {
   /** 줄 목록(체크리스트 남은 것 등). */
   lines?: string[];
   buttons?: NaviButton[];
+  /** 화면을 열었으니 창을 닫는다. */
+  close?: boolean;
 };
 export type NaviButton = { label: string; run: () => Promise<NaviReply> | NaviReply; primary?: boolean };
 

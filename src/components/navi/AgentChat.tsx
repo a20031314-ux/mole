@@ -178,6 +178,7 @@ export function AgentChat({ where, here, opsKey: givenKey, actions = [] }: { whe
   const lang = typeof navigator === "undefined" ? "ko-KR" : document.documentElement.lang || navigator.language || "ko-KR";
 
   function say(reply: NaviReply) {
+    if (reply.close) setOpen(false);
     if (!reply.text && !reply.lines?.length && !reply.buttons?.length) return;
     setLines((l) => [...l, { who: "reply", reply }]);
     if (byVoice.current) speak([reply.text, ...(reply.lines ?? []).slice(0, 3)].filter(Boolean).join(". "), lang);

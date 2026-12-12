@@ -126,7 +126,7 @@ type Space = { pages: { id: string; title: string; blocks: SpaceBlock[] }[]; at:
 const spaceCall = <T,>(action: string, id: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas/space", { action, id, ...body });
 
 const openTarget = (subject: NaviSubject | null, cardId: string, target: string, label: string) =>
-  subject?.kind === "room" && subject.id === cardId && subject.targets?.some((t) => t.id === target) ? [{ label, run: () => (subject.open?.(target), { text: "" }) }] : [];
+  subject?.kind === "room" && subject.id === cardId && subject.targets?.some((t) => t.id === target) ? [{ label, run: () => (subject.open?.(target), { text: "", close: true }) }] : [];
 
 const spaceAdd: NaviAction = {
   id: "space.add",
@@ -265,9 +265,9 @@ const roomOpen: NaviAction = {
     const subject = input.subject;
     if (subject?.kind !== "room") return { text: "프로젝트 방을 먼저 열어 주세요" };
     const target = subject.targets?.find((t) => t.id === input.args.target);
-    if (!target) return { text: "어느 칸을 열까요?", buttons: (subject.targets ?? []).map((t) => ({ label: t.label, run: () => (subject.open?.(t.id), { text: `${t.label} 칸을 열었어요` }) })) };
+    if (!target) return { text: "어느 칸을 열까요?", buttons: (subject.targets ?? []).map((t) => ({ label: t.label, run: () => (subject.open?.(t.id), { text: `${t.label} 칸을 열었어요`, close: true }) })) };
     subject.open?.(target.id);
-    return { text: `${target.label} 칸을 열었어요` };
+    return { text: `${target.label} 칸을 열었어요`, close: true };
   },
 };
 
