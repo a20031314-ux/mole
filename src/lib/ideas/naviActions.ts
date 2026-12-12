@@ -89,13 +89,15 @@ const meetingPlan: NaviAction = {
         const day = typeof input.args.day === "number" ? Math.max(0, Math.min(13, input.args.day)) : null;
         const clock = typeof input.args.clock === "number" ? input.args.clock : null;
         const title = String(input.args.title || "회의").slice(0, 40);
-        const { slots } = await timeCall<{ slots: Slot[]; unknown: string[] }>("suggest", { id: cardId, attendees, minutes, days: Math.max(7, (day ?? 0) + 1) });
+        const { slots } = await timeCall<{ slots: Slot[]; unknown: string[] }>("suggest", { id: cardId, attendees, minutes, days: Math.min(14, Math.max(7, (day ?? 0) + 3)) });
         const now = Date.now();
-        const best = pickSlots(slots, now, day, clock);
-        const who = picked.length === others.length ? "모두" : picked.map((m) => m.name).join(", ");
-        if (best.length === 0) return { text: `${who} · ${minutes}분 — 겹치는 업무 시간이 없어요` };
+        // 그날 맞는 시각이 없으면 가까운 날로.
+        const onDay = pickSlots(slots, now, day, clock);
+        const best = onDay.length || day === null ? onDay : pickSlots(slots, now, null, clock);
+        const who = picked.length === others.length ? "모두" : picked.map((m) => m.name.split(" · ")[0]).join(", ");
+        if (best.length === 0) return { text: `${who} · ${minutes}분 — 2주 안에 겹치는 업무 시간이 없어요` };
         return {
-          text: `${who} · ${minutes}분 · 고르면 잡고 알림을 보내요`,
+          text: `${who} · ${minutes}분${onDay.length || day === null ? "" : " · 그날은 겹치는 시간이 없어 가까운 시각"} · 고르면 잡고 알림을 보내요`,
           buttons: best.map((slot) => ({
             label: `${slotLabel(slot.start)}${slot.missing.length ? ` · ${slot.missing.join(", ")} 안 됨` : ""}`,
             run: async () => {
