@@ -29,6 +29,8 @@ import {
   type Settlement,
 } from "@/lib/ideas/mole";
 import { readRecord } from "@/lib/server/portfolioStore";
+import { listTenants, readTenant, isTenantOwner } from "@community/core/server/tenantStore.ts";
+import { linkSource, readRevenue, readSource, recentRevenue, unlinkSource } from "@/lib/server/moleRevenueStore";
 import { readCard } from "@/lib/server/ideasStore";
 import { addGrant, bumpReputation, cashAllowed, listJobs, moleState, newJobId, noteHolder, readPolicy, readReputation, runSettlement, saveClaim, saveJob, writePolicy } from "@/lib/server/moleStore";
 
@@ -53,12 +55,16 @@ import { addGrant, bumpReputation, cashAllowed, listJobs, moleState, newJobId, n
  *   job.add { card, title, due? } · job.pick { card, job, account, units? } · job.done { card, job, rating 1~5 } · job.close { card, job }  만든 사람
  *   policy { card, on?, share?, rates?, payout? } → { policy }  만든 사람만. 현금 지급은 MOLE_CASH_PAYOUT=1일 때만(CASH_OFF)
  *   grant { card, to, units, reason } → { ok }               만든 사람만, 멤버에게, 1~100(받는 사람에게 알림)
- *   settle { card, month, revenue } → { settlement }          만든 사람만, 그달 한 번(ALREADY_SETTLED), 크레딧 지급이면 바로 지갑에(멤버에게 알림)
+ *   revenue { card }              → { source(이은 결제 가게)|null, months[{ month, won, count, refunds }](이번 달부터 6달), tenants[{ id, name }](내가 관리자인 가게) }
+ *   revenue.link { card, tenant } 내가 관리자인 가게를 잇는다 — 그 가게의 회원 결제(포트원·Stripe)·앱 안 결제(RevenueCat) 매출이 달마다 쌓이고 환불은 빠진다
+ *                                 (lib/ideas/moleRevenue.ts). 다른 프로젝트에 이어진 가게면 TENANT_LINKED · revenue.unlink { card }
+ *   settle { card, month, revenue? } → { settlement }         만든 사람만, 그달 한 번(ALREADY_SETTLED), 크레딧 지급이면 바로 지갑에(멤버에게 알림)
+ *                                 revenue를 비우면 그달 자동 매출, 넣으면 그 값(직접 고침)
  */
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
-const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "NOT_TEAM_MEMBER" || error === "NOT_CREATOR" || error === "CASH_OFF" ? 403 : error === "ALREADY_SETTLED" ? 409 : 400);
+const statusOf = (error: string) => (error === "NOT_FOUND" ? 404 : error === "NOT_TEAM_MEMBER" || error === "NOT_CREATOR" || error === "CASH_OFF" ? 403 : error === "ALREADY_SETTLED" || error === "TENANT_LINKED" ? 409 : 400);
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -294,10 +300,27 @@ async function handlePOST(request: NextRequest) {
     return jsonWithCors(request, { ok: true });
   }
 
+  if (action === "revenue") {
+    const owned = (await listTenants(200)).filter((t) => isTenantOwner(t, me)).map((t) => ({ id: t.id, name: t.brand.name || t.id }));
+    return jsonWithCors(request, { source: await readSource(card.id), months: await recentRevenue(card.id, now), tenants: owned });
+  }
+  if (action === "revenue.link") {
+    const tenantId = str(body.tenant);
+    if (!isTenantOwner(await readTenant(tenantId), me)) return fail("NOT_TENANT_OWNER");
+    const linked = await linkSource(card.id, tenantId, me, now);
+    if (!linked.ok) return fail(linked.error);
+    return jsonWithCors(request, { source: await readSource(card.id) });
+  }
+  if (action === "revenue.unlink") {
+    await unlinkSource(card.id);
+    return jsonWithCors(request, { source: null });
+  }
+
   if (action === "settle") {
     const month = cleanMonth(body.month);
     if (!month) return fail("BAD_MONTH");
-    const revenue = typeof body.revenue === "number" ? body.revenue : Number(str(body.revenue).replace(/[,\s원]/g, ""));
+    const typed = typeof body.revenue === "number" ? String(body.revenue) : str(body.revenue).replace(/[,\s원]/g, "");
+    const revenue = typed === "" ? (await readRevenue(card.id, month)).won : Number(typed);
     const made = await runSettlement(card.id, month, revenue, me, now);
     if (!made.ok) return fail(made.error);
     for (const row of made.value.rows) {
