@@ -9,7 +9,8 @@
  *
  * 차례: 사람이 스레드에 말하면 pending(끝날 시각)을 걸고 "작업 중". 읽을 때 시각이 지났으면 settle이 답·결과물을 붙인다.
  *   답은 실행기(runner)가 낸다 — "ai"(ANTHROPIC_API_KEY, 서버가 Messages API로 역할 지시와 함께) 또는 "mock"(키 없음 — 정해진 연습 답).
- *   실제 코드 작업(저장소·샌드박스)은 방 "에이전트" 연결(lib/agent/chat.ts)이 맡고, 스레드는 그 세션 id를 품을 수 있다.
+ *   "claude" = 말한 사람이 방 "에이전트"에 연결돼 있으면(lib/agent/chat.ts — 저장소·작업 공간·Claude Code) 그 세션에 차례를 보내고,
+ *   차례가 끝나면 그 사이 줄(글·도구)로 답·결과물(작업 브랜치)을 붙인다 — agentPrompt·agentResult.
  */
 
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -92,7 +93,9 @@ export type ItemWho = "me" | "agent" | "system";
 export type ThreadItem = { id: string; who: ItemWho; by: string; text: string; at: number };
 export type OutputKind = "pr" | "demo" | "file";
 export type Output = { id: string; kind: OutputKind; title: string; url: string; at: number };
-export type Runner = "ai" | "mock";
+export type Runner = "ai" | "mock" | "claude";
+/** Claude Code 차례 — 방 "에이전트" 연결(그 사람 × 카드 작업 공간)에 보낸 말. sent = 보냈나(작업 공간이 바쁘면 다음에), mark = 보낸 말 줄 id(그 뒤 줄이 답). */
+export type AgentPending = { account: string; sent: boolean; mark: string };
 
 export type Thread = {
   id: string;
@@ -109,7 +112,7 @@ export type Thread = {
   items: ThreadItem[];
   outputs: Output[];
   /** 도는 차례 — due가 지나면 settle. */
-  pending: { text: string; due: number } | null;
+  pending: { text: string; due: number; agent?: AgentPending } | null;
   /** 사람에게 묻는 중(되돌릴 수 없는 일). */
   ask: string;
 };
@@ -149,7 +152,7 @@ export function newThread(input: { id: string; title: unknown; role: string; by:
 }
 
 /** 사람이 스레드에 말함 → 차례를 건다. 이미 도는 중이면 THREAD_BUSY. */
-export function sayInThread(t: Thread, input: { id: string; by: string; text: unknown; now: number; runner: Runner }): Clean<Thread> {
+export function sayInThread(t: Thread, input: { id: string; by: string; text: unknown; now: number; runner: Runner; agent?: string }): Clean<Thread> {
   const text = typeof input.text === "string" ? input.text.trim().slice(0, WB_LIMITS.text) : "";
   if (!text) return { ok: false, error: "EMPTY_TEXT" };
   if (t.pending) return { ok: false, error: "THREAD_BUSY" };
@@ -161,7 +164,11 @@ export function sayInThread(t: Thread, input: { id: string; by: string; text: un
       ask: "",
       updated: input.now,
       items: push(t.items, { id: input.id, who: "me", by: input.by, text, at: input.now }, WB_LIMITS.items),
-      pending: { text, due: input.now + (input.runner === "mock" ? WB_LIMITS.mockMs : 0) },
+      pending: {
+        text,
+        due: input.now + (input.runner === "mock" ? WB_LIMITS.mockMs : 0),
+        ...(input.runner === "claude" && input.agent ? { agent: { account: input.agent, sent: false, mark: "" } } : {}),
+      },
     },
   };
 }
@@ -410,4 +417,48 @@ export function statusChips(s: Pick<ProjectStatus, "working" | "asking" | "meeti
     s.participants.length > 0 ? `참여 ${s.participants.length}명` : "",
     s.viewers > 0 ? `구경 ${s.viewers}명` : "",
   ].filter(Boolean);
+}
+
+/** Claude Code에 보낼 말 — 스레드·역할을 앞에 붙이고, 되돌릴 수 없는 일은 묻게. */
+export function agentPrompt(t: Thread, role: Role | undefined, text: string): string {
+  return [
+    `[스레드 "${t.title}" · ${role?.name ?? "에이전트"}${role?.note ? ` — ${role.note}` : ""}]`,
+    text,
+    `되돌릴 수 없는 일(합치기·배포·지우기·결제)은 하지 말고, 사람에게 물을 게 있으면 마지막 줄을 "확인 필요: …"로 쓴다.`,
+  ].join("\n\n");
+}
+
+type AgentLine = { id: string; kind: "user" | "text" | "tool" | "done" | "error"; text: string };
+
+/** Claude Code 차례의 줄(보낸 말 mark 뒤)을 스레드 답으로 — 글은 답, 도구 줄 수, 고친 게 있으면 작업 브랜치 결과물. */
+export function agentResult(items: AgentLine[], mark: string, where: { repo: string; branch: string }): TurnResult {
+  const at = items.findIndex((x) => x.id === mark);
+  const after = at >= 0 ? items.slice(at + 1) : [];
+  const texts = after.filter((x) => x.kind === "text").map((x) => x.text.trim()).filter(Boolean);
+  const tools = after.filter((x) => x.kind === "tool");
+  const errors = after.filter((x) => x.kind === "error").map((x) => x.text);
+  const edited = tools.some((x) => /^(고침|새 파일) /.test(x.text) || /\bgit (commit|push)\b/.test(x.text));
+  const pushed = after.some((x) => x.kind === "done" && /올림/.test(x.text));
+  let reply = texts.join("\n\n");
+  let ask = "";
+  const m = reply.match(/(?:^|\n)확인 필요:\s*(.+)\s*$/);
+  if (m) {
+    ask = m[1].trim().slice(0, 200);
+    reply = reply.slice(0, m.index).trim();
+  }
+  if (errors.length) reply = [reply, errors.join("\n")].filter(Boolean).join("\n\n");
+  if (!reply) reply = tools.length ? `도구 ${tools.length}번` : "답이 없어요";
+  if (reply.length > WB_LIMITS.text) reply = `…${reply.slice(-(WB_LIMITS.text - 1))}`;
+  const outputs: TurnResult["outputs"] =
+    (edited || pushed) && where.repo && where.branch
+      ? [{ kind: "pr", title: `작업 브랜치 ${where.branch}`, url: `https://github.com/${where.repo}/compare/${where.branch}?expand=1` }]
+      : [];
+  return { reply, outputs, ask };
+}
+
+/** 코드를 바꾸는 일인가 — 그런 차례만 Claude Code(작업 공간)로 넘기고, 계획·정리·설명은 API 실행기가 맡는다. */
+export function needsCode(title: string, text: string): boolean {
+  const s = `${title}\n${text}`;
+  if (/계획|정리|요약|설명|조사|비교|아이디어|기획|회의|어떻게 생각/.test(s) && !/코드|고쳐|고치|구현/.test(s)) return false;
+  return /코드|고쳐|고치|수정|구현|만들어|추가|붙여|버그|오류|에러|테스트|리팩|커밋|브랜치|화면|버튼|페이지|API|컴포넌트|fix|bug|implement|refactor|commit/i.test(s);
 }

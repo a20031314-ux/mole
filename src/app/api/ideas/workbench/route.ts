@@ -1,6 +1,7 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { corsPreflightResponse, jsonWithCors } from "@community/core/server/cors.ts";
 import { requestAuth } from "@community/core/server/request.ts";
+import { currentTenant, runWithTenant } from "@community/core/server/tenant.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
 import { cardMembers } from "@/lib/ideas/rules";
@@ -8,10 +9,12 @@ import { readCard } from "@/lib/server/ideasStore";
 import { readSpace } from "@/lib/server/spaceStore";
 import { workflowOf } from "@/lib/ideas/space";
 import { summarize, type Thread } from "@/lib/ideas/workbench";
-import { coordinatorSay, namesOf, runnerNow, settleAll, settleOne, statusOf } from "@/lib/server/workbench";
+import { coordinatorSay, namesOf, runnerOf, settleAll, settleOne, statusOf, turnRunner, type Later } from "@/lib/server/workbench";
 import { countTurn, createThread, decideThread, endThread, markSeen, readCoord, readThread, startTurn } from "@/lib/server/workbenchStore";
 
 export const dynamic = "force-dynamic";
+// Claude Code 차례를 보낼 때 작업 공간을 깨우므로 넉넉히(방 에이전트 API와 같게).
+export const maxDuration = 300;
 
 /**
  * 에이전트 작업 공간 엔진 API — POST /api/ideas/workbench { action, id(카드), … }. 모든 작업 공간 블록이 이것 하나만 쓴다.
@@ -29,11 +32,25 @@ export const dynamic = "force-dynamic";
  * 로그인한 누구나:
  *   status { ids[] }             → { status: { 카드: 상태창 } }  카드 목록 줄(작업 중·회의 중·참여 n·구경 n, 20개까지)
  *   seen { id, named }           공개 화면을 보는 중(구경) — named면 이름을 보임
- * 실행기: ANTHROPIC_API_KEY가 있으면 AI(ideasAi), 없으면 연습 답(runner "mock" — 화면에 "연습"으로 보임).
+ * 실행기(차례마다): 기본은 API — ANTHROPIC_API_KEY로 AI("ai"), 없으면 연습 답("mock" — 화면에 "연습 실행기").
+ *   코드를 바꾸는 일(needsCode)이고 말한 사람이 방 "에이전트"에 연결돼 있을 때만 Claude Code("claude") — 그 사람 작업 공간에
+ *   차례를 보내고("Claude Code로 넘김" 줄), 읽을 때 새 줄을 받아 끝나면 답·작업 브랜치를 붙인다.
  */
 
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+const later: Later = (work) => {
+  const tenantId = currentTenant();
+  after(() =>
+    runWithTenant(tenantId, async () => {
+      try {
+        await work();
+      } catch (error) {
+        console.error("[workbench]", error);
+      }
+    }),
+  );
+};
 const statusCode = (e: string) => (e === "NOT_FOUND" ? 404 : e === "THREAD_BUSY" || e === "NOT_ASKING" ? 409 : e === "TURN_LIMIT" ? 429 : 400);
 
 async function handleOPTIONS(request: NextRequest) {
@@ -79,20 +96,26 @@ async function handlePOST(request: NextRequest) {
   const view = (t: Thread) => ({ ...t, pending: t.pending ? { due: t.pending.due } : null });
   const begin = async (threadId: string, text: string) => {
     if (!(await countTurn(card.id, now))) return { ok: false as const, error: "TURN_LIMIT" };
-    return startTurn(card.id, threadId, me, text, now, runnerNow());
+    const t = await readThread(card.id, threadId);
+    const runner = await turnRunner(card.id, me, t?.title ?? "", text);
+    const started = await startTurn(card.id, threadId, me, text, now, runner, runner === "claude" ? me : undefined);
+    // Claude Code 차례는 바로 보낸다(읽을 때까지 기다리지 않게).
+    if (started.ok && runner === "claude") return { ok: true as const, value: await settleOne(card, started.value, now, later) };
+    return started;
   };
 
   if (action === "get") {
     const space = await readSpace(card.id);
     await markSeen(card.id, me, "member", true, now);
-    const [threads, coord, status] = await Promise.all([settleAll(card, space, now), readCoord(card.id), statusOf(card, now)]);
+    const runner = await runnerOf(card.id, me);
+    const [threads, coord, status] = await Promise.all([settleAll(card, space, now, later), readCoord(card.id), statusOf(card, now, runner)]);
     const names = await namesOf([me, ...threads.map((t) => t.by), ...coord.map((c) => c.by).filter(Boolean)]);
     return jsonWithCors(request, {
       threads: threads.map(summarize),
       coord: coord.map((c) => ({ ...c, name: c.who === "coord" ? "코디네이터" : (names.get(c.by) ?? "") })),
       workflow: workflowOf(space),
       status,
-      runner: runnerNow(),
+      runner,
       me,
       names: Object.fromEntries(names),
     });
@@ -101,7 +124,7 @@ async function handlePOST(request: NextRequest) {
   if (action === "thread") {
     const t = await readThread(card.id, str(body.thread));
     if (!t) return fail("NOT_FOUND");
-    const settled = await settleOne(card, t, now);
+    const settled = await settleOne(card, t, now, later);
     const names = await namesOf(settled.items.filter((x) => x.who !== "agent").map((x) => x.by).filter(Boolean));
     return jsonWithCors(request, { thread: view(settled), names: Object.fromEntries(names) });
   }

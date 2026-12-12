@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WB_LIMITS,
+  agentPrompt,
+  agentResult,
+  needsCode,
   cleanWorkflow,
   decide,
   defaultWorkflow,
@@ -158,4 +161,45 @@ test("✦ 만들기: 칸반·회의록·입찰 보드는 키 없이 레시피로
   const bid = recipeFor("입찰 보드 만들어줘");
   assert.equal(bid?.title, "입찰 보드");
   assert.ok(bid?.blocks.every((b) => b.share === "public"));
+});
+
+test("Claude Code 차례: 연결된 사람의 말은 agent 차례로, 끝난 줄은 답·작업 브랜치·확인으로", () => {
+  const made = newThread({ id: "t1", title: "로그인 고치기", role: "dev", by: "a", now: 1, from: "hand", session: "s" });
+  assert.ok(made.ok);
+  const said = sayInThread(made.value, { id: "m1", by: "a", text: "버튼 고쳐 줘", now: 10, runner: "claude", agent: "a" });
+  assert.ok(said.ok);
+  assert.deepEqual(said.value.pending, { text: "버튼 고쳐 줘", due: 10, agent: { account: "a", sent: false, mark: "" } });
+  const plain = sayInThread(made.value, { id: "m2", by: "a", text: "x", now: 10, runner: "ai" });
+  assert.ok(plain.ok && !plain.value.pending?.agent);
+
+  const prompt = agentPrompt(made.value, { id: "dev", name: "개발자", note: "코드를 고친다" }, "버튼 고쳐 줘");
+  assert.match(prompt, /로그인 고치기/);
+  assert.match(prompt, /확인 필요:/);
+
+  const items = [
+    { id: "u5", kind: "user" as const, text: "옛 말" },
+    { id: "x", kind: "text" as const, text: "옛 답" },
+    { id: "u10", kind: "user" as const, text: "버튼 고쳐 줘" },
+    { id: "r.0", kind: "tool" as const, text: "읽기 src/a.tsx" },
+    { id: "r.1", kind: "tool" as const, text: "고침 src/a.tsx" },
+    { id: "r.2", kind: "text" as const, text: "버튼 색을 고쳤어요.\n확인 필요: main에 합칠까요?" },
+    { id: "r-push", kind: "done" as const, text: "mole/agent-abc에 올림" },
+  ];
+  const r = agentResult(items, "u10", { repo: "o/r", branch: "mole/agent-abc" });
+  assert.equal(r.reply, "버튼 색을 고쳤어요.");
+  assert.equal(r.ask, "main에 합칠까요?");
+  assert.deepEqual(r.outputs, [{ kind: "pr", title: "작업 브랜치 mole/agent-abc", url: "https://github.com/o/r/compare/mole/agent-abc?expand=1" }]);
+
+  const read = agentResult([{ id: "u1", kind: "user", text: "q" }, { id: "t", kind: "tool", text: "읽기 a" }], "u1", { repo: "o/r", branch: "b" });
+  assert.equal(read.reply, "도구 1번");
+  assert.deepEqual(read.outputs, []);
+  assert.equal(agentResult([], "u1", { repo: "", branch: "" }).reply, "답이 없어요");
+});
+
+test("코드를 바꾸는 일만 Claude Code로", () => {
+  assert.equal(needsCode("로그인 버튼", "색 고쳐 줘"), true);
+  assert.equal(needsCode("결제 오류", "재현해서 수정"), true);
+  assert.equal(needsCode("다음 주 계획", "정리해 줘"), false);
+  assert.equal(needsCode("경쟁 서비스", "비교해 줘"), false);
+  assert.equal(needsCode("회의 요약", "정리하고 코드도 고쳐 줘"), true);
 });
