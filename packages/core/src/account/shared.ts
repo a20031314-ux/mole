@@ -54,6 +54,12 @@ export function normalizeHandle(value: unknown): string | null {
   return handle;
 }
 
+/** 아이디를 못 정했을 때 미리 채울 무작위 핸들(user_ + 영문 소문자·숫자 6자). 쓸 수 있는지는 화면이 확인한다. */
+export function randomHandle(random: (n: number) => number = (n) => Math.floor(Math.random() * n)): string {
+  const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+  return `user_${Array.from({ length: 6 }, () => chars[random(chars.length)]).join("")}`;
+}
+
 export function isReservedHandle(handle: string): boolean {
   return RESERVED_HANDLES.has(handle.replace(/[_.]/g, ""));
 }

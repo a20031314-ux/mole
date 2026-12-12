@@ -13,12 +13,12 @@ import {
   startOAuth,
   type HandleCheck,
 } from "@community/core/account/client.ts";
-import { HANDLE_MAX, normalizeHandle, type OAuthProvider, type PublicAccount } from "@community/core/account/shared.ts";
+import { HANDLE_MAX, normalizeHandle, randomHandle, type OAuthProvider, type PublicAccount } from "@community/core/account/shared.ts";
 import { Button, ErrorLine, Field, inputClass } from "../ui";
 import { FingerprintIcon } from "./FingerprintIcon";
 
 /**
- * 계정 지키기(손님으로 시작한 뒤): 아이디(@핸들) → 생일(빈 칸이 있을 때만, 카카오가 준 값은 미리 채움) → 지문·얼굴(패스키) → 복구 코드·예비 로그인.
+ * 계정 지키기(손님으로 시작한 뒤): 아이디(@핸들, 이름으로 못 만들면 무작위로 미리 채움) → 생일(빈 칸이 있을 때만, 카카오가 준 값은 미리 채움) → 지문·얼굴(패스키) → 복구 코드·예비 로그인.
  * 앱이 첫 화면 다음에 띄운다(예: 핸들이 없는 계정). 패스키를 못 쓰는 기기는 그 단계를 건너뛴다.
  * 각 단계는 따로도 쓴다(LoginManage의 아이디 바꾸기 = HandleStep).
  */
@@ -83,7 +83,8 @@ export function HandleStep({
   submitLabel?: string;
   onSaved: (account: PublicAccount) => void;
 }) {
-  const [value, setValue] = useState(current ?? (normalizeHandle(seed) ?? ""));
+  // 이름으로 못 만들면(한글 이름 등) 무작위 아이디를 미리 채운다 — 그대로 "다음"을 눌러도 된다.
+  const [value, setValue] = useState(() => current ?? normalizeHandle(seed) ?? randomHandle());
   const [check, setCheck] = useState<HandleCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
