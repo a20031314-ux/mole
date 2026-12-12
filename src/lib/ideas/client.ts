@@ -6,6 +6,7 @@ import type { RequestKind, RequestStatus } from "./requests";
 import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
 import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, ThreadItem, TimelineEntry } from "./room";
 import type { RoomSetup, SetupAgent, SetupAuth, SetupModel } from "./setup";
+import type { CreditsUsage, CreditsView } from "./credits";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
@@ -161,8 +162,14 @@ export type RequestView = {
   people: number;
   triedPeople: number;
 };
-export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean };
+export type RequestsView = { requests: RequestView[]; canManage: boolean; canTake: boolean; aiReady: boolean; credits: CreditsView | null };
 export type MergeSuggestion = { into: { id: string; text: string }; items: { id: string; text: string }[] };
+
+export const creditApi = {
+  usage: (id: string) => call<CreditsUsage>("credits.get", { id }),
+  topUp: (id: string, pack: number) => call<CreditsUsage>("credits.topup", { id, pack }),
+  cancelTopUp: (id: string, deposit: string) => call<CreditsUsage>("credits.cancel", { id, deposit }),
+};
 
 export const requestApi = {
   list: (id: string) => call<RequestsView>("req.list", { id }),
@@ -174,7 +181,7 @@ export const requestApi = {
   take: (id: string, reqId: string) => call<RequestsView>("req.take", { id, reqId }),
   brief: (id: string, reqId: string) => call<{ text: string }>("req.brief", { id, reqId }),
   tried: (id: string) => call<{ ok: true }>("tried", { id }),
-  suggest: (id: string) => call<{ groups: MergeSuggestion[] }>("req.suggest", { id }),
+  suggest: (id: string) => call<{ groups: MergeSuggestion[]; credits?: CreditsView }>("req.suggest", { id }),
 };
 
 // ── 공개회의실 ──
@@ -199,6 +206,7 @@ export type MeetingState = {
   hiddenIds: string[];
   isHost: boolean;
   aiReady: boolean;
+  credits: CreditsView | null;
   records: MeetingRecord[] | null;
   previews: { label: string; url: string }[];
 };

@@ -5,6 +5,7 @@ import { requestApi, type MergeSuggestion, type RequestView, type RequestsView }
 import type { RequestKind } from "@/lib/ideas/requests";
 import type { RoomRef } from "@/lib/ideas/room";
 import { Button, ErrorLine, Sheet, inputClass } from "../ui";
+import { CreditCost, CreditLeft } from "./Credits";
 
 /**
  * 프로젝트 요청: 누구나 남기고 공감한다. 순서는 서버가 정한다(고정 → 오류 → 점수).
@@ -131,9 +132,19 @@ export function RequestList({ cardId, onRef, version = 0 }: { cardId: string; on
     <div className="space-y-3">
       <RequestForm cardId={cardId} onSaved={setView} />
       {view.aiReady && live.length > 1 && (
-        <Button tone="quiet" className="h-9 px-4 text-[13px]" disabled={busy} onClick={() => run(async () => setGroups((await requestApi.suggest(cardId)).groups))}>
-          AI 묶음 제안
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button tone="quiet" className="h-9 px-4 text-[13px]" disabled={busy || (view.credits !== null && view.credits.left < view.credits.prices.group)} onClick={() =>
+              run(async () => {
+                const result = await requestApi.suggest(cardId);
+                setGroups(result.groups);
+                if (result.credits) setView((v) => (v ? { ...v, credits: result.credits! } : v));
+              })
+            }
+          >
+            AI 묶음 제안{view.credits && <CreditCost value={view.credits.prices.group} />}
+          </Button>
+          {view.credits && <CreditLeft cardId={cardId} value={view.credits.left} />}
+        </div>
       )}
       <ErrorLine error={error} />
       <ul className="space-y-2">{live.map(row)}</ul>
