@@ -148,8 +148,16 @@ export function parseClock(text: string): number | null {
   return null;
 }
 
-/** 이름 목록 중 말에 나온 것(“민수랑” “민수님”). 두 글자 이상 이름만, 긴 이름 먼저. */
+/**
+ * 이름 목록 중 말에 나온 것(“민수랑” “하린님”). 닉네임의 첫 마디(“최하린 · 전자공학” → 최하린)와
+ * 세 글자 한글 이름의 이름 부분(최하린 → 하린)도 본다. 두 글자 이상만.
+ */
 export function namesIn(text: string, names: string[]): string[] {
   const q = squash(text);
-  return names.filter((n) => squash(n).length >= 2 && q.includes(squash(n)));
+  return names.filter((name) => {
+    const head = name.split(/\s*[·|/(]\s*|\s+/)[0] ?? name;
+    const forms = [name, head];
+    if (/^[가-힣]{3}$/.test(head)) forms.push(head.slice(1));
+    return forms.some((f) => squash(f).length >= 2 && q.includes(squash(f)));
+  });
 }

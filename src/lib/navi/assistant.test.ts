@@ -35,6 +35,8 @@ test("비서: 길이·날·시각 읽기(한국어·영어)", () => {
 
 test("비서: 이름은 두 글자 이상, 조사가 붙어도", () => {
   assert.deepEqual(namesIn("민수랑 지은님하고 회의", ["민수", "지은", "A", "도윤"]), ["민수", "지은"]);
+  assert.deepEqual(namesIn("하린이랑 회의", ["최하린 · 전자공학", "강민서 · 경영"]), ["최하린 · 전자공학"]);
+  assert.deepEqual(namesIn("meet with Alex", ["Alex Kim", "Bo"]), ["Alex Kim"]);
 });
 
 test("비서: 시키는 말이면 동작, 묻는 말은 자리 찾기로", () => {
