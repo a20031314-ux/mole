@@ -838,6 +838,60 @@
           "admin": true
         },
         {
+          "id": "learn.words",
+          "name": "words",
+          "label": "📗 단어장 목록",
+          "args": "",
+          "result": "{ books }",
+          "note": "📗 단어장 목록(제목·쓰는 반·단원별 단어 수)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.get",
+          "name": "word.get",
+          "label": "단어장",
+          "args": "{ id }",
+          "result": "{ book }",
+          "note": "단어장(단원별 단어·뜻·예문)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.preview",
+          "name": "word.preview",
+          "label": "붙여넣기 → 단원·단어",
+          "args": "{ text }",
+          "result": "{ units, errors }",
+          "note": "붙여넣기 → 단원·단어, 빈 뜻·예문은 단어 데이터에서(저장 안 함)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.save",
+          "name": "word.save",
+          "label": "저장",
+          "args": "{ book }",
+          "result": "{ book }",
+          "note": "id 있으면 고치기. { title, classIds, units: [{ id?, name, words: [{ w, m }] }] }",
+          "admin": true
+        },
+        {
+          "id": "learn.word.remove",
+          "name": "word.remove",
+          "label": "그 단어로 만든 문제",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "그 단어로 만든 문제·문제은행 단원도 지움(풀이 기록은 남음)",
+          "admin": true
+        },
+        {
+          "id": "learn.word.test",
+          "name": "word.test",
+          "label": "단어 시험지",
+          "args": "{ book, units?, types, count, classId, mode, title? }",
+          "result": "{ sheets, skipped }",
+          "note": "단어 시험지(common 반 공통 · each 학생마다 · wrong 틀린 단어만), 보통 시험지로 저장",
+          "admin": true
+        },
+        {
           "id": "learn.share.get",
           "name": "share.get",
           "label": "학부모 링크",

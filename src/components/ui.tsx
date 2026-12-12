@@ -334,6 +334,12 @@ const MESSAGES: Record<string, string> = {
   CREDITS_SHORT: "크레딧이 모자라요.",
   NAVI_AI_OFF: "AI가 꺼져 있어요.",
   NAVI_AI_FAILED: "AI가 답하지 못했어요. 다시 눌러 주세요.",
+  NO_WORDS: "단어를 한 개 이상 넣어 주세요.",
+  TOO_MANY_WORDS: "단어장 하나에 2,000개까지예요.",
+  SAME_UNIT: "같은 이름의 단원이 있어요.",
+  NO_TYPES: "문제 유형을 하나 이상 골라 주세요.",
+  NO_UNITS: "단원을 골라 주세요.",
+  NO_WRONG: "틀린 단어가 있는 학생이 없어요.",
 };
 
 export function errorText(error: unknown): string {

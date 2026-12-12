@@ -159,6 +159,59 @@ export async function removeConcept(conceptId: unknown): Promise<LearnResult<tru
   return done(true);
 }
 
+/** 새 아이디(학습 저장소와 같은 모양) — 📗 단어장 등 다른 학습 저장소가 쓴다. */
+export const learnId = () => newId();
+
+/**
+ * 다른 학습 기능(📗 단어장)이 쓰는 단원 하나: 아이디로 찾아 이름이 다르면 고치고, 없으면 같은 이름 단원 → 새로 만들기.
+ * 개념도 같은 식(아이디 → 이름 → 새로). 개념 아이디는 names 순서대로.
+ */
+export async function ensureBankUnit(
+  unitId: string | null,
+  name: string,
+  concepts: { id: string | null; name: string }[],
+): Promise<LearnResult<{ unit: string; concepts: string[] }>> {
+  const clean = cleanLine(name, LEARN_LIMITS.name);
+  if (!clean) return fail("NO_NAME");
+  const units = await readUnits();
+  let unit = unitId ? units.find((u) => u.id === unitId) : undefined;
+  if (unit && nameKey(unit.name) !== nameKey(clean)) {
+    if (units.some((u) => u.id !== unit!.id && nameKey(u.name) === nameKey(clean))) return fail("SAME_NAME");
+    unit.name = clean;
+  }
+  unit ??= units.find((u) => nameKey(u.name) === nameKey(clean));
+  if (!unit) {
+    if (units.length >= LEARN_LIMITS.units) return fail("TOO_MANY");
+    unit = { id: newId(), name: clean, concepts: [] };
+    units.push(unit);
+  }
+  const ids: string[] = [];
+  for (const want of concepts) {
+    const conceptName = cleanLine(want.name, LEARN_LIMITS.name) || "1";
+    let concept = want.id ? unit.concepts.find((c) => c.id === want.id) : undefined;
+    if (concept && nameKey(concept.name) !== nameKey(conceptName) && !unit.concepts.some((c) => c.id !== concept!.id && nameKey(c.name) === nameKey(conceptName))) concept.name = conceptName;
+    concept ??= unit.concepts.find((c) => nameKey(c.name) === nameKey(conceptName));
+    if (!concept) {
+      if (unit.concepts.length >= LEARN_LIMITS.conceptsPerUnit) return fail("TOO_MANY");
+      concept = { id: newId(), name: conceptName };
+      unit.concepts.push(concept);
+    }
+    ids.push(concept.id);
+  }
+  await writeUnits(units);
+  return done({ unit: unit.id, concepts: ids });
+}
+
+/** 문제가 없는 개념은 빼고, 개념이 하나도 안 남으면 단원도 지운다(📗 단어장을 줄이거나 지울 때). */
+export async function pruneBankUnit(unitId: string, keep: string[] = []): Promise<void> {
+  const units = await readUnits();
+  const unit = units.find((u) => u.id === unitId);
+  if (!unit) return;
+  const counts = await conceptCounts();
+  unit.concepts = unit.concepts.filter((c) => keep.includes(c.id) || (counts[c.id] ?? 0) > 0);
+  await writeUnits(unit.concepts.length ? units : units.filter((u) => u.id !== unitId));
+}
+
 /** 이름으로 단원·개념 찾기, 없으면 만든다(가져오기용). units를 고쳐 두고 저장은 부른 쪽이. */
 function ensureConcept(units: Unit[], unitName: string, conceptName: string): { unit: Unit; conceptId: string } {
   let unit = units.find((u) => nameKey(u.name) === nameKey(unitName));
@@ -684,6 +737,15 @@ export async function makeSheets(input: MakeSheetsInput, now = Date.now()): Prom
   }
   await trimSheets();
   return done(sheets);
+}
+
+/** 다른 기능이 고른 문항으로 만든 시험지 저장(📗 단어 시험) — 자동 조합 시험지와 같은 곳·같은 모양. */
+export async function putSheets(sheets: Sheet[]): Promise<void> {
+  for (const sheet of sheets) {
+    await kvSetJson(sheetKey(sheet.id), sheet);
+    await kvZAdd(SHEETS, sheet.at, sheet.id);
+  }
+  await trimSheets();
 }
 
 async function trimSheets() {
