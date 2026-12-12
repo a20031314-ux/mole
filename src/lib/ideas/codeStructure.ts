@@ -492,12 +492,14 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   for (const s of screens) {
     const ff = s.file ? f(s.file) : undefined;
     const children = childrenOf(s).filter((p) => !common(p)).slice(0, 8);
-    const parts = children.map((p) => {
-      const name = (p.split("/").pop() ?? p).replace(/\.\w+$/, "");
-      return { id: clip(`${s.id}.${slug(name)}`, 80), label: clip(f(p)?.title || name, 40), path: p, actions: callsOf(p, 2).slice(0, 40), parent: null, kind: "part" as const };
-    });
+    // 화면 맨 위 구역(main)이 있으면 나머지는 그 밑(구역 트리 — parent).
     const own = s.file ? (ff?.api ?? []).map(actionOf).filter(Boolean) : [];
-    if (own.length || parts.length === 0) parts.unshift({ id: clip(`${s.id}.main`, 80), label: s.label, path: s.file, actions: [...new Set(own)].slice(0, 40), parent: null, kind: "part" });
+    const mainId = own.length || children.length === 0 ? clip(`${s.id}.main`, 80) : null;
+    const parts: { id: string; label: string; path: string; actions: string[]; parent: string | null; kind: "screen" | "part" }[] = children.map((p) => {
+      const name = (p.split("/").pop() ?? p).replace(/\.\w+$/, "");
+      return { id: clip(`${s.id}.${slug(name)}`, 80), label: clip(f(p)?.title || name, 40), path: p, actions: callsOf(p, 2).slice(0, 40), parent: mainId, kind: "part" };
+    });
+    if (mainId) parts.unshift({ id: mainId, label: s.label, path: s.file, actions: [...new Set(own)].slice(0, 40), parent: null, kind: "part" });
     s.parts = parts;
     const counts = new Map<string, number>();
     for (const a of parts.flatMap((x) => x.actions)) {
