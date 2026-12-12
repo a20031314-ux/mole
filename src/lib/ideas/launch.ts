@@ -388,7 +388,15 @@ export type CheckItem = {
   modules?: string[];
 };
 
-type ChecklistInput = { repo: string; repoOk: boolean; demoUrl: string; hasStructure: boolean; diag: Diagnosis | null };
+type ChecklistInput = {
+  repo: string;
+  repoOk: boolean;
+  demoUrl: string;
+  hasStructure: boolean;
+  diag: Diagnosis | null;
+  /** 키 패널 요약(lib/server/roomKeys.ts keysSummary) — 없으면 키 줄을 "남음"으로. known = Vercel·GitHub 중 하나라도 연결해 확인함. */
+  keys?: { todo: number; total: number; known: boolean } | null;
+};
 
 /** 출시 체크리스트 — 진단과 방 상태로 자동 판단. */
 export function launchChecklist(input: ChecklistInput): CheckItem[] {
@@ -403,6 +411,7 @@ export function launchChecklist(input: ChecklistInput): CheckItem[] {
     { ...item("pay", "결제", hasPayment(d), "claude", "", hasApp ? "modules" : "scaffold"), optional: true, modules: [...PAY_MODULES] },
     ...(hasPayment(d) ? [item("payKeys", "결제사 가입·테스트 키", false, "you", d?.has.includes("iap") ? PAY_CONSOLE.iap : PAY_CONSOLE.pay)] : []),
     item("deploy", "배포(데모)", Boolean(input.demoUrl), "you", `https://vercel.com/new/import?s=${encodeURIComponent(gh)}`),
+    item("keys", "API 키", Boolean(input.keys && input.keys.known && input.keys.todo === 0), "you"),
     item("structure", "구조도", input.hasStructure, "auto"),
     item("shell", "앱 껍데기", Boolean(d?.native), "claude", "", hasApp ? "wrap" : "scaffold"),
     item("appId", "앱 id", Boolean(d?.appId), "claude", "", hasApp ? "wrap" : "scaffold"),
