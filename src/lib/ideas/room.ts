@@ -24,6 +24,38 @@ export type RoomTask = {
   pr: { number: number; url: string; state: "open" | "merged" | "closed"; preview: string | null } | null;
   at: number;
   doneAt: number | null;
+  /**
+   * 명령(@claude에게 맡기는 할 일)이면 true — 스레드에서 GitHub 이슈로 보내고, 진행·PR·미리보기가 스레드에 쌓인다.
+   * 옛 할 일에는 없을 수 있다(= false).
+   */
+  agent?: boolean;
+  /** 명령을 만든 근거(공감 많은 의견 원문 등). "" = 없음. */
+  from?: string;
+  /** 이 명령의 GitHub 이슈(웹훅 issues.opened가 본문의 표시로 이어 줌). */
+  issue?: { number: number; url: string; state: "open" | "closed" } | null;
+};
+
+/**
+ * 명령 스레드 한 줄. kind:
+ *   say   방 멤버가 쓴 글(첫 지시 · 추가 명령). agent = @claude에게 보낸 것
+ *   github GitHub 이슈·PR 댓글(사람)
+ *   agent  에이전트 댓글(로그인이 …[bot]) — 같은 댓글이 고쳐지면(진행 체크리스트) 그 줄을 바꾼다
+ *   event  이슈 열림·PR 열림·합쳐짐·미리보기 같은 상태
+ */
+export type ThreadItem = {
+  id: string;
+  kind: "say" | "github" | "agent" | "event";
+  /** 방 계정(say). 그 밖은 "". */
+  author: string;
+  /** GitHub 아이디(github·agent). */
+  login: string;
+  text: string;
+  at: number;
+  url?: string;
+  /** GitHub 댓글 id — 고침(edited)을 같은 줄에 반영. */
+  commentId?: number;
+  /** say: @claude로 보냈나. */
+  toAgent?: boolean;
 };
 
 /** 대화에 붙인 구조도 대상(화면·구역·기능·동작). "이걸 고치자"를 어디에 대해 말하는지. */
@@ -97,6 +129,9 @@ export const ROOM_LIMITS = {
   path: 120,
   prs: 100,
   timeline: 500,
+  command: 4000,
+  thread: 200,
+  threadText: 3000,
 } as const;
 
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -161,9 +196,63 @@ export function branchFor(task: { id: string; title: string }): string {
   return `t/${task.id.slice(0, 6)}${slug ? `-${slug}` : ""}`;
 }
 
+/**
+ * 브랜치 → 할 일. 방이 준 이름(t/<id6>…) 또는 Claude Code Action이 이슈에서 만든 이름(claude/issue-<번호>-…)이면 그 이슈의 명령.
+ */
 export function taskForBranch(tasks: RoomTask[], branch: string): RoomTask | null {
   const match = /^t\/([0-9a-f]{6})/.exec(branch);
-  return match ? (tasks.find((t) => t.id.startsWith(match[1])) ?? null) : null;
+  if (match) return tasks.find((t) => t.id.startsWith(match[1])) ?? null;
+  const issue = /^claude\/issue-(\d+)(?:-|$)/.exec(branch);
+  return issue ? (tasks.find((t) => t.issue?.number === Number(issue[1])) ?? null) : null;
+}
+
+/** 명령 이슈 본문에 넣는 표시. 웹훅이 이것으로 이슈를 명령에 잇는다. */
+export const commandMark = (taskId: string) => `<!-- mole-task:${taskId} -->`;
+
+/** 이슈 본문의 표시 → 할 일. */
+export function taskForIssueBody(tasks: RoomTask[], body: string): RoomTask | null {
+  const match = /<!-- mole-task:([0-9a-f]{6,32}) -->/.exec(body);
+  return match ? (tasks.find((t) => t.id === match[1]) ?? null) : null;
+}
+
+/** 에이전트 계정인가(Claude GitHub App은 claude[bot], 저장소 토큰이면 github-actions[bot]). */
+export const isAgentLogin = (login: string) => /\[bot\]$/.test(login);
+
+export function cleanCommand(value: unknown): Clean<string> {
+  const text = typeof value === "string" ? value.trim().slice(0, ROOM_LIMITS.command) : "";
+  return text ? { ok: true, value: text } : { ok: false, error: "EMPTY_TEXT" };
+}
+
+/**
+ * 명령 → GitHub 이슈(제목·본문). 본문은 @claude로 시작하고 끝에 이어 줄 표시를 숨긴다.
+ * 근거(공감 많은 의견)·볼 곳(구조도의 파일·동작)·올리는 법을 붙인다.
+ */
+export function commandIssue(input: { project: string; task: Pick<RoomTask, "id" | "title" | "from">; text: string; context?: { files: string[]; actions: string[] } }): { title: string; body: string } {
+  const lines = [`@claude ${input.text.trim()}`];
+  if (input.task.from && input.task.from !== input.text.trim()) lines.push("", "## 근거", "", `> ${input.task.from.replace(/\n+/g, " ")}`);
+  const ctx = input.context;
+  if (ctx && (ctx.files.length > 0 || ctx.actions.length > 0)) {
+    lines.push("", "## 볼 곳");
+    for (const f of ctx.files) lines.push(`- ${f}`);
+    for (const a of ctx.actions) lines.push(`- 동작 ${a}`);
+  }
+  lines.push(
+    "",
+    "## 올리는 법",
+    "",
+    "- 저장소의 AGENTS.md(또는 CLAUDE.md) 지침을 따른다.",
+    "- 이 명령과 관계없는 변경, 워크플로(.github/) 변경은 넣지 않는다.",
+    "- 끝나면 PR을 열고, 무엇을 왜 바꿨는지와 남은 것을 짧게 적는다.",
+    "",
+    `_${input.project} 방의 명령_`,
+    commandMark(input.task.id),
+  );
+  return { title: input.task.title, body: lines.join("\n") };
+}
+
+/** 명령 진행 단계(스레드 머리의 줄): 명령 → 이슈 → PR → 미리보기 → 반영. */
+export function commandSteps(task: Pick<RoomTask, "issue" | "pr" | "status">): { issue: boolean; pr: boolean; preview: boolean; merged: boolean } {
+  return { issue: Boolean(task.issue), pr: Boolean(task.pr), preview: Boolean(task.pr?.preview), merged: task.pr?.state === "merged" || task.status === "done" };
 }
 
 /**
@@ -253,10 +342,11 @@ export type StructureScreenView = {
   image: string;
   /** 데모에서 이 화면을 여는 쿼리(`?tab=ideas`). 데모 주소에 덧붙인다. "" = 못 엶. */
   open: string;
-  parts: { id: string; label: string; path: string; actions: string[] }[];
+  /** 화면 안 구역 트리. parent = 품은 구역 id(null = 맨 위), kind "screen" = 따로 열리는 하위 화면. 부모가 자식보다 앞. */
+  parts: { id: string; label: string; path: string; actions: string[]; parent: string | null; kind: "screen" | "part" }[];
 };
 
-/** 가져온 구조 JSON의 screens(화면 20개·구역 12개·구역당 동작 40개까지). 없으면 빈 배열. */
+/** 가져온 구조 JSON의 screens(화면 20개·구역 40개·구역당 동작 40개까지). 없으면 빈 배열. parent가 앞에 없는 구역은 맨 위로. */
 export function cleanScreens(value: unknown): StructureScreenView[] {
   const screens = (value as { screens?: unknown })?.screens;
   if (!Array.isArray(screens)) return [];
@@ -268,12 +358,15 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
     if (!idOk(id)) return [];
     const feature = typeof r.feature === "string" && idOk(r.feature) ? r.feature : null;
     const image = s(r.image, 120);
-    const parts = (Array.isArray(r.parts) ? r.parts.slice(0, 12) : []).flatMap((p) => {
+    const seenParts = new Set<string>();
+    const parts = (Array.isArray(r.parts) ? r.parts.slice(0, 40) : []).flatMap((p) => {
       const q = p as Record<string, unknown>;
       const pid = s(q.id, 80);
-      if (!idOk(pid)) return [];
+      if (!idOk(pid) || seenParts.has(pid)) return [];
+      seenParts.add(pid);
       const actions = (Array.isArray(q.actions) ? q.actions.slice(0, 40) : []).filter((a): a is string => typeof a === "string" && idOk(a));
-      return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
+      const parent = typeof q.parent === "string" && seenParts.has(q.parent) && q.parent !== pid ? q.parent : null;
+      return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions, parent, kind: q.kind === "screen" ? ("screen" as const) : ("part" as const) }];
     });
     const open = s(r.open, 120);
     return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^(?:\/[\w.~\-/]*)?(?:\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*)?$/.test(open) ? open : "", parts }];

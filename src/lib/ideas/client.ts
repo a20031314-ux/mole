@@ -4,8 +4,8 @@ import { withTenantQuery } from "@community/core/tenantClient.ts";
 import type { CardLook, CardLookKind, CardCategory, CardRole, CardStatus, IdeaComment, PostKind, ReactKind, SkillProfile } from "./rules";
 import type { RequestKind, RequestStatus } from "./requests";
 import type { MeetingDraft, MeetingKind, MeetingRecord } from "./meeting";
-import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, TimelineEntry } from "./room";
-import type { RoomSetup, SetupAgent, SetupModel } from "./setup";
+import type { PullRequestRow, RoomDecision, RoomLink, RoomRef, RoomTask, StructureFeatureView, StructureScreenView, TaskStatus, ThreadItem, TimelineEntry } from "./room";
+import type { RoomSetup, SetupAgent, SetupAuth, SetupModel } from "./setup";
 
 export type StructureData = { at: number; features: StructureFeatureView[]; screens: StructureScreenView[] };
 
@@ -75,6 +75,8 @@ export const ideasApi = {
 
 
 export type RoomTaskView = RoomTask & { branch: string; assigneeName: string | null };
+export type ThreadItemView = ThreadItem & { name: string; own: boolean };
+export type CommandView = { task: RoomTaskView; items: ThreadItemView[]; issueUrl: string; commentUrl: string };
 export type RoomMember = { id: string; name: string; github: string; merge: number; task: number; decision: number };
 export type RoomMessageView = { id: string; author: string; text: string; at: number; name: string; own: boolean; ref?: RoomRef };
 export type RoomView = {
@@ -120,12 +122,26 @@ export type PublicScreenView = { id: string; label: string; image: string; parts
 
 // ── 공개 채팅 ──
 export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };
-export type ChatState = { messages: ChatMessageView[]; hiddenIds: string[]; isHost: boolean; meeting: { title: string; startedAt: number } | null };
+export type ChatState = {
+  messages: ChatMessageView[];
+  hiddenIds: string[];
+  isHost: boolean;
+  meeting: { title: string; startedAt: number } | null;
+  /** 글 id → 공감 수(0이면 없음). */
+  likes: Record<string, number>;
+  liked: string[];
+  /** 공감 많은 글(위에 고정). */
+  top: (ChatMessageView & { likes: number })[];
+  /** 무대에 띄운 구조도 화면 id("" = 없음). */
+  stage: string;
+};
 export const chatApi = {
   get: (id: string, since: number) => call<ChatState>("chat.get", { id, since }),
   say: (id: string, text: string, kind: "chat" | "suggest", ref?: RoomRef | null) => call<{ ok: true }>("chat.say", { id, text, kind, ...(ref ? { ref } : {}) }),
   hide: (id: string, msgId: string, hidden: boolean) => call<{ ok: true }>("chat.hide", { id, msgId, hidden }),
   request: (id: string, msgId: string) => call<{ ok: true }>("chat.request", { id, msgId }),
+  like: (id: string, msgId: string) => call<{ on: boolean }>("chat.like", { id, msgId }),
+  stage: (id: string, screen: string) => call<{ ok: true }>("chat.stage", { id, screen }),
 };
 
 export type RequestView = {
@@ -208,7 +224,15 @@ export const roomApi = {
   say: (id: string, text: string, ref?: RoomRef) => call<{ message: unknown }>("room.say", { id, text, ref }),
   demo: (id: string, url: string) => call<{ ok: true }>("room.demo", { id, url }),
   auto: (id: string, rebuild = false) => call<{ ok: true }>("room.auto", { id, rebuild }),
-  setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
+  /** 저장소 진단 다시(응답 뒤에 돌고 room.setup.launch에 결과). */
+  launch: (id: string) => call<{ ok: true }>("room.launch", { id }),
+  setup: (id: string, patch: { agent?: SetupAgent; model?: SetupModel; auth?: SetupAuth; skip?: boolean }) => call<{ ok: true }>("room.setup", { id, ...patch }),
+  /** 명령 만들기(할 일 + 스레드). agent면 @claude — issueUrl을 열어 GitHub에 올린다. */
+  addCommand: (id: string, input: { text: string; title?: string; from?: string; agent: boolean; area?: string; assignee?: string }) =>
+    call<{ task: RoomTaskView; issueUrl: string }>("room.cmd.add", { id, ...input }),
+  command: (id: string, taskId: string) => call<CommandView>("room.cmd.get", { id, taskId }),
+  sayCommand: (id: string, taskId: string, text: string, agent: boolean) => call<{ item: ThreadItemView; copy?: string; open?: string }>("room.cmd.say", { id, taskId, text, agent }),
+  shareCommand: (id: string, taskId: string) => call<{ ok: true }>("room.cmd.share", { id, taskId }),
   web: (id: string, on: boolean) => call<{ ok: true }>("room.web", { id, on }),
   addTask: (id: string, input: { title: string; area: string; assignee: string }) => call<{ ok: true }>("room.task.add", { id, ...input }),
   updateTask: (id: string, taskId: string, patch: { status?: TaskStatus; assignee?: string; area?: string }) => call<{ ok: true }>("room.task.update", { id, taskId, ...patch }),

@@ -35,12 +35,15 @@ import {
   setHidden,
 } from "@/lib/server/ideasStore";
 import {
+  addCommand,
   addDecision,
   addLink,
   addMessage,
   addTask,
+  addThreadItem,
   addTimeline,
   listMessages,
+  listThread,
   readRoom,
   readStructure,
   refreshStructure,
@@ -58,15 +61,16 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { runAutoSetupLater, runAutoSyncLater } from "@/lib/server/roomAutoLater";
-import { autoCanRun, syncCheckDue } from "@/lib/ideas/setup";
-import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
+import { runAutoSetupLater, runAutoSyncLater, runDiagnoseLater } from "@/lib/server/roomAutoLater";
+import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, taskForBranch, type Room, type RoomTask, type StructureScreenView } from "@/lib/ideas/room";
+import { autoCanRun, githubLinks, syncCheckDue } from "@/lib/ideas/setup";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents, onHumanChat, onHumanComment, onHumanPost } from "@/lib/server/agents";
 import { runAgentsLater } from "@/lib/server/agentsLater";
-import { hideChat, linkChatRequest, readChat, sayInChat } from "@/lib/server/publicChatStore";
+import { hideChat, likeChat, linkChatRequest, readChat, readStage, sayInChat, setStage } from "@/lib/server/publicChatStore";
+import { topAgreed } from "@/lib/ideas/publicChat";
 import { ROUND_RULES, countVotes, orderFor, untried, type Round } from "@/lib/ideas/round";
 import { closeRoundNow, decide, extendRound, listPastRounds, openRound, readRound, tryCandidate, voteRound } from "@/lib/server/roundStore";
 import {
@@ -111,6 +115,13 @@ export const maxDuration = 300;
  *   room.messages { id, since }     → { messages }   since(ms) 뒤 대화만(앱이 몇 초마다 부름)
  *   room.say { id, text, ref? }     → { message }  ref = 구조도 대상 { kind: screen|part|feature|action, id, label }
  *   room.task.add { id, title, area, assignee } / room.task.update { id, taskId, status?, assignee?, area? } / room.task.remove { id, taskId }
+ *   명령 스레드(작업실 — 토의 → 의견 취합 → 명령):
+ *   room.cmd.add { id, text, title?, from?, agent?, area?, assignee? } → { task, issueUrl }
+ *       명령 = 할 일 + 스레드. agent면 @claude에게 맡김 — issueUrl = 본문(@claude 지시 + 근거 + 이어 줄 표시)을 채운 GitHub 새 이슈 주소
+ *       (저장소가 있을 때). 멤버가 GitHub에서 올리면 웹훅(issues)이 이슈를 명령에 잇고, 댓글·PR·미리보기가 스레드에 쌓인다
+ *   room.cmd.get { id, taskId }     → { task, items(이름), issueUrl, commentUrl }
+ *   room.cmd.say { id, taskId, text, agent? } → { item, copy?, open? }  추가 명령. agent면 copy = "@claude …", open = 이슈 댓글 칸
+ *   room.cmd.share { id, taskId }   공개회의실 업데이트에 올리기(타임라인 note "반영 · 제목")
  *   room.decide { id, text }        결정 기록(공개 타임라인에도)
  *   room.link.add { id, label, url } / room.link.remove { id, linkId }
  *   room.paths { id, roleId, paths } 영역(역할) 저장소 경로 → CODEOWNERS
@@ -119,6 +130,7 @@ export const maxDuration = 300;
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
  *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
  *   room.auto { id, rebuild? }        저장소 자동 준비 다시(데모 찾기·구조도 — rebuild면 구조도를 새로 만듦). 응답 뒤에 돌고 방의 setup.auto로 상태
+ *   room.launch { id }                저장소 진단 다시(구상·제작 중·웹만·앱 — AI 없이). 응답 뒤에 돌고 방의 setup.launch로 결과
  *   room.setup { id, agent?, model?, skip? }  시작 단계: 에이전트("claude"·"none")·모델·코드 없는 프로젝트로 접기
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
@@ -138,7 +150,9 @@ export const maxDuration = 300;
  *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }] }  AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge
  * 데모 가상 사용자(agents 모듈 + 데모 가게, lib/server/agents.ts): 이름 뒤 (가상), 사람 글·댓글·회의 채팅에 1~10분 뒤 반응. 설정은 /api/agents
  * 공개 채팅(사용자 화면 "채팅" 칸 — 회의가 없어도 늘 열림, 가게 회원 누구나)
- *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }  3초마다
+ *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면), likes{글: 수}, liked[내가 공감한 글], top[공감 많은 글 3], stage(무대 화면 id) }  3초마다
+ *   chat.like { id, msgId }       공감 넣기/빼기(가게 회원 누구나, 내 글 빼고) → { on }
+ *   chat.stage { id, screen }     무대에 구조도 화면 띄우기(멤버, "" = 내리기)
  *   chat.say { id, text, kind: chat|suggest, ref? }   한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 "고치자" 대상(건의가 됨)
  *   chat.hide { id, msgId, hidden } / chat.request { id, msgId }   멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)
  * 공개회의실(가게 회원 누구나 보고 글, 진행자 = 카드 멤버)
@@ -582,19 +596,33 @@ async function handlePOST(request: NextRequest) {
       const since = Number(body.since) || 0;
       const all = await readChat(card.id);
       const shown = all.filter((m) => m.at > since && (isHost || !m.hidden));
-      const names = await namesOf(shown.map((m) => m.author));
+      const top = topAgreed(all);
+      const names = await namesOf([...shown, ...top].map((m) => m.author));
+      const viewOf = (m: (typeof all)[number]) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId });
       return jsonWithCors(request, {
-        messages: shown.map((m) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId })),
+        messages: shown.map(viewOf),
         hiddenIds: all.filter((m) => m.hidden).map((m) => m.id),
         isHost,
         meeting: await liveMeetingOf(card.id),
+        likes: Object.fromEntries(all.filter((m) => (m.likes?.length ?? 0) > 0).map((m) => [m.id, m.likes!.length])),
+        liked: all.filter((m) => m.likes?.includes(me)).map((m) => m.id),
+        top: top.map((m) => ({ ...viewOf(m), likes: m.likes?.length ?? 0 })),
+        stage: await readStage(card.id),
       });
     }
     if (action === "chat.say") {
       const result = await sayInChat(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, isHost, now);
       return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
     }
+    if (action === "chat.like") {
+      const result = await likeChat(card.id, str(body.msgId), me);
+      return result.ok ? jsonWithCors(request, { on: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
     if (!isHost) return bad(request, "NOT_MEMBER", 403);
+    if (action === "chat.stage") {
+      const result = await setStage(card.id, body.screen);
+      return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
+    }
     const msg = (await readChat(card.id)).find((m) => m.id === str(body.msgId));
     if (!msg) return bad(request, "NOT_FOUND", 404);
     if (action === "chat.hide") {
@@ -793,6 +821,8 @@ async function handlePOST(request: NextRequest) {
       if (room.repo && room.setup.auto.state === "") runAutoSetupLater(card.id);
       // 웹훅이 없어도 바뀐 코드가 구조도에 반영되게 — 10분에 한 번 새 커밋 확인.
       else if (room.repo && room.structureUrl === "auto" && syncCheckDue(room.setup.auto, Date.now())) runAutoSyncLater(card.id);
+      // 진단 전에 자동 준비가 끝난 방 — 진단만 한 번.
+      else if (room.repo && room.setup.auto.state !== "running" && !room.setup.launch) runDiagnoseLater(card.id);
       const structure = cached
         ? room.structureUrl === "self"
           ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }
@@ -837,6 +867,50 @@ async function handlePOST(request: NextRequest) {
       return done(await updateTask(card.id, str(body.taskId), { status: body.status, assignee: body.assignee, area: body.area }, me, now));
     }
     if (action === "room.task.remove") return done(await removeTask(card.id, str(body.taskId)));
+    if (action.startsWith("room.cmd.")) {
+      const room = await readRoom(card.id);
+      const taskView = (t: RoomTask, names: Map<string, string>) => ({ ...t, agent: t.agent ?? false, from: t.from ?? "", issue: t.issue ?? null, branch: branchFor(t), assigneeName: t.assignee ? (names.get(t.assignee) ?? "알 수 없음") : null });
+      const issueUrlOf = (t: RoomTask, text: string) => {
+        if (!t.agent || !room.repo || t.issue) return "";
+        const issue = commandIssue({ project: card.title, task: t, text });
+        return githubLinks(room.repo).issue(issue.title, issue.body);
+      };
+      if (action === "room.cmd.add") {
+        const assignee = str(body.assignee);
+        if (assignee && !members.includes(assignee)) return bad(request, "NOT_MEMBER", 403);
+        const made = await addCommand(card.id, me, { title: body.title, text: body.text, from: body.from, agent: body.agent === true, area: str(body.area), assignee }, now);
+        if (!made.ok) return bad(request, made.error, statusOf(made.error));
+        const names = await namesOf([me]);
+        return jsonWithCors(request, { task: taskView(made.value, names), issueUrl: issueUrlOf(made.value, str(body.text)) });
+      }
+      const task = room.tasks.find((t) => t.id === str(body.taskId));
+      if (!task) return bad(request, "NOT_FOUND", 404);
+      if (action === "room.cmd.get") {
+        const items = await listThread(card.id, task.id);
+        const names = await namesOf([...items.map((i) => i.author).filter(Boolean), ...(task.assignee ? [task.assignee] : [])]);
+        const first = items.find((i) => i.kind === "say");
+        return jsonWithCors(request, {
+          task: taskView(task, names),
+          items: items.map((i) => ({ ...i, name: i.author ? (names.get(i.author) ?? "알 수 없음") : i.login, own: i.author === me })),
+          issueUrl: issueUrlOf(task, first?.text ?? task.title),
+          commentUrl: task.issue ? `${task.issue.url}#new_comment_field` : "",
+        });
+      }
+      if (action === "room.cmd.say") {
+        const text = cleanCommand(body.text);
+        if (!text.ok) return bad(request, text.error);
+        const toAgent = body.agent === true && Boolean(task.agent);
+        const item = await addThreadItem(card.id, task.id, { kind: "say", author: me, login: "", text: text.value, at: now, toAgent });
+        notifyLater(members, { body: `${card.title} · ${task.title} · ${text.value.slice(0, 50)}`, tag: `ideas-cmd-${task.id}` }, me);
+        return jsonWithCors(request, { item: { ...item, name: (await namesOf([me])).get(me) ?? "", own: true }, ...(toAgent && task.issue ? { copy: `@claude ${text.value}`, open: `${task.issue.url}#new_comment_field` } : {}) });
+      }
+      if (action === "room.cmd.share") {
+        await addTimeline(card.id, { kind: "note", text: `반영 · ${task.title}`, account: task.assignee ?? me, at: now });
+        await addThreadItem(card.id, task.id, { kind: "event", author: "", login: "", text: "공개회의실에 올림", at: now });
+        return jsonWithCors(request, { ok: true });
+      }
+      return bad(request, "UNKNOWN_ACTION");
+    }
     if (action === "room.decide") return done(await addDecision(card.id, me, body.text, now));
     if (action === "room.link.add") return done(await addLink(card.id, body));
     if (action === "room.link.remove") return done(await removeLink(card.id, str(body.linkId)));
@@ -856,6 +930,12 @@ async function handlePOST(request: NextRequest) {
       if (!room.repo) return bad(request, "NO_REPO");
       if (!autoCanRun(room.setup.auto, now)) return jsonWithCors(request, { ok: true });
       runAutoSetupLater(card.id, body.rebuild === true);
+      return jsonWithCors(request, { ok: true });
+    }
+    if (action === "room.launch") {
+      const room = await readRoom(card.id);
+      if (!room.repo) return bad(request, "NO_REPO");
+      runDiagnoseLater(card.id);
       return jsonWithCors(request, { ok: true });
     }
     if (action === "room.rotate") return done(await rotateSecret(card.id));

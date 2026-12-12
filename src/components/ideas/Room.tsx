@@ -4,14 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { apiUrl } from "@community/core/apiBase.ts";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
-import { ideasApi, roomApi, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
-import type { RoomRef, TaskStatus, TimelineEntry } from "@/lib/ideas/room";
+import { ideasApi, roomApi, type PublicView, type RoomMessageView, type RoomView } from "@/lib/ideas/client";
+import type { RoomRef, TimelineEntry } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "../ui";
 import { CardLookEditor } from "./CardLookEditor";
+import { Commands } from "./Commands";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
-import { RoundPane } from "./Round";
-import { GroupTabs } from "./GroupTabs";
+import { PublicChat, TopAgreed, Updates } from "./PublicProject";
+import { HelpButton } from "../Help";
+import { KeysPane } from "./KeysPane";
+import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
@@ -19,58 +22,57 @@ import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
+import { AgentPane } from "./AgentPane";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
- * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 4개(무엇을 하러 왔나) → 아래 세부 칩.
- *   써보기: 데모 · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
- *   의견:   요청 · 회의 · 대화
- *   만들기: 할 일 · 화면 · 기능 · 전체(구조도)   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
- *   기록:   결정·기여·타임라인
- * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
- * 시작 단계(편집 환경 → 저장소 → 데모 → 구조도, SetupPane)가 남은 방은 처음 열면 "시작"부터, 큰 칸 위에 "시작 n/4" 줄.
+ * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
+ *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 대화 · 키 · 출시 · 기록
+ *     키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)·출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
+ *     구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
+ *   공개회의실(누구나 보는 곳 — 멤버가 아닌 사람에게는 PublicProject.tsx가 같은 것을 보인다): 무대 · 회의 · 요청 · 업데이트(후보)
+ *     무대 = 구조도 화면 하나(멤버가 띄움) + 공감 많은 의견 고정 + 실시간 채팅. 공감 많은 의견은 작업실 할 일 위에도.
+ *     회의 중이면 전환의 공개회의실에 점.
+ * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼. 그 왼쪽 "?"는 도움말(public/help/ideas.room.md, 지금 칸부터).
+ * 시작 단계(편집 환경 → 저장소 → 데모 → 구조도, SetupPane)가 남은 방은 작업실을 "시작"부터, 위에 "시작 n/4" 줄.
  * "코드 없는 프로젝트"로 접으면 설정에서 다시 켤 수 있다.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
- * 요청(Requests.tsx) · 회의(Meeting.tsx) · 후보(Round.tsx)는 공개 화면에서도 쓴다.
- * 공개 화면(멤버가 아닌 사람): 위 큰 칸 소개 · 후보 · 요청.
- * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 내 프로젝트 목록 · 가운데 써보기/만들기/기록 · 오른쪽 옆 칸 의견(대화·요청·회의).
- *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
+ * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 내 프로젝트 목록(프로젝트마다 작업실 · 공개회의실 두 줄) · 가운데 · 오른쪽 옆 칸 대화
+ *   (작업실이면 팀 대화, 공개회의실이면 공개 채팅 — 무대는 가운데). 휴대폰·앱은 옆 칸 대신 "대화" 칸, 무대 아래 채팅.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "log" | "setup";
-type Group = "try" | "talk" | "make" | "log";
-const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
-/** 웹 작업실에서만(앱에서는 웹 링크로). */
-const WEB_ONLY: Section[] = ["screens", "features", "whole"];
-const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
-  { id: "try", label: "써보기", subs: ["demo", "round"] },
-  { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
-  { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole"] },
-  { id: "log", label: "기록", subs: ["log"] },
+export type Space = "work" | "public";
+type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+const MAPS: Section[] = ["screens", "features", "whole"];
+const SPACES: { id: Space; label: string; sections: Section[] }[] = [
+  { id: "work", label: "작업실", sections: ["start", "agent", "tasks", "screens", "features", "whole", "demo", "chat", "keys", "launch", "log"] },
+  { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
+const SOFTWARE_ONLY: Section[] = ["demo", ...MAPS];
+/** 웹 작업실에서만(앱에서는 웹 링크로). */
+const WEB_ONLY: Section[] = MAPS;
+/** 넓은 화면에서 옆 칸으로 가는 대화(공개회의실은 무대는 가운데 · 채팅은 옆 칸으로 나뉜다). */
+const SIDE: Record<Space, Section | null> = { work: "chat", public: null };
 const SUB_LABEL: Record<Section, string> = {
-  demo: "데모",
-  round: "후보",
-  requests: "요청",
-  meet: "회의",
-  chat: "대화",
-  tasks: "할 일",
+  start: "시작",
+  tasks: "명령",
+  launch: "출시",
+  keys: "키",
+  agent: "에이전트",
   screens: "화면",
   features: "기능",
   whole: "전체",
+  demo: "데모",
+  chat: "대화",
   log: "기록",
+  meet: "회의",
+  pchat: "무대",
+  requests: "요청",
+  updates: "업데이트",
   setup: "설정",
-  start: "시작",
 };
-/** 넓은 화면에서 오른쪽 옆 칸으로 가는 것(의견). */
-const TALK: Section[] = ["chat", "requests", "meet"];
-const groupOf = (s: Section): Group | null => GROUPS.find((g) => g.subs.includes(s))?.id ?? null;
+const spaceOf = (s: Section): Space => (SPACES[0].sections.includes(s) ? "work" : "public");
 
-const STATUS: { id: TaskStatus; label: string }[] = [
-  { id: "todo", label: "할 일" },
-  { id: "doing", label: "진행 중" },
-  { id: "done", label: "끝냄" },
-];
 const KIND_LABEL: Record<TimelineEntry["kind"], string> = { start: "시작", task: "끝냄", decision: "결정", merge: "반영됨", note: "소식" };
 
 /** 바뀐 만큼 구조도 고치기 실패 이유. */
@@ -115,8 +117,8 @@ function Overlay({
   );
 }
 
-/** 넓은 화면 왼쪽: 내가 들어간 프로젝트 방 목록 — 방을 오가도 남는다. */
-function RoomList({ current, onPick }: { current: string; onPick: (id: string) => void }) {
+/** 넓은 화면 왼쪽: 내가 들어간 프로젝트 방 목록 — 프로젝트마다 작업실 · 공개회의실 두 줄. 방을 오가도 남는다. */
+function RoomList({ current, space, live, onPick }: { current: string; space: Space; live: boolean; onPick: (id: string, space: Space) => void }) {
   const [cards, setCards] = useState<{ id: string; title: string }[] | null>(null);
   useEffect(() => {
     let alive = true;
@@ -131,20 +133,50 @@ function RoomList({ current, onPick }: { current: string; onPick: (id: string) =
   return (
     <nav aria-label="내 프로젝트" className="flex h-dvh w-[248px] shrink-0 flex-col border-r border-line">
       <h2 className="px-5 pb-3 pt-[max(env(safe-area-inset-top),20px)] font-serif text-[20px]">내 프로젝트</h2>
-      <ul className="min-h-0 flex-1 overflow-y-auto">
+      <ul className="min-h-0 flex-1 overflow-y-auto pb-4">
         {cards?.map((c) => (
-          <li key={c.id}>
-            <button
-              aria-current={c.id === current ? "page" : undefined}
-              className={`block w-full truncate px-5 py-3 text-left text-[15px] ${c.id === current ? "bg-surface text-ink" : "text-muted"}`}
-              onClick={() => onPick(c.id)}
-            >
-              {c.title}
-            </button>
+          <li key={c.id} className="py-1.5">
+            <p className={`truncate px-5 py-1.5 text-[15px] font-semibold ${c.id === current ? "text-ink" : "text-muted"}`}>{c.title}</p>
+            {SPACES.map((s) => {
+              const on = c.id === current && s.id === space;
+              return (
+                <button
+                  key={s.id}
+                  aria-current={on ? "page" : undefined}
+                  className={`mx-2 flex h-10 w-[calc(100%-16px)] items-center gap-2 rounded-lg pl-7 pr-3 text-left text-[14px] ${on ? "bg-surface text-ink" : "text-muted"}`}
+                  onClick={() => onPick(c.id, s.id)}
+                >
+                  {s.id === "work" && <Icon.lock className="h-4 w-4" />}
+                  <span className="flex-1">{s.label}</span>
+                  {s.id === "public" && c.id === current && live && <span aria-label="회의 중" className="h-2 w-2 rounded-full bg-marigold" />}
+                </button>
+              );
+            })}
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** 공간 전환(휴대폰·앱): 작업실 · 공개회의실. */
+function SpaceSwitch({ value, live, onPick }: { value: Space; live: boolean; onPick: (space: Space) => void }) {
+  return (
+    <div role="tablist" aria-label="공간" className="mx-4 mb-1 grid shrink-0 grid-cols-2 gap-1 rounded-xl border border-line p-1">
+      {SPACES.map((s) => (
+        <button
+          key={s.id}
+          role="tab"
+          aria-selected={value === s.id}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-[15px] ${value === s.id ? "bg-surface font-semibold text-ink" : "text-muted"}`}
+          onClick={() => onPick(s.id)}
+        >
+          {s.id === "work" && <Icon.lock className="h-4 w-4" />}
+          {s.label}
+          {s.id === "public" && live && <span aria-label="회의 중" className="h-2 w-2 rounded-full bg-marigold" />}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -165,29 +197,39 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
   );
 }
 
-export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () => void; onSwitch?: (id: string) => void }) {
+export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }: { id: string; space?: Space; onClose: () => void; onSwitch?: (id: string, space: Space) => void }) {
   const wide = useWide();
-  const [picked, setSection] = useState<Section | null>(null);
-  const [side, setSide] = useState<Section>("chat");
+  const [space, setSpace] = useState<Space>(firstSpace);
+  // 공간마다 마지막에 본 칸.
+  const [picked, setPicked] = useState<Partial<Record<Space, Section>>>({});
+  const [setupOpen, setSetupOpen] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
   // 구조도에서 누른 화면 — 데모를 그 탭으로 연다.
   const [demoScreen, setDemoScreen] = useState<{ open: string; label: string } | null>(null);
   const [asking, setAsking] = useState<RoomRef | null>(null);
+  // 무대에서 "고치자"로 고른 대상 — 채팅에 건의로 붙는다.
+  const [fixing, setFixing] = useState<RoomRef | null>(null);
+  const [draft, setDraft] = useState<{ text: string; from: string } | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
-  // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만. 처음 열면 그런 방은 데모, 아니면 대화.
+  // 공개회의실이 보이는 것(회의 중 · 후보 · 업데이트) — 멤버가 아닌 사람과 같은 읽기.
+  const [pub, setPub] = useState<PublicView | null>(null);
+  // 구조도·데모는 소프트웨어 프로젝트(연결한 방)만.
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
   const native = Capacitor.isNativePlatform();
-  // 넓은 화면에서는 의견(대화·요청·회의)이 옆 칸에 늘 있으니 가운데에서 뺀다.
-  const allowed = (s: Section) => (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && TALK.includes(s));
   const setupInput = view ? { ...view.room, hasStructure: Boolean(view.structure) } : null;
   const starting = Boolean(setupInput && showSetup(setupInput));
   const setupDone = setupInput ? SETUP_STEPS.filter((s) => setupState(setupInput)[s]).length : 0;
-  const home: Section = starting ? "start" : software ? "demo" : wide ? "tasks" : "requests";
-  const section: Section = picked && (picked === "setup" || (picked === "start" && starting) || allowed(picked)) ? picked : home;
-  const group = groupOf(section);
-  const groups = GROUPS.map((g) => ({ ...g, subs: g.subs.filter(allowed) })).filter((g) => g.subs.length > 0);
-  const subs = groups.find((g) => g.id === group)?.subs ?? [];
-  const [lastSub, setLastSub] = useState<Partial<Record<Group, Section>>>({});
+  // 넓은 화면에서는 대화가 옆 칸에 늘 있으니 가운데에서 뺀다.
+  const allowed = (s: Section) =>
+    (s !== "start" || starting) && ((s !== "launch" && s !== "keys") || Boolean(view?.room.repo)) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && s === SIDE[spaceOf(s)]);
+  const homeOf = (sp: Space): Section => (sp === "work" ? (starting ? "start" : software ? "demo" : "tasks") : "pchat");
+  const remembered = picked[space];
+  const section: Section = setupOpen ? "setup" : remembered && allowed(remembered) ? remembered : homeOf(space);
+  const sections = SPACES.find((x) => x.id === space)!.sections.filter((s) => allowed(s) && s !== "start");
+  const firstMap = sections.find((s) => MAPS.includes(s));
+  const chips = sections.filter((s) => !MAPS.includes(s) || s === firstMap);
+  const isMap = MAPS.includes(section);
+  const live = Boolean(pub?.meeting);
   const [messages, setMessages] = useState<RoomMessageView[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -212,6 +254,18 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
     };
   }, [id, version]);
 
+  // 공개회의실 읽기: 처음 + 30초마다(회의 중 점).
+  useEffect(() => {
+    let alive = true;
+    const load = () => roomApi.public(id).then((next) => alive && setPub(next), () => {});
+    void load();
+    const timer = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, version, meeting]);
+
   // 저장소 자동 준비(데모 찾기·구조도 만들기)가 도는 동안 5초마다 방을 다시 읽음.
   const autoRunning = view?.room.setup.auto.state === "running";
   useEffect(() => {
@@ -222,7 +276,7 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
 
   // 대화는 5초마다 새 것만.
   const lastAt = messages.at(-1)?.at ?? 0;
-  const chatOpen = section === "chat" || (wide && side === "chat");
+  const chatOpen = section === "chat" || (wide && space === "work");
   useEffect(() => {
     if (!chatOpen) return;
     const timer = setInterval(() => {
@@ -248,15 +302,21 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
   }
 
   const go = (next: Section, target: string | null) => {
-    if (wide && TALK.includes(next)) {
-      setSide(next);
+    if (next === "setup") {
+      setSetupOpen(true);
       return;
     }
+    const sp = spaceOf(next);
+    setSetupOpen(false);
+    setSpace(sp);
+    if (wide && next === SIDE[sp]) return;
     if (next !== "demo") setDemoScreen(null);
-    setSection(next);
+    setPicked((x) => ({ ...x, [sp]: next }));
     setFocus(target);
-    const g = groupOf(next);
-    if (g) setLastSub((x) => ({ ...x, [g]: next }));
+  };
+  const pickSpace = (sp: Space) => {
+    setSetupOpen(false);
+    setSpace(sp);
   };
   const openDemo = (screen: { open: string; label: string }) => {
     setDemoScreen(screen);
@@ -267,76 +327,66 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
     if (ref.kind === "screen") go("screens", ref.id);
     else go("features", ref.id);
   };
-  const isMap = section === "screens" || section === "features" || section === "whole";
   const hasMap = Boolean(view?.structure && (view.structure.features.length > 0 || view.structure.screens.length > 0));
+  const scroll = (children: React.ReactNode) => <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">{children}</div>;
+  const chatProps = { cardId: id, fixing, onFixed: () => setFixing(null), onFix: setFixing, onMeeting: () => setMeeting(true) };
 
   return (
     <Overlay
       title={view?.card.title ?? ""}
       onClose={onClose}
       wide={wide}
-      list={wide && <RoomList current={id} onPick={(next) => next !== id && onSwitch?.(next)} />}
+      list={wide && <RoomList current={id} space={space} live={live} onPick={(next, sp) => (next === id ? pickSpace(sp) : onSwitch?.(next, sp))} />}
       side={
         wide &&
         view && (
           <>
-            <nav className="flex shrink-0 gap-2 px-4 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
-              {TALK.map((s) => (
-                <Chip key={s} on={side === s} onClick={() => setSide(s)}>
-                  {SUB_LABEL[s]}
-                </Chip>
-              ))}
-            </nav>
-            {side === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
-            {side === "requests" && (
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
-                <RequestList cardId={id} onRef={openRef} version={reqVersion} />
-              </div>
-            )}
-            {side === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
+            <h3 className="shrink-0 border-b border-line px-5 pb-3 pt-[max(env(safe-area-inset-top),20px)] text-[17px] font-semibold">{space === "work" ? "팀 대화" : "채팅"}</h3>
+            {space === "work" ? <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} /> : <PublicChat {...chatProps} />}
           </>
         )
       }
       action={
-        <button aria-label="설정" aria-pressed={section === "setup"} className={section === "setup" ? "text-marigold" : "text-muted"} onClick={() => go(section === "setup" ? home : "setup", null)}>
+        <>
+        <HelpButton screen="ideas.room" section={SUB_LABEL[section]} />
+        <button aria-label="설정" aria-pressed={setupOpen} className={setupOpen ? "text-marigold" : "text-muted"} onClick={() => setSetupOpen((v) => !v)}>
           <Icon.more className="h-6 w-6" />
         </button>
+        </>
       }
     >
       {section !== "setup" && (
         <>
-          {starting && section !== "start" && (
-            <button className="mx-4 mb-2 flex h-10 shrink-0 items-center justify-between rounded-xl border border-marigold/60 px-4 text-[14px]" onClick={() => go("start", null)}>
+          {!wide && <SpaceSwitch value={space} live={live} onPick={pickSpace} />}
+          {space === "work" && starting && section !== "start" && (
+            <button className="mx-4 mt-2 flex h-10 shrink-0 items-center justify-between rounded-xl border border-marigold/60 px-4 text-[14px]" onClick={() => go("start", null)}>
               <span className="font-semibold text-marigold">시작</span>
               <span className="tabular-nums text-muted">
                 {setupDone} / {SETUP_STEPS.length}
               </span>
             </button>
           )}
-          <GroupTabs
-            items={groups}
-            value={group}
-            onPick={(g) => {
-              const target = groups.find((x) => x.id === g)!;
-              const remembered = lastSub[g];
-              go(remembered && target.subs.includes(remembered) ? remembered : target.subs[0], null);
-            }}
-          />
-          {(subs.length > 1 || (group === "make" && software && native)) && (
-            <nav className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 py-3 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
-              {subs.map((s) => (
-                <Chip key={s} on={section === s} onClick={() => go(s, null)}>
+          <nav className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 py-3 [&_a]:shrink-0 [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+            {chips.map((s) => (
+              <Chip key={s} on={MAPS.includes(s) ? isMap : section === s} onClick={() => go(s, null)}>
+                {MAPS.includes(s) ? "구조도" : SUB_LABEL[s]}
+              </Chip>
+            ))}
+            {space === "work" && software && native && (
+              <a className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[14px]" href={workshopLink(id)} target="_blank" rel="noreferrer">
+                구조도 ↗
+              </a>
+            )}
+          </nav>
+          {isMap && (
+            <nav className="-mt-1 flex shrink-0 gap-4 px-5 pb-3 text-[14px]">
+              {MAPS.filter(allowed).map((s) => (
+                <button key={s} aria-pressed={section === s} className={section === s ? "font-semibold text-marigold" : "text-muted"} onClick={() => go(s, null)}>
                   {SUB_LABEL[s]}
-                </Chip>
+                </button>
               ))}
-              {group === "make" && software && native && (
-                <a className="shrink-0 whitespace-nowrap rounded-full border border-line px-4 py-2 text-[14px]" href={workshopLink(id)} target="_blank" rel="noreferrer">
-                  작업실 ↗
-                </a>
-              )}
             </nav>
           )}
-          {subs.length <= 1 && !(group === "make" && software && native) && <div className="h-3 shrink-0" />}
         </>
       )}
       {section === "setup" && <h3 className="shrink-0 px-4 pb-3 text-[13px] text-muted">설정</h3>}
@@ -345,25 +395,26 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
       </div>
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
       {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
-      {view && section === "round" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
-          <RoundPane cardId={id} />
-        </div>
-      )}
       {ctx && isMap && !hasMap && <NoStructure ctx={ctx} />}
       {ctx && hasMap && section === "screens" && <ScreenMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {ctx && hasMap && section === "features" && <FeatureMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {ctx && hasMap && section === "whole" && <WholeMap key={focus ?? "-"} ctx={ctx} focus={focus} />}
       {view && section === "chat" && <Chat id={id} messages={messages} onSent={(m) => setMessages((old) => [...old, m])} onRef={openRef} />}
-      {view && section === "requests" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
-          <RequestList cardId={id} onRef={openRef} version={reqVersion} />
-        </div>
+      {view && section === "tasks" && (
+        <>
+          <TopAgreed cardId={id} onCommand={(m) => setDraft({ text: m.text, from: m.text })} />
+          <Commands view={view} busy={busy} run={run} draft={draft} onDraftUsed={() => setDraft(null)} />
+        </>
       )}
-      {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
+      {view && section === "agent" && <AgentPane cardId={id} />}
+      {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} onKeys={() => go("keys", null)} />}
+      {view && section === "keys" && <KeysPane view={view} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
-      {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
+      {view && section === "pchat" && <PublicChat {...chatProps} screens={pub?.screens ?? []} chat={!wide} />}
+      {view && section === "requests" && scroll(<RequestList cardId={id} onRef={openRef} version={reqVersion} />)}
+      {view && section === "updates" && pub && <Updates cardId={id} view={pub} round={software || Boolean(pub.round)} />}
+      {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
       {meeting && <MeetingScreen cardId={id} onClose={() => setMeeting(false)} />}
       {asking && (
         <Sheet open onClose={() => setAsking(null)}>
@@ -449,107 +500,6 @@ function Chat({ id, messages, onSent, onRef }: { id: string; messages: RoomMessa
 }
 
 type RunProps = { view: RoomView; busy: boolean; run: (work: () => Promise<unknown>) => void };
-
-function Tasks({ view, busy, run }: RunProps) {
-  const id = view.card.id;
-  const areas = [{ id: "", name: "공용" }, ...view.card.roles.map((r) => ({ id: r.id, name: r.name }))];
-  const [title, setTitle] = useState("");
-  const [area, setArea] = useState(view.card.roles.find((r) => r.mine)?.id ?? "");
-  const [assignee, setAssignee] = useState(view.me);
-  const areaName = (areaId: string) => areas.find((a) => a.id === areaId)?.name ?? "공용";
-
-  return (
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-8">
-      <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
-        <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="시간표 공유 기능" />
-        <div className="flex gap-2">
-          <select className={`${inputClass} flex-1`} value={area} onChange={(e) => setArea(e.target.value)} aria-label="영역">
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <select className={`${inputClass} flex-1`} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="담당">
-            <option value="">담당 없음</option>
-            {view.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button
-          className="h-11 w-full"
-          disabled={busy || !title.trim()}
-          onClick={() =>
-            run(async () => {
-              await roomApi.addTask(id, { title, area, assignee });
-              setTitle("");
-            })
-          }
-        >
-          할 일 더하기
-        </Button>
-      </section>
-
-      {STATUS.map((status) => {
-        const tasks = view.room.tasks.filter((t) => t.status === status.id);
-        if (tasks.length === 0) return null;
-        return (
-          <section key={status.id} className="space-y-2">
-            <h3 className="text-[13px] text-muted">
-              {status.label} {tasks.length}
-            </h3>
-            <ul className="space-y-2">
-              {tasks.map((task) => (
-                <li key={task.id} className="space-y-2 rounded-2xl border border-line bg-surface p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className={`text-[15px] ${task.status === "done" ? "text-muted line-through" : ""}`}>{task.title}</p>
-                    <button aria-label="지우기" className="text-muted" disabled={busy} onClick={() => run(() => roomApi.removeTask(id, task.id))}>
-                      <Icon.close className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <p className="text-[13px] text-muted">
-                    {areaName(task.area)} · {task.assigneeName ?? "담당 없음"}
-                  </p>
-                  <div className="flex items-center gap-2 text-[12px] text-muted">
-                    <code className="min-w-0 flex-1 truncate">{task.branch}</code>
-                    <Copy text={task.branch} />
-                  </div>
-                  {task.pr && (
-                    <div className="flex gap-4 text-[13px]">
-                      <a className="text-marigold" href={task.pr.url} target="_blank" rel="noreferrer">
-                        PR #{task.pr.number} · {task.pr.state === "merged" ? "반영됨" : task.pr.state === "open" ? "열림" : "닫힘"}
-                      </a>
-                      {task.pr.preview && (
-                        <a className="text-marigold" href={task.pr.preview} target="_blank" rel="noreferrer">
-                          미리보기
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {STATUS.filter((s) => s.id !== task.status).map((s) => (
-                      <Button key={s.id} tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { status: s.id }))}>
-                        {s.label}
-                      </Button>
-                    ))}
-                    {task.assignee !== view.me && (
-                      <Button tone="quiet" className="h-8 text-[13px]" disabled={busy} onClick={() => run(() => roomApi.updateTask(id, task.id, { assignee: view.me }))}>
-                        내가 맡기
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
 
 function Log({ view, busy, run }: RunProps) {
   const id = view.card.id;
