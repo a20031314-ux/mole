@@ -2867,6 +2867,24 @@
           "actions": []
         },
         {
+          "id": "ideas.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",

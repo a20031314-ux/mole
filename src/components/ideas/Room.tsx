@@ -14,6 +14,7 @@ import { RoundPane } from "./Round";
 import { GroupTabs } from "./GroupTabs";
 import { SetupPane } from "./SetupPane";
 import { TeamTime } from "./time/TeamTime";
+import { SpacePane } from "./space/Space";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
 import { FeatureMap } from "./structure/FeatureMap";
@@ -23,7 +24,8 @@ import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
- * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 4개(무엇을 하러 왔나) → 아래 세부 칩.
+ * 프로젝트 방(카드 멤버) — 층위 두 단: 위 큰 칸 5개(무엇을 하러 왔나) → 아래 세부 칩.
+ *   공간:   프로젝트마다 꾸미는 워크스페이스(space/Space.tsx — 블록 편집·에이전트 만들기·직접 코드). 처음 여는 칸
  *   써보기: 데모 · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
  *   의견:   요청 · 회의 · 대화
  *   만들기: 할 일 · 일정(팀 시간표·회의 잡기, time/TeamTime) · 화면 · 기능 · 전체(구조도)   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
@@ -38,12 +40,13 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "time" | "log" | "setup";
-type Group = "try" | "talk" | "make" | "log";
+type Section = "start" | "space" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "time" | "log" | "setup";
+type Group = "space" | "try" | "talk" | "make" | "log";
 const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
 const WEB_ONLY: Section[] = ["screens", "features", "whole"];
 const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
+  { id: "space", label: "공간", subs: ["space"] },
   { id: "try", label: "써보기", subs: ["demo", "round"] },
   { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
   { id: "make", label: "만들기", subs: ["tasks", "time", "screens", "features", "whole"] },
@@ -63,6 +66,7 @@ const SUB_LABEL: Record<Section, string> = {
   log: "기록",
   setup: "설정",
   start: "시작",
+  space: "공간",
 };
 /** 넓은 화면에서 오른쪽 옆 칸으로 가는 것(의견). */
 const TALK: Section[] = ["chat", "requests", "meet"];
@@ -184,7 +188,7 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
   const setupInput = view ? { ...view.room, hasStructure: Boolean(view.structure) } : null;
   const starting = Boolean(setupInput && showSetup(setupInput));
   const setupDone = setupInput ? SETUP_STEPS.filter((s) => setupState(setupInput)[s]).length : 0;
-  const home: Section = starting ? "start" : software ? "demo" : wide ? "tasks" : "requests";
+  const home: Section = starting ? "start" : "space";
   const section: Section = picked && (picked === "setup" || (picked === "start" && starting) || allowed(picked)) ? picked : home;
   const group = groupOf(section);
   const groups = GROUPS.map((g) => ({ ...g, subs: g.subs.filter(allowed) })).filter((g) => g.subs.length > 0);
@@ -345,6 +349,7 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
       <div className="px-4">
         <ErrorLine error={error} />
       </div>
+      {view && section === "space" && <SpacePane cardId={id} open={(target) => go(target, null)} available={(target) => allowed(target) || (wide && TALK.includes(target))} />}
       {view && section === "start" && <SetupPane view={view} busy={busy} run={run} reload={reload} />}
       {view && section === "demo" && <DemoPane key={demoScreen?.open ?? "-"} view={view} busy={busy} run={run} screen={demoScreen} />}
       {view && section === "round" && (
