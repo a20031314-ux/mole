@@ -15,15 +15,16 @@ import { parseGraph } from "@/lib/learn/graph";
 import { photoToJpeg } from "@/lib/learn/photo";
 import { SnapBoardView, draftOf } from "./LearnSnaps";
 import { BooksView } from "./LearnBooks";
+import { WordsView } from "./LearnWords";
 import { attendApiFor } from "@/lib/record/attendClient";
 import { AttendBoard } from "./AttendBoard";
 
 /**
  * 가게 관리자 "학습" 탭(학습 모듈이 켜진 가게): 반(반 카드 → 학생 프로필 → 학생 리포트·채점 기록, 반에서 채점하기),
  * 문제은행(단원·개념·문제), 붙여넣기·CSV 가져오기, 명단(반 만들기·학생 추가·입장 코드),
- * 📘 교재(종이 교재 번호·정답표·회독 보기), 풀이(학생 화면 주소, 힌트·해설 공개 설정), 그래프(수업 화면용 그래프 도구). 학생은 /learn에서 입장 코드로 푼다.
+ * 📘 교재(종이 교재 번호·정답표·회독 보기), 📗 단어(단어장 붙여넣기 → 단어 시험지), 풀이(학생 화면 주소, 힌트·해설 공개 설정), 그래프(수업 화면용 그래프 도구). 학생은 /learn에서 입장 코드로 푼다.
  */
-type Sub = "classes" | "attend" | "bank" | "books" | "snaps" | "import" | "people" | "play" | "graph";
+type Sub = "classes" | "attend" | "bank" | "books" | "words" | "snaps" | "import" | "people" | "play" | "graph";
 const attendApi = attendApiFor("/api/learn");
 const LEVELS: { id: Level; label: string }[] = [
   { id: 1, label: "기본" },
@@ -77,6 +78,7 @@ export function LearnAdmin() {
           { id: "attend", label: "출석" },
           { id: "bank", label: `문제은행 ${outline ? outline.problemCount : ""}`.trim() },
           { id: "books", label: "📘 교재" },
+          { id: "words", label: "📗 단어" },
           ...(ai ? [{ id: "snaps" as const, label: "📷 질문" }] : []),
           { id: "import", label: "가져오기" },
           { id: "people", label: `명단 ${outline ? outline.students.length : ""}`.trim() },
@@ -95,6 +97,8 @@ export function LearnAdmin() {
         <Bank outline={outline} busy={busy} run={run} ai={ai} />
       ) : sub === "books" ? (
         <BooksView outline={outline} busy={busy} run={run} ai={ai} />
+      ) : sub === "words" ? (
+        <WordsView outline={outline} busy={busy} run={run} />
       ) : sub === "snaps" ? (
         <SnapBoardView outline={outline} busy={busy} run={run} />
       ) : sub === "classes" ? (

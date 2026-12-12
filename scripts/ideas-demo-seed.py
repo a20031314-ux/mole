@@ -5,6 +5,8 @@
        npm run build
        AUTH_SECRET=<아무 값> OPS_KEY=<아무 값> npx next start -p 3470
   2) 이 파일: BASE=http://localhost:3470 OPS_KEY=<같은 값> python3 scripts/ideas-demo-seed.py > /tmp/ideas-demo.json
+     구조도 캡처용: TENANT=main을 붙이면 기본 가게(mole 그대로, 데모 띠 없음)에 넣는다 →
+       python3 scripts/structure-shots.py http://localhost:3470 main id_m01 <출력 password>
 
 만드는 것 — 가게 `ideas-demo` "mole"(공동창업 프로젝트 템플릿)
 - 학생 8명, 기술 프로필(기계설계·모터제어·react·디자인·영상편집 등)
@@ -29,7 +31,8 @@ if not OPS_KEY:
 if not BASE.startswith(("http://localhost", "http://127.0.0.1")):
     sys.exit("로컬 서버 전용이에요(BASE=http://localhost:…)")
 
-T = "ideas-demo"
+# TENANT=main: 따로 가게를 만들지 않고 기본 가게(mole 그대로 — 데모 띠 없음)에 넣는다. 구조도 캡처(scripts/structure-shots.py)용.
+T = os.environ.get("TENANT", "ideas-demo")
 PASSWORD = "Demo-" + hmac.new(OPS_KEY.encode(), b"ideas-demo", hashlib.sha256).hexdigest()[:14]
 
 
@@ -81,7 +84,7 @@ PEOPLE = [
 
 owner = account("id_owner", "mole 운영")
 owner_id = must(call("/api/account/me", None, token=owner), "내 계정")["account"]["id"]
-s, _ = call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "대학생 프로젝트 둘러보기", "headline": ["mole"], "colors": {"night": "#000000", "surface": "#111111", "line": "#2b2b2b", "ink": "#ededed", "muted": "#8c8c8c", "marigold": "#ffffff", "rose": "#ff8a9a"}, "themeColor": "#000000"}, "owners": [owner_id]}, ops=True)
+s, _ = (200, {}) if T == "main" else call("/api/ops", {"action": "create", "id": T, "template": "venture", "brand": {"name": "mole", "description": "대학생 프로젝트 둘러보기", "headline": ["mole"], "colors": {"night": "#000000", "surface": "#111111", "line": "#2b2b2b", "ink": "#ededed", "muted": "#8c8c8c", "marigold": "#ffffff", "rose": "#ff8a9a"}, "themeColor": "#000000"}, "owners": [owner_id]}, ops=True)
 if s != 200:
     must(call("/api/ops", {"action": "update", "id": T, "owners": [owner_id]}, ops=True), "가게 고치기")
 
@@ -266,6 +269,7 @@ for who, pick, why in [("id_m04", 0, "카드 열자마자 보여서 좋아요"),
     ideas("round.vote", tok[who], id=oid, cand=canon[pick]["id"], reason=why)
 
 # 데모 가게로 표시(앱 위 "데모 · 가상 데이터" 띠). 가상 사용자(agents 모듈)는 플랫폼이 아니라 각 데모 앱 안에서 돈다 — scripts/agents-demo-seed.py.
-must(call("/api/ops", {"action": "update", "id": T, "demo": True}, ops=True), "데모 가게")
+if T != "main":
+    must(call("/api/ops", {"action": "update", "id": T, "demo": True}, ops=True), "데모 가게")
 
 print(json.dumps({"base": BASE, "tenant": T, "member": "id_m01", "visitor": "id_m05", "card": cid, "own": oid, "password": PASSWORD}, ensure_ascii=False))

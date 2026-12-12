@@ -35,12 +35,15 @@ import {
   setHidden,
 } from "@/lib/server/ideasStore";
 import {
+  addCommand,
   addDecision,
   addLink,
   addMessage,
   addTask,
+  addThreadItem,
   addTimeline,
   listMessages,
+  listThread,
   readRoom,
   readStructure,
   refreshStructure,
@@ -58,15 +61,17 @@ import {
   toggleWaitlist,
   updateTask,
 } from "@/lib/server/roomStore";
-import { runAutoSetupLater, runAutoSyncLater } from "@/lib/server/roomAutoLater";
-import { autoCanRun, syncCheckDue } from "@/lib/ideas/setup";
-import { accountForLogin, branchFor, codeownersText, contributionsOf, taskForBranch, type Room, type StructureScreenView } from "@/lib/ideas/room";
+import { runAutoSetupLater, runAutoSyncLater, runDiagnoseLater } from "@/lib/server/roomAutoLater";
+import { accountForLogin, branchFor, cleanCommand, codeownersText, commandIssue, contributionsOf, structureImage, taskForBranch, type Room, type RoomTask, type StructureFeatureView, type StructureScreenView } from "@/lib/ideas/room";
+import { autoCanRun, githubLinks, syncCheckDue } from "@/lib/ideas/setup";
 import { briefText, groupPrompt, parseGroups, rankRequests, refContext, type RankedRequest } from "@/lib/ideas/requests";
 import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeEmbed, type Meeting } from "@/lib/ideas/meeting";
-import { askText, ideasAiReady } from "@/lib/server/ideasAi";
+import { ideasAiReady } from "@/lib/server/ideasAi";
+import { askWithCredits, cancelTopUp, creditsUsage, creditsView, requestTopUp } from "@/lib/server/ideasCredits";
 import { labelAgents, onHumanChat, onHumanComment, onHumanPost } from "@/lib/server/agents";
 import { runAgentsLater } from "@/lib/server/agentsLater";
-import { hideChat, linkChatRequest, readChat, sayInChat } from "@/lib/server/publicChatStore";
+import { hideChat, likeChat, linkChatRequest, readChat, readStage, sayInChat, setStage } from "@/lib/server/publicChatStore";
+import { topAgreed } from "@/lib/ideas/publicChat";
 import { ROUND_RULES, countVotes, orderFor, untried, type Round } from "@/lib/ideas/round";
 import { closeRoundNow, decide, extendRound, listPastRounds, openRound, readRound, tryCandidate, voteRound } from "@/lib/server/roundStore";
 import {
@@ -83,6 +88,8 @@ import {
   setDrafts,
   setMeetingDemo,
 } from "@/lib/server/meetingStore";
+import { INTRO_LIMITS, cleanIntroEdit, introView, shotFromDataUrl, type IntroStored } from "@/lib/ideas/intro";
+import { dropUserShot, editIntro, putShot, readIntro } from "@/lib/server/introStore";
 import { addRequest, likeRequest, listRequests, markTried, mergeRequest, pinRequest, readTried, setRequestStatus, takeRequest } from "@/lib/server/requestStore";
 
 export const dynamic = "force-dynamic";
@@ -111,6 +118,13 @@ export const maxDuration = 300;
  *   room.messages { id, since }     → { messages }   since(ms) 뒤 대화만(앱이 몇 초마다 부름)
  *   room.say { id, text, ref? }     → { message }  ref = 구조도 대상 { kind: screen|part|feature|action, id, label }
  *   room.task.add { id, title, area, assignee } / room.task.update { id, taskId, status?, assignee?, area? } / room.task.remove { id, taskId }
+ *   명령 스레드(작업실 — 토의 → 의견 취합 → 명령):
+ *   room.cmd.add { id, text, title?, from?, agent?, area?, assignee? } → { task, issueUrl }
+ *       명령 = 할 일 + 스레드. agent면 @claude에게 맡김 — issueUrl = 본문(@claude 지시 + 근거 + 이어 줄 표시)을 채운 GitHub 새 이슈 주소
+ *       (저장소가 있을 때). 멤버가 GitHub에서 올리면 웹훅(issues)이 이슈를 명령에 잇고, 댓글·PR·미리보기가 스레드에 쌓인다
+ *   room.cmd.get { id, taskId }     → { task, items(이름), issueUrl, commentUrl }
+ *   room.cmd.say { id, taskId, text, agent? } → { item, copy?, open? }  추가 명령. agent면 copy = "@claude …", open = 이슈 댓글 칸
+ *   room.cmd.share { id, taskId }   공개회의실 업데이트에 올리기(타임라인 note "반영 · 제목")
  *   room.decide { id, text }        결정 기록(공개 타임라인에도)
  *   room.link.add { id, label, url } / room.link.remove { id, linkId }
  *   room.paths { id, roleId, paths } 영역(역할) 저장소 경로 → CODEOWNERS
@@ -119,36 +133,48 @@ export const maxDuration = 300;
  *   room.structure.refresh { id }   → { structure }  구조도 다시 가져오기
  *   room.demo { id, url }           데모 주소("self" 또는 https, ""면 지움) — 방 안 창으로 연다
  *   room.auto { id, rebuild? }        저장소 자동 준비 다시(데모 찾기·구조도 — rebuild면 구조도를 새로 만듦). 응답 뒤에 돌고 방의 setup.auto로 상태
+ *   room.launch { id }                저장소 진단 다시(구상·제작 중·웹만·앱 — AI 없이). 응답 뒤에 돌고 방의 setup.launch로 결과
  *   room.setup { id, agent?, model?, skip? }  시작 단계: 에이전트("claude"·"none")·모델·코드 없는 프로젝트로 접기
  *   room.web { id, on }             웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만
  *   room.owner { id, nodeId, on }   블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)
+ *   room.intro.edit { id, section: overview|demo|structure, value }   서비스 소개 칸 고치기(value null = 자동으로 되돌림)
+ *   room.intro.edit { id, section: feature, item: 화면, title?, text?, hidden?, reset? } / { section: features, reset: true }   기능 한 장 고치기·숨기기
+ *   room.intro.shot { id, screen, image }   사용샷 직접 올리기(data URL, 450KB 안 — 자동 캡처가 덮지 않음), image "" = 지우고 자동으로
+ *   서비스 소개 자동 캡처는 /api/ideas/shot(라우트 머리 주석 — 저장소 GitHub Actions가 배포 뒤 화면마다 찍어 올림)
  * 공개(가게 회원 누구나)
  *   public { id }                   → { card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기),
- *                                       screens(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }
+ *                                       screens(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개),
+ *                                       intro(서비스 소개 — 개요·기능(사용샷)·데모·구조도, 자동 + 고친 칸, 숨긴 기능 빼고) }
  *   wait { id }                     → 써보고 싶어요 대기 명단 넣기·빼기
  *   tried { id }                    → { ok }  데모를 열었음(그 사람의 공감은 2로 센다)
+ *   credits.get { id }             → { left, free, paid, monthlyFree, prices, days[{ day, byFeature }](최근 30일), daysLeft, topup }  카드(팀) AI 크레딧 추이(멤버)
+ *                                    topup = { account, packs, requests } 무통장입금 충전(DEPOSIT_ACCOUNT 있을 때, 없으면 null)
+ *   credits.topup { id, pack }     → credits.get과 같음   충전 신청(pack = 상품 번호) — 안내 금액(가격 − 끝자리)을 이체하면 입금 확인 뒤 충전. 지갑마다 열린 신청 3개까지(TOO_MANY_OPEN)
+ *   credits.cancel { id, deposit } → credits.get과 같음   열린 충전 신청 취소
  * 요청(가게 회원 누구나 남기고 공감, 정리는 아래 권한) → 모두 { requests, canManage, canTake }
- *   req.list { id }
+ *   req.list { id }                → { requests, canManage, canTake, aiReady, credits(카드 만든 사람·AI 있을 때 { left, prices }) }
  *   req.add { id, text, kind: change|bug, ref? }   하루 10개
  *   req.like { id, reqId }                         공감 켜고 끄기(내 요청 빼고)
  *   req.merge { id, reqId, into }                  대표 요청 밑으로 묶기(into "" = 풀기) — 카드 만든 사람
  *   req.pin { id, reqId, on } / req.status { id, reqId, status: open|taken|done|closed } — 카드 만든 사람(맡은 사람은 done)
  *   req.take { id, reqId }                         맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)
  *   req.brief { id, reqId }        → { text }      작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다
- *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }] }  AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge
+ *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }], credits }  AI 묶음 제안(카드 만든 사람, 키 있을 때, 크레딧 1 — 모자라면 CREDITS_SHORT) — 누르면 req.merge
  * 데모 가상 사용자(agents 모듈 + 데모 가게, lib/server/agents.ts): 이름 뒤 (가상), 사람 글·댓글·회의 채팅에 1~10분 뒤 반응. 설정은 /api/agents
  * 공개 채팅(사용자 화면 "채팅" 칸 — 회의가 없어도 늘 열림, 가게 회원 누구나)
- *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }  3초마다
+ *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면), likes{글: 수}, liked[내가 공감한 글], top[공감 많은 글 3], stage(무대 화면 id) }  3초마다
+ *   chat.like { id, msgId }       공감 넣기/빼기(가게 회원 누구나, 내 글 빼고) → { on }
+ *   chat.stage { id, screen }     무대에 구조도 화면 띄우기(멤버, "" = 내리기)
  *   chat.say { id, text, kind: chat|suggest, ref? }   한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 "고치자" 대상(건의가 됨)
  *   chat.hide { id, msgId, hidden } / chat.request { id, msgId }   멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)
  * 공개회의실(가게 회원 누구나 보고 글, 진행자 = 카드 멤버)
- *   meet.get { id, since, records? } → { meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }  3초마다
+ *   meet.get { id, since, records? } → { meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, credits(진행자·AI 있을 때 { left, prices }), records(since 0이거나 records일 때), previews(진행자) }  3초마다
  *   meet.open { id, title, streamUrl? }   회의 열기(멤버) — 멤버·써보고 싶어요 명단에 알림
  *   meet.say { id, text, kind: chat|suggest }   한 사람 3초에 한 글, 건의는 회의당 5개(진행자는 제한 없음), 막힌 사람은 못 씀
  *   meet.hide { id, msgId, hidden } / meet.mute { id, msgId, on }(그 글 쓴 사람을 이 회의에서 막기) / meet.demo { id, url }("self"·https·"")
  *   meet.request { id, msgId }     글 → 요청(쓴 사람 이름으로)
- *   meet.draft { id }              AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }
- *   meet.close { id, summary? }    끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김
+ *   meet.draft { id }              AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때, 크레딧 1) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }
+ *   meet.close { id, summary? }    끝내기 — 요약이 비면 AI 초안(키·크레딧 있을 때), 방 타임라인에 남김
  *   meet.summary { id, meetingId, summary }   끝난 회의 요약 고치기(진행자)
  * 후보 라운드(써보고 고르기 — 보기·써보기는 가게 회원 누구나, 고르기는 멤버 + 써보고 싶어요 명단)
  *   round.get { id }               → { round(나에게 맞춘 순서·A·B·C), past, canOpen, canManage, eligible, prs(멤버: 미리보기 있는 열린 PR) }
@@ -170,7 +196,7 @@ async function handleOPTIONS(request: NextRequest) {
 const bad = (request: NextRequest, error: string, status = 400) => jsonWithCors(request, { error }, { status });
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const statusOf = (error: string) =>
-  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" || error === "BAD_CANDIDATE" || error === "NEED_REASON" ? 400 : error === "MEET_MUTED" || error === "NOT_TESTER" || error === "OWN_CANDIDATE" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : 409;
+  error === "NOT_FOUND" ? 404 : error === "TOO_MANY_POSTS" || error === "TOO_MANY_CARDS" ? 429 : error === "BAD_IMAGE" || error === "BAD_LOOK" || error === "BAD_URL" || error === "EMPTY_TEXT" || error === "BAD_CANDIDATE" || error === "NEED_REASON" ? 400 : error === "MEET_MUTED" || error === "NOT_TESTER" || error === "OWN_CANDIDATE" ? 403 : error === "MEET_SLOW" || error === "MEET_SUGGESTS" ? 429 : error === "CREDITS_SHORT" ? 402 : 409;
 
 async function namesOf(ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
@@ -256,10 +282,19 @@ function meetingView(m: Meeting, me: string, isHost: boolean) {
 
 /** 사용자 화면 구조도(보기 전용): 화면 이름·캡처 주소(원본 옆으로 풀어서)·구역 이름. */
 function publicScreens(room: Room, structure: { screens?: StructureScreenView[] } | null) {
-  const source = room.structureUrl;
-  if (!structure?.screens || !source) return [];
-  const img = (image: string) => (!image ? "" : source === "self" ? `/${image}` : source.slice(0, source.lastIndexOf("/") + 1) + image);
-  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: img(s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label })) }));
+  if (!structure?.screens || !room.structureUrl) return [];
+  return structure.screens.map((s) => ({ id: s.id, label: s.label, image: structureImage(room, s.image), parts: s.parts.map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) }));
+}
+
+/** 서비스 소개 보기(intro.ts introView) — 사용샷 주소는 /api/ideas/shot(앱은 가게·API 주소를 붙여 씀). */
+function introOf(card: IdeaCard, room: Room, structure: { features: StructureFeatureView[]; screens?: StructureScreenView[] } | null, stored: IntroStored, members: boolean) {
+  const repoImages = Object.fromEntries(publicScreens(room, structure).map((s) => [s.id, s.image]));
+  return introView(
+    { title: card.title, problem: card.problem, demoUrl: room.demoUrl, structure: structure ? { features: structure.features, screens: structure.screens ?? [] } : null, repoImages, source: room.structureUrl === "auto" ? room.setup.auto.source : room.structureUrl },
+    stored,
+    (screen, kind, v) => `/api/ideas/shot?c=${card.id}&s=${encodeURIComponent(screen)}&k=${kind}&v=${v}`,
+    members,
+  );
 }
 
 async function roundBrief(cardId: string, now: number): Promise<{ title: string; status: Round["status"] } | null> {
@@ -487,6 +522,7 @@ async function handlePOST(request: NextRequest) {
     }
     const names = await namesOf([card.creator, ...cardMembers(card), ...room.timeline.flatMap((e) => (e.account ? [e.account] : []))]);
     const contributions = contributionsOf(room.timeline);
+    const [structure, intro] = await Promise.all([readStructure(card.id), readIntro(card.id)]);
     return jsonWithCors(request, {
       card: cardView(card, me, names, now),
       timeline: room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? "알 수 없음") : null })).reverse(),
@@ -495,7 +531,8 @@ async function handlePOST(request: NextRequest) {
       demoUrl: room.demoUrl,
       meeting: await liveMeetingOf(card.id),
       round: await roundBrief(card.id, now),
-      screens: publicScreens(room, await readStructure(card.id)),
+      screens: publicScreens(room, structure),
+      intro: introOf(card, room, structure, intro, false),
       updates: room.timeline
         .filter((e) => e.kind === "merge" || e.kind === "decision" || e.kind === "note")
         .slice(-10)
@@ -512,6 +549,18 @@ async function handlePOST(request: NextRequest) {
     return jsonWithCors(request, { ok: true });
   }
 
+  if (action === "credits.get" || action === "credits.topup" || action === "credits.cancel") {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    if (!cardMembers(card).includes(me)) return bad(request, "NOT_MEMBER", 403);
+    if (action === "credits.topup") {
+      const made = await requestTopUp(card.id, Number(body.pack), me);
+      if (!made.ok) return bad(request, made.error, made.error === "DEPOSIT_OFF" ? 503 : made.error === "BAD_PACK" ? 400 : 409);
+    }
+    if (action === "credits.cancel" && !(await cancelTopUp(card.id, str(body.deposit)))) return bad(request, "NOT_FOUND", 404);
+    return jsonWithCors(request, await creditsUsage(card.id, Date.now()));
+  }
+
   if (action.startsWith("req.")) {
     const card = await readCard(str(body.id));
     if (!card) return bad(request, "NOT_FOUND", 404);
@@ -523,7 +572,8 @@ async function handlePOST(request: NextRequest) {
     const reply = async () => {
       const list = await ranked();
       const names = await namesOf(list.flatMap((r) => (r.request.taker ? [r.request.taker] : [])));
-      return jsonWithCors(request, { requests: list.map((r) => requestView(r, me, names)), canManage, canTake, aiReady: canManage && ideasAiReady() });
+      const aiReady = canManage && ideasAiReady();
+      return jsonWithCors(request, { requests: list.map((r) => requestView(r, me, names)), canManage, canTake, aiReady, credits: aiReady ? await creditsView(card.id) : null });
     };
     const after = async (result: { ok: true } | { ok: false; error: string }) => (result.ok ? reply() : bad(request, result.error, statusOf(result.error)));
 
@@ -564,11 +614,11 @@ async function handlePOST(request: NextRequest) {
     if (action === "req.suggest") {
       const open = (await ranked()).filter((r) => r.request.status === "open").map((r) => r.request).slice(0, 60);
       if (open.length < 2) return jsonWithCors(request, { groups: [] });
-      const reply = await askText(groupPrompt(card.title, open));
-      if (!reply.ok) return bad(request, reply.error === "AI_NOT_SET" ? "IDEAS_AI_OFF" : "IDEAS_AI_FAILED", 503);
+      const reply = await askWithCredits(card.id, "group", groupPrompt(card.title, open));
+      if (!reply.ok) return bad(request, reply.error, reply.error === "CREDITS_SHORT" ? 402 : 503);
       const text = new Map(open.map((r) => [r.id, r.text]));
       const groups = parseGroups(reply.text, open).map((g) => ({ into: { id: g.into, text: text.get(g.into) ?? "" }, items: g.ids.map((id) => ({ id, text: text.get(id) ?? "" })) }));
-      return jsonWithCors(request, { groups });
+      return jsonWithCors(request, { groups, credits: await creditsView(card.id) });
     }
     if (action === "req.merge") return after(await mergeRequest(card.id, reqId, str(body.into)));
     if (action === "req.pin") return after(await pinRequest(card.id, reqId, body.on !== false));
@@ -584,19 +634,33 @@ async function handlePOST(request: NextRequest) {
       const since = Number(body.since) || 0;
       const all = await readChat(card.id);
       const shown = all.filter((m) => m.at > since && (isHost || !m.hidden));
-      const names = await namesOf(shown.map((m) => m.author));
+      const top = topAgreed(all);
+      const names = await namesOf([...shown, ...top].map((m) => m.author));
+      const viewOf = (m: (typeof all)[number]) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId });
       return jsonWithCors(request, {
-        messages: shown.map((m) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId })),
+        messages: shown.map(viewOf),
         hiddenIds: all.filter((m) => m.hidden).map((m) => m.id),
         isHost,
         meeting: await liveMeetingOf(card.id),
+        likes: Object.fromEntries(all.filter((m) => (m.likes?.length ?? 0) > 0).map((m) => [m.id, m.likes!.length])),
+        liked: all.filter((m) => m.likes?.includes(me)).map((m) => m.id),
+        top: top.map((m) => ({ ...viewOf(m), likes: m.likes?.length ?? 0 })),
+        stage: await readStage(card.id),
       });
     }
     if (action === "chat.say") {
       const result = await sayInChat(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, isHost, now);
       return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
     }
+    if (action === "chat.like") {
+      const result = await likeChat(card.id, str(body.msgId), me);
+      return result.ok ? jsonWithCors(request, { on: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
     if (!isHost) return bad(request, "NOT_MEMBER", 403);
+    if (action === "chat.stage") {
+      const result = await setStage(card.id, body.screen);
+      return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
+    }
     const msg = (await readChat(card.id)).find((m) => m.id === str(body.msgId));
     if (!msg) return bad(request, "NOT_FOUND", 404);
     if (action === "chat.hide") {
@@ -641,6 +705,7 @@ async function handlePOST(request: NextRequest) {
         hiddenIds: (meeting?.messages ?? []).filter((m) => m.hidden).map((m) => m.id),
         isHost,
         aiReady: isHost && ideasAiReady(),
+        credits: isHost && ideasAiReady() ? await creditsView(card.id) : null,
         records,
         previews: room ? room.prs.filter((p) => p.preview && p.state === "open").map((p) => ({ label: `#${p.number} ${p.title}`, url: p.preview! })) : [],
       });
@@ -682,8 +747,8 @@ async function handlePOST(request: NextRequest) {
     if (action === "meet.draft") {
       const { lines, ids } = transcriptOf(meeting, true);
       if (ids.length === 0) return done(await setDrafts(card.id, []));
-      const reply = await askText(draftPrompt(meeting.title, lines));
-      if (!reply.ok) return bad(request, reply.error === "AI_NOT_SET" ? "IDEAS_AI_OFF" : "IDEAS_AI_FAILED", 503);
+      const reply = await askWithCredits(card.id, "draft", draftPrompt(meeting.title, lines));
+      if (!reply.ok) return bad(request, reply.error, reply.error === "CREDITS_SHORT" ? 402 : 503);
       return done(await setDrafts(card.id, parseDrafts(reply.text, ids, () => randomBytes(6).toString("hex"))));
     }
     if (action === "meet.draft.accept" || action === "meet.draft.drop") {
@@ -700,7 +765,8 @@ async function handlePOST(request: NextRequest) {
       let summary = str(body.summary).trim();
       if (!summary && ideasAiReady()) {
         const texts = new Map((await listRequests(card.id)).map((r) => [r.id, r.text]));
-        const reply = await askText(summaryPrompt(meeting.title, transcriptOf(meeting, false).lines, meeting.requests.map((id) => texts.get(id) ?? "").filter(Boolean)), 800);
+        // 크레딧이 모자라거나 AI가 실패하면 요약 없이 끝낸다(나중에 손으로 적을 수 있음).
+        const reply = await askWithCredits(card.id, "summary", summaryPrompt(meeting.title, transcriptOf(meeting, false).lines, meeting.requests.map((id) => texts.get(id) ?? "").filter(Boolean)), 800);
         if (reply.ok) summary = reply.text.trim();
       }
       const result = await closeMeeting(card.id, summary, now);
@@ -787,7 +853,7 @@ async function handlePOST(request: NextRequest) {
       result.ok ? jsonWithCors(request, out(result.value as never)) : bad(request, result.error, statusOf(result.error));
 
     if (action === "room.get") {
-      const [room, messages, cached, config] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig()]);
+      const [room, messages, cached, config, intro] = await Promise.all([readRoom(card.id), listMessages(card.id), readStructure(card.id), currentTenantConfig(), readIntro(card.id)]);
       // 이 서비스 자신의 구조도면 이 가게에서 켜진 모듈만.
       const enabled = config.modules as Record<string, boolean>;
       const on = (id: string | null) => !id || Boolean(enabled[id]);
@@ -795,6 +861,8 @@ async function handlePOST(request: NextRequest) {
       if (room.repo && room.setup.auto.state === "") runAutoSetupLater(card.id);
       // 웹훅이 없어도 바뀐 코드가 구조도에 반영되게 — 10분에 한 번 새 커밋 확인.
       else if (room.repo && room.structureUrl === "auto" && syncCheckDue(room.setup.auto, Date.now())) runAutoSyncLater(card.id);
+      // 진단 전에 자동 준비가 끝난 방 — 진단만 한 번.
+      else if (room.repo && room.setup.auto.state !== "running" && !room.setup.launch) runDiagnoseLater(card.id);
       const structure = cached
         ? room.structureUrl === "self"
           ? { ...cached, features: cached.features.filter((f) => on(f.id)), screens: (cached.screens ?? []).filter((s) => on(s.feature)) }
@@ -815,6 +883,8 @@ async function handlePOST(request: NextRequest) {
         messages: messages.slice(-100).map((m) => ({ ...m, name: names.get(m.author) ?? "알 수 없음", own: m.author === me })),
         codeowners: codeownersText(card.roles, room as Room, card.creator),
         structure,
+        intro: introOf(card, room, structure, intro, true),
+        shotsUrl: `${origin}/api/ideas/shot?t=${encodeURIComponent(tenantId)}&card=${card.id}`,
         me,
       });
     }
@@ -839,6 +909,50 @@ async function handlePOST(request: NextRequest) {
       return done(await updateTask(card.id, str(body.taskId), { status: body.status, assignee: body.assignee, area: body.area }, me, now));
     }
     if (action === "room.task.remove") return done(await removeTask(card.id, str(body.taskId)));
+    if (action.startsWith("room.cmd.")) {
+      const room = await readRoom(card.id);
+      const taskView = (t: RoomTask, names: Map<string, string>) => ({ ...t, agent: t.agent ?? false, from: t.from ?? "", issue: t.issue ?? null, branch: branchFor(t), assigneeName: t.assignee ? (names.get(t.assignee) ?? "알 수 없음") : null });
+      const issueUrlOf = (t: RoomTask, text: string) => {
+        if (!t.agent || !room.repo || t.issue) return "";
+        const issue = commandIssue({ project: card.title, task: t, text });
+        return githubLinks(room.repo).issue(issue.title, issue.body);
+      };
+      if (action === "room.cmd.add") {
+        const assignee = str(body.assignee);
+        if (assignee && !members.includes(assignee)) return bad(request, "NOT_MEMBER", 403);
+        const made = await addCommand(card.id, me, { title: body.title, text: body.text, from: body.from, agent: body.agent === true, area: str(body.area), assignee }, now);
+        if (!made.ok) return bad(request, made.error, statusOf(made.error));
+        const names = await namesOf([me]);
+        return jsonWithCors(request, { task: taskView(made.value, names), issueUrl: issueUrlOf(made.value, str(body.text)) });
+      }
+      const task = room.tasks.find((t) => t.id === str(body.taskId));
+      if (!task) return bad(request, "NOT_FOUND", 404);
+      if (action === "room.cmd.get") {
+        const items = await listThread(card.id, task.id);
+        const names = await namesOf([...items.map((i) => i.author).filter(Boolean), ...(task.assignee ? [task.assignee] : [])]);
+        const first = items.find((i) => i.kind === "say");
+        return jsonWithCors(request, {
+          task: taskView(task, names),
+          items: items.map((i) => ({ ...i, name: i.author ? (names.get(i.author) ?? "알 수 없음") : i.login, own: i.author === me })),
+          issueUrl: issueUrlOf(task, first?.text ?? task.title),
+          commentUrl: task.issue ? `${task.issue.url}#new_comment_field` : "",
+        });
+      }
+      if (action === "room.cmd.say") {
+        const text = cleanCommand(body.text);
+        if (!text.ok) return bad(request, text.error);
+        const toAgent = body.agent === true && Boolean(task.agent);
+        const item = await addThreadItem(card.id, task.id, { kind: "say", author: me, login: "", text: text.value, at: now, toAgent });
+        notifyLater(members, { body: `${card.title} · ${task.title} · ${text.value.slice(0, 50)}`, tag: `ideas-cmd-${task.id}` }, me);
+        return jsonWithCors(request, { item: { ...item, name: (await namesOf([me])).get(me) ?? "", own: true }, ...(toAgent && task.issue ? { copy: `@claude ${text.value}`, open: `${task.issue.url}#new_comment_field` } : {}) });
+      }
+      if (action === "room.cmd.share") {
+        await addTimeline(card.id, { kind: "note", text: `반영 · ${task.title}`, account: task.assignee ?? me, at: now });
+        await addThreadItem(card.id, task.id, { kind: "event", author: "", login: "", text: "공개회의실에 올림", at: now });
+        return jsonWithCors(request, { ok: true });
+      }
+      return bad(request, "UNKNOWN_ACTION");
+    }
     if (action === "room.decide") return done(await addDecision(card.id, me, body.text, now));
     if (action === "room.link.add") return done(await addLink(card.id, body));
     if (action === "room.link.remove") return done(await removeLink(card.id, str(body.linkId)));
@@ -860,6 +974,12 @@ async function handlePOST(request: NextRequest) {
       runAutoSetupLater(card.id, body.rebuild === true);
       return jsonWithCors(request, { ok: true });
     }
+    if (action === "room.launch") {
+      const room = await readRoom(card.id);
+      if (!room.repo) return bad(request, "NO_REPO");
+      runDiagnoseLater(card.id);
+      return jsonWithCors(request, { ok: true });
+    }
     if (action === "room.rotate") return done(await rotateSecret(card.id));
     if (action === "room.structure.url") {
       const saved = await setStructureUrl(card.id, body.url);
@@ -867,6 +987,25 @@ async function handlePOST(request: NextRequest) {
       return done(await refreshStructure(card.id, request.nextUrl.origin, now), (structure) => ({ structure }));
     }
     if (action === "room.demo") return done(await setDemoUrl(card.id, body.url));
+    if (action === "room.intro.edit") {
+      const edit = cleanIntroEdit(body);
+      if (!edit.ok) return bad(request, edit.error, edit.error === "NOT_FOUND" ? 404 : 400);
+      await editIntro(card.id, edit.value, now);
+      return jsonWithCors(request, { ok: true });
+    }
+    if (action === "room.intro.shot") {
+      const screen = str(body.screen);
+      const cached = await readStructure(card.id);
+      if (!(cached?.screens ?? []).some((s) => s.id === screen)) return bad(request, "NOT_FOUND", 404);
+      if (body.image === "") {
+        await dropUserShot(card.id, screen);
+        return jsonWithCors(request, { ok: true });
+      }
+      const shot = shotFromDataUrl(body.image);
+      if (!shot) return bad(request, "BAD_IMAGE", 400);
+      await putShot(card.id, screen, "user", shot.type, shot.bytes, now);
+      return jsonWithCors(request, { ok: true, max: INTRO_LIMITS.shotBytes });
+    }
     if (action === "room.setup") return done(await setSetup(card.id, body));
     if (action === "room.web") {
       if (card.creator !== me) return bad(request, "NOT_OWNER", 403);

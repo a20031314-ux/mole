@@ -6,6 +6,7 @@ import type { RevealSettings } from "./solve";
 import type { AskGroup, AskStatus } from "./ask";
 import type { SnapRead, SnapStatus, SnapView } from "./snap";
 import type { Book, BookPart, BookSummary, Note, Reason, Result } from "./book";
+import type { WordBook, WordBookSummary, WordEntry, WordType } from "./words";
 import { clientTenant, withTenantQuery } from "@community/core/tenantClient.ts";
 import type { StudentAttendance } from "../record/client";
 
@@ -61,8 +62,17 @@ export const learnApi = {
   removeBook: (id: string) => call<{ ok: true }>("book.remove", { id }),
   bookBoard: (id: string, classId: string) => call<BookBoard>("book.board", { id, classId }),
   readAnswers: (parts: Pick<BookPart, "id" | "name" | "from" | "to">[], image: string) => call<{ read: AnswerRead }>("book.answers", { parts, image }),
+  wordBooks: () => call<{ books: WordBookSummary[] }>("words"),
+  wordBook: (id: string) => call<{ book: WordBook }>("word.get", { id }),
+  previewWords: (text: string) => call<WordPreview>("word.preview", { text }),
+  saveWordBook: (book: WordBookInput) => call<{ book: WordBook }>("word.save", { book }),
+  removeWordBook: (id: string) => call<{ ok: true }>("word.remove", { id }),
+  wordTest: (input: WordTestRequest) => call<{ sheets: Sheet[]; skipped: number }>("word.test", input),
 };
 
+export type WordPreview = { units: { name: string; words: WordEntry[] }[]; errors: { line: number; text: string }[] };
+export type WordBookInput = { id?: string; title: string; classIds: string[]; units: { id?: string; name: string; words: { w: string; m: string }[] }[] };
+export type WordTestRequest = { book: string; units: string[]; types: WordType[]; count: number; classId: string; mode: "common" | "each" | "wrong"; title?: string };
 export type BookBoard = { book: Book; rows: { student: string; name: string; summary: BookSummary; review: string[]; count: number; reasons: { reason: Reason; count: number }[] }[]; missed: { key: string; label: string; count: number }[]; reasons: { reason: Reason; count: number }[] };
 export type AnswerRead = { answers: Record<string, string>; newParts: { name: string; from: number; to: number; answers: Record<number, string> }[]; count: number };
 export type BookCard = { id: string; title: string; summary: BookSummary };

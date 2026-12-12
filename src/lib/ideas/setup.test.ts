@@ -38,10 +38,20 @@ test("운영 배포: Vercel environment Production 또는 production_environment
 });
 
 test("저장소에 넣을 글: 워크플로에 모델·키, AGENTS.md에 영역 경로", () => {
-  const yml = agentWorkflow("claude-opus-5-5");
+  const yml = agentWorkflow("claude-opus-5-5", "api");
   assert.ok(yml.includes("anthropics/claude-code-action@v1"));
   assert.ok(yml.includes("--model claude-opus-5-5"));
+  assert.ok(yml.includes("anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}"));
+  // 기본은 구독 토큰(claude setup-token)
+  const sub = agentWorkflow("claude-sonnet-5-5");
+  assert.ok(sub.includes("claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"));
+  assert.ok(!sub.includes("ANTHROPIC_API_KEY"));
+  assert.deepEqual(cleanSetupPatch({ auth: "api" }), { auth: "api" });
+  assert.deepEqual(cleanSetupPatch({ auth: "x" }), {});
   assert.ok(yml.includes("secrets.ANTHROPIC_API_KEY"));
+  // 엔진 사본은 ENGINE_TOKEN이 있을 때만 .engine/에
+  assert.ok(yml.includes("repository: a20031314-ux/appgongbang-engine"));
+  assert.ok(yml.includes("path: .engine"));
   const md = agentsMd({ title: "학식 혼잡도", problem: "줄이 너무 길다", roles: [{ id: "fe", name: "프론트" }, { id: "be", name: "서버" }], paths: { fe: ["/src/app/"] } });
   assert.ok(md.startsWith("# 학식 혼잡도"));
   assert.ok(md.includes("- 프론트: /src/app/"));

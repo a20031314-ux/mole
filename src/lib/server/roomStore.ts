@@ -13,9 +13,13 @@ import {
   cleanScreens,
   cleanStructure,
   cleanStructureUrl,
+  cleanCommand,
   cleanTaskTitle,
   emptyRoom,
+  isAgentLogin,
   taskForBranch,
+  taskForIssueBody,
+  type ThreadItem,
   type Clean,
   type PullRequestRow,
   type Room,
@@ -35,6 +39,7 @@ import { cleanSetupPatch, emptyAuto, isProductionDeploy } from "../ideas/setup.t
  *   ideas:v1:msgs:<카드>   대화[](최근 500개)
  *   ideas:v1:struct:<카드> 가져온 구조도 { at, features, screens } (원본 주소는 방의 structureUrl)
  *   ideas:v1:web           웹에 공개한 카드(정렬 집합, 점수 = 켠 시각)
+ *   ideas:v1:thread:<카드>:<할 일>  명령 스레드 ThreadItem[](최근 200개)
  *
  * 방은 처음 읽을 때 만든다(웹훅 비밀 값도 그때).
  */
@@ -141,6 +146,64 @@ export function removeTask(cardId: string, id: string) {
   return update(cardId, (room) => ({ ok: true, value: { ...room, tasks: room.tasks.filter((t) => t.id !== id) } }));
 }
 
+// ── 명령 스레드 ──
+
+const threadKey = (cardId: string, taskId: string) => `ideas:v1:thread:${cardId}:${taskId}`;
+
+export async function listThread(cardId: string, taskId: string): Promise<ThreadItem[]> {
+  return (await kvGetJson<ThreadItem[]>(threadKey(cardId, taskId))) ?? [];
+}
+
+/** 스레드에 한 줄. commentId가 같은 줄이 있으면 그 줄을 바꾼다(에이전트 진행 댓글이 고쳐질 때). */
+export async function addThreadItem(cardId: string, taskId: string, item: Omit<ThreadItem, "id">): Promise<ThreadItem> {
+  const list = await listThread(cardId, taskId);
+  const text = item.text.slice(0, ROOM_LIMITS.threadText);
+  const old = item.commentId ? list.find((i) => i.commentId === item.commentId) : undefined;
+  const row: ThreadItem = old ? { ...old, text, at: item.at } : { id: newId(), ...item, text };
+  const next = old ? list.map((i) => (i.id === old.id ? row : i)) : [...list, row];
+  await kvSetJson(threadKey(cardId, taskId), next.slice(-ROOM_LIMITS.thread));
+  return row;
+}
+
+/**
+ * 명령 = 할 일 + 스레드. 첫 지시가 스레드 첫 줄. agent면 @claude에게 맡기는 명령(스레드에서 GitHub 이슈로 보냄).
+ * 제목이 없으면 지시 첫 줄.
+ */
+export async function addCommand(
+  cardId: string,
+  by: string,
+  input: { title?: unknown; text: unknown; from?: unknown; agent?: unknown; area?: unknown; assignee?: unknown },
+  now = Date.now(),
+): Promise<Clean<RoomTask>> {
+  const text = cleanCommand(input.text);
+  if (!text.ok) return text;
+  const title = cleanTaskTitle(typeof input.title === "string" && input.title.trim() ? input.title : text.value.split("\n")[0]);
+  if (!title.ok) return title;
+  const agent = input.agent === true;
+  let made: RoomTask | null = null;
+  const saved = await update(cardId, (room) => {
+    if (room.tasks.length >= ROOM_LIMITS.tasks) return { ok: false, error: "TOO_MANY" };
+    made = {
+      id: newId(),
+      title: title.value,
+      area: typeof input.area === "string" ? input.area : "",
+      assignee: agent ? null : typeof input.assignee === "string" && input.assignee ? input.assignee : by,
+      status: "todo",
+      pr: null,
+      at: now,
+      doneAt: null,
+      agent,
+      from: typeof input.from === "string" ? input.from.trim().slice(0, ROOM_LIMITS.message) : "",
+      issue: null,
+    };
+    return { ok: true, value: { ...room, tasks: [...room.tasks, made] } };
+  });
+  if (!saved.ok || !made) return saved.ok ? { ok: false, error: "NOT_FOUND" } : saved;
+  const task: RoomTask = made;
+  await addThreadItem(cardId, task.id, { kind: "say", author: by, login: "", text: text.value, at: now, toAgent: agent });
+  return { ok: true, value: task };
+}
+
 // ── 결정·링크 ──
 
 export function addDecision(cardId: string, author: string, text: unknown, now = Date.now()) {
@@ -225,6 +288,11 @@ type PullRequestEvent = {
   repository?: { full_name?: string };
   pull_request?: { number?: number; title?: string; html_url?: string; merged?: boolean; user?: { login?: string }; head?: { ref?: string } };
 };
+type IssueEvent = {
+  action?: string;
+  issue?: { number?: number; html_url?: string; body?: string | null; state?: string; pull_request?: unknown };
+  comment?: { id?: number; body?: string | null; html_url?: string; user?: { login?: string } };
+};
 type DeploymentStatusEvent = {
   repository?: { full_name?: string };
   deployment_status?: { state?: string; environment_url?: string; target_url?: string; environment?: string };
@@ -235,6 +303,9 @@ type DeploymentStatusEvent = {
  * 웹훅 하나 반영. 저장소가 방에 적힌 것과 다르면 무시.
  * - pull_request: 열림·고침 → PR 목록, 브랜치 t/<id6>…면 그 할 일에 PR을 붙이고 진행 중으로. 합쳐짐 → 할 일 끝냄 + 타임라인(GitHub 아이디로 멤버를 찾음)
  * - deployment_status(success): 그 브랜치 PR의 미리보기 주소. 운영(Production) 배포이고 데모 주소가 비었으면 데모 주소로
+ * - issues: 본문에 명령 표시(<!-- mole-task:… -->)가 있으면 그 명령에 이슈를 잇고 진행 중으로. 닫힘도 반영
+ * - issue_comment: 명령 이슈(또는 명령 PR)의 댓글 → 그 명령 스레드(…[bot]은 에이전트, 고쳐지면 같은 줄을 바꿈)
+ * - 명령에 붙은 PR 열림·합쳐짐·미리보기도 그 스레드에 한 줄
  * - ping 포함 어떤 이벤트든 처음 받으면 시작 단계 ②(저장소 연결) 확인 시각(setup.hookAt)
  */
 export async function applyGithubEvent(cardId: string, event: string, body: unknown, now = Date.now()): Promise<{ applied: boolean }> {
@@ -247,6 +318,54 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
   if (event === "ping") {
     if (room !== stored) await writeRoom(room);
     return { applied: room !== stored };
+  }
+
+  if (event === "issues") {
+    const { action, issue } = body as IssueEvent;
+    if (!issue || typeof issue.number !== "number") return writeIf(room, stored);
+    const marked = taskForIssueBody(room.tasks, String(issue.body ?? ""));
+    const task = marked ?? room.tasks.find((t) => t.issue?.number === issue.number) ?? null;
+    if (!task) return writeIf(room, stored);
+    const state = issue.state === "closed" ? "closed" : "open";
+    const fresh = !task.issue;
+    const next: Room = {
+      ...room,
+      tasks: room.tasks.map((t) =>
+        t.id === task.id ? { ...t, issue: { number: issue.number!, url: String(issue.html_url ?? ""), state }, status: t.status === "todo" && state === "open" ? "doing" : t.status } : t,
+      ),
+    };
+    await writeRoom(next);
+    if (fresh || action === "closed" || action === "reopened") {
+      const text = fresh ? `이슈 #${issue.number} 열림` : action === "closed" ? `이슈 #${issue.number} 닫힘` : `이슈 #${issue.number} 다시 열림`;
+      await addThreadItem(cardId, task.id, { kind: "event", author: "", login: "", text, at: now, url: String(issue.html_url ?? "") });
+    }
+    return { applied: true };
+  }
+
+  if (event === "issue_comment") {
+    const { action, issue, comment } = body as IssueEvent;
+    if (!issue || !comment || typeof issue.number !== "number" || (action !== "created" && action !== "edited")) return writeIf(room, stored);
+    const pr = issue.pull_request ? room.prs.find((p) => p.number === issue.number) : undefined;
+    const task = pr ? taskForBranch(room.tasks, pr.branch) : (room.tasks.find((t) => t.issue?.number === issue.number) ?? null);
+    if (!task) return writeIf(room, stored);
+    const login = String(comment.user?.login ?? "");
+    const text = String(comment.body ?? "").trim();
+    // 방에서 보낸 추가 명령이 GitHub에 붙은 것이면 같은 글이 스레드에 이미 있다 — 사람 댓글 중 그대로 겹치는 건 건너뛴다.
+    if (!isAgentLogin(login) && action === "created") {
+      const items = await listThread(cardId, task.id);
+      if (items.some((i) => i.kind === "say" && i.toAgent && `@claude ${i.text}`.trim() === text)) return writeIf(room, stored);
+    }
+    if (room !== stored) await writeRoom(room);
+    await addThreadItem(cardId, task.id, {
+      kind: isAgentLogin(login) ? "agent" : "github",
+      author: "",
+      login,
+      text,
+      at: now,
+      url: String(comment.html_url ?? ""),
+      commentId: typeof comment.id === "number" ? comment.id : undefined,
+    });
+    return { applied: true };
   }
 
   if (event === "pull_request") {
@@ -279,6 +398,10 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
     }
     if (merged && old?.state !== "merged") next = pushTimeline(next, { kind: "merge", text: row.title, account, at: now });
     await writeRoom(next);
+    if (task && (!old || old.state !== state)) {
+      const text = merged ? `PR #${row.number} 합쳐짐` : state === "closed" ? `PR #${row.number} 닫힘` : `PR #${row.number} 열림 · ${row.title}`;
+      await addThreadItem(cardId, task.id, { kind: "event", author: "", login: row.login, text, at: now, url: row.url });
+    }
     return { applied: true };
   }
 
@@ -300,6 +423,11 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
       tasks: room.tasks.map((t) => (t.pr && room.prs.some((p) => p.number === t.pr!.number && p.branch === ref) ? { ...t, pr: { ...t.pr, preview: url } } : t)),
     };
     await writeRoom(next);
+    for (const t of room.tasks) {
+      if (t.pr && t.pr.preview !== url && room.prs.some((p) => p.number === t.pr!.number && p.branch === ref)) {
+        await addThreadItem(cardId, t.id, { kind: "event", author: "", login: "", text: "미리보기 준비됨", at: now, url });
+      }
+    }
     return { applied: true };
   }
 
@@ -307,7 +435,13 @@ export async function applyGithubEvent(cardId: string, event: string, body: unkn
   return { applied: false };
 }
 
-/** 시작 단계 설정(에이전트·모델·접기). 모르는 값은 무시. */
+/** 바뀐 게 있을 때만 쓰고 "반영 안 함"으로 끝낸다(시작 단계 hookAt만 바뀐 경우 포함). */
+async function writeIf(room: Room, stored: Room): Promise<{ applied: boolean }> {
+  if (room !== stored) await writeRoom(room);
+  return { applied: false };
+}
+
+/** 시작 단계 설정(에이전트·모델·인증·접기). 모르는 값은 무시. */
 export function setSetup(cardId: string, input: Record<string, unknown>) {
   return update(cardId, (room) => ({ ok: true, value: { ...room, setup: { ...room.setup, ...cleanSetupPatch(input) } } }));
 }

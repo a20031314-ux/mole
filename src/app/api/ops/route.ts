@@ -10,6 +10,7 @@ import { billingConfigured, publicBilling, readBilling, setMonthlyPrice } from "
 import { readUsage } from "@community/core/server/usageStore.ts";
 import { applyVault, keyStates, noteKeyCheck, removeVaultKey, saveVaultKey, vaultReady } from "@community/core/server/keyVault.ts";
 import { checkKey, checkRecord } from "@community/core/server/keyCheck.ts";
+import { cancelDeposit, confirmDeposit, dismissStray, openDeposits, strayDeposits } from "@community/core/server/depositStore.ts";
 import { MODULE_DEFAULTS, MODULES } from "@/lib/modules";
 import { ALL_KEYS } from "@/lib/keys/registry";
 import { modulesInUse, sheetRows } from "@/lib/keys/sheet";
@@ -41,6 +42,11 @@ export const dynamic = "force-dynamic";
  *   keys.save { name, value }                → 형식 검사 → 실제 확인(있으면) → 금고에 암호화 저장(core/server/keyVault.ts)
  *   keys.check { name }                      → 지금 쓰는 값(환경 변수 또는 금고)으로 다시 확인
  *   keys.remove { name }                     → 금고에서 지움(환경 변수는 못 지움)
+ *
+ *   deposits                                 → { open, stray, account, hook }   무통장입금 충전(core/server/depositStore.ts): 열린 신청·안 맞은 입금·통장 설정·자동 확인 켜짐
+ *   deposits.confirm { id }                  → 입금 확인 → 그 가게 지갑에 크레딧(한 번만, 기한 지난 신청도 됨)
+ *   deposits.cancel { id }                   → 신청 취소
+ *   deposits.dismiss { at, raw }             → 안 맞은 입금 한 줄 지우기
  */
 async function OPTIONS(request: NextRequest) {
   return corsPreflightResponse(request);
@@ -174,6 +180,25 @@ async function POST(request: NextRequest) {
     }
     if (action === "payKeys.remove") await removePayKeys(body.id);
     return jsonWithCors(request, { keys: await payKeysStatus(body.id) });
+  }
+
+  // 무통장입금 충전. 돈은 서비스 주인 통장 하나로 들어오므로 가게를 가리지 않는다.
+  if (action.startsWith("deposits")) {
+    if (action === "deposits.confirm") {
+      const done = await confirmDeposit(String(body.id ?? ""), "ops");
+      if (!done.ok) return bad(request, done.error, done.error === "NOT_FOUND" ? 404 : 409);
+    } else if (action === "deposits.cancel") {
+      if (!(await cancelDeposit(String(body.id ?? "")))) return bad(request, "NOT_FOUND", 404);
+    } else if (action === "deposits.dismiss") {
+      await dismissStray(Number(body.at), String(body.raw ?? ""));
+    } else if (action !== "deposits") return bad(request, "Unknown action");
+    const [open, stray] = await Promise.all([openDeposits(), strayDeposits()]);
+    return jsonWithCors(request, {
+      open,
+      stray,
+      account: process.env.DEPOSIT_ACCOUNT?.trim() ?? "",
+      hook: Boolean(process.env.DEPOSIT_HOOK_KEY?.trim()),
+    });
   }
 
   // 키 시트. 값은 응답·로그에 싣지 않는다.

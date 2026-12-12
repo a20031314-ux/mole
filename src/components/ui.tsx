@@ -112,6 +112,23 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 
 const MESSAGES: Record<string, string> = {
   NETWORK: "서버에 닿지 않아요. 연결을 확인하고 다시 눌러 주세요.",
+  BAD_CLAUDE_KEY: "Claude 키 형식이 아니에요(sk-ant-api… 또는 sk-ant-oat…).",
+  NEED_CLAUDE_KEY: "Claude 키를 넣어 주세요.",
+  BAD_GITHUB_TOKEN: "GitHub 토큰 형식이 아니에요(ghp_… 또는 github_pat_…).",
+  NEED_GITHUB_TOKEN: "이 저장소에 쓸 GitHub 토큰을 넣어 주세요.",
+  NO_GITHUB_ACCESS: "이 토큰으로는 저장소에 쓸 수 없어요.",
+  BAD_REPO: "저장소는 owner/name 모양으로 적어 주세요.",
+  HOSTING_OFF: "지금은 mole에 저장소를 만들 수 없어요. 내 GitHub 저장소로 이어 주세요.",
+  REPO_CREATE_FAILED: "저장소를 만들지 못했어요. 다시 눌러 주세요.",
+  RUNNER_OFF: "이 서버에서는 작업 공간을 켤 수 없어요.",
+  AGENT_KEYS_OFF: "키를 맡아 둘 열쇠(AGENT_KEYS_SECRET)가 서버에 없어요.",
+  AGENT_BUSY: "에이전트가 아직 일하는 중이에요.",
+  TOO_MANY_TURNS: "오늘 보낼 수 있는 만큼 보냈어요.",
+  NOT_CONNECTED: "먼저 연결해 주세요.",
+  NOTHING_TO_PR: "아직 올릴 변경이 없어요.",
+  PR_FAILED: "PR을 만들지 못했어요.",
+  TRANSFER_FAILED: "넘기지 못했어요. GitHub 아이디를 확인해 주세요.",
+  BAD_LOGIN: "GitHub 아이디를 확인해 주세요.",
   SIGNED_OUT: "다시 로그인해 주세요.",
   SUSPENDED: "운영 정책으로 이용이 잠시 멈춰 있어요.",
   UNVERIFIED: "본인인증을 마치면 이용할 수 있어요.",
@@ -129,6 +146,11 @@ const MESSAGES: Record<string, string> = {
   USERNAME_INVALID: "아이디는 영문·숫자 4~20자예요.",
   PASSWORD_WEAK: "비밀번호는 8자 이상이에요.",
   TOO_MANY_TRIES: "너무 많이 시도했어요. 잠시 뒤 다시 해 주세요.",
+  TOO_MANY_OPEN: "입금 기다리는 신청이 너무 많아요. 먼저 입금하거나 취소해 주세요.",
+  DEPOSIT_BUSY: "지금은 충전 신청이 밀려 있어요. 잠시 뒤 다시 해 주세요.",
+  DEPOSIT_OFF: "충전 신청이 꺼져 있어요.",
+  BAD_PACK: "충전 상품을 다시 골라 주세요.",
+  ALREADY_PAID: "이미 입금 확인한 신청이에요.",
   INVALID_EMAIL: "이메일 주소를 확인해 주세요.",
   WRONG_CODE: "코드가 맞지 않아요.",
   CODE_EXPIRED: "코드가 만료됐어요. 다시 받아 주세요.",
@@ -136,6 +158,19 @@ const MESSAGES: Record<string, string> = {
   SEND_FAILED: "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.",
   GOOGLE_FAILED: "Google 로그인이 되지 않았어요.",
   GOOGLE_CANCELLED: "",
+  HANDLE_INVALID: "아이디는 영문 소문자·숫자·_·. 3~20자예요.",
+  HANDLE_TAKEN: "이미 쓰는 아이디예요.",
+  PASSKEY_CANCELLED: "",
+  PASSKEY_FAILED: "지문·얼굴 확인이 되지 않았어요. 다시 눌러 주세요.",
+  PASSKEY_UNKNOWN: "이 기기의 패스키는 지워진 것이에요. 다른 방법으로 로그인해 주세요.",
+  PASSKEY_UNSUPPORTED: "이 기기에서는 지문·얼굴 로그인을 쓸 수 없어요.",
+  RECOVERY_WRONG: "복구 코드가 맞지 않아요.",
+  OAUTH_FAILED: "로그인이 되지 않았어요. 다시 해 주세요.",
+  OAUTH_EXPIRED: "시간이 지났어요. 다시 해 주세요.",
+  OAUTH_CANCELLED: "",
+  OAUTH_DISABLED: "이 로그인은 아직 준비되지 않았어요.",
+  LINKED_ELSEWHERE: "이미 다른 계정에 연결된 로그인이에요.",
+  BAD_BIRTH: "생일을 다시 골라 주세요.",
   CI_TAKEN: "이미 다른 계정에서 인증한 정보예요. 한 사람은 한 계정만 쓸 수 있어요.",
   USED: "이미 쓴 인증이에요. 다시 인증해 주세요.",
   OFF: "이 정보로는 이용할 수 없어요.",
@@ -268,6 +303,7 @@ const MESSAGES: Record<string, string> = {
   BAD_SCRIPT: "대본의 사람·참조(on·to)·시간 순서를 확인해 주세요.",
   IDEAS_AI_OFF: "AI 정리가 꺼져 있어요.",
   IDEAS_AI_FAILED: "AI 정리에 실패했어요. 다시 눌러 주세요.",
+  CREDITS_SHORT: "크레딧이 모자라요.",
   SPACE_CHANGED: "다른 멤버가 먼저 고쳤어요. 새로 불러온 뒤 다시 고쳐 주세요.",
   GEN_LIMIT: "오늘 만들기 횟수를 다 썼어요.",
   GEN_FAILED: "만들지 못했어요. 조금 다르게 말해 주세요.",
@@ -278,7 +314,6 @@ const MESSAGES: Record<string, string> = {
   EMPTY_CODE: "코드가 비어 있어요.",
   VOICE_FULL: "통화가 꽉 찼어요(8명).",
   BAD_HANDLE: "주소 이름은 영문 소문자·숫자·밑줄 3~20자예요.",
-  HANDLE_TAKEN: "이미 쓰는 주소 이름이에요.",
   CONTACT_LIMIT: "연락은 하루 3번까지예요.",
   CONTACT_OFF: "연락을 받지 않는 프로필이에요.",
   MIC_DENIED: "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요.",
@@ -318,6 +353,14 @@ const MESSAGES: Record<string, string> = {
   KEYS_SECRET_MISSING: "키 금고 열쇠(KEYS_SECRET)가 없어요. 먼저 Vercel에 넣어 주세요.",
   ENV_ONLY: "이 키는 Vercel 환경 변수로만 넣어요.",
   UNKNOWN_KEY: "없는 키예요.",
+  NAVI_AI_OFF: "AI가 꺼져 있어요.",
+  NAVI_AI_FAILED: "AI가 답하지 못했어요. 다시 눌러 주세요.",
+  NO_WORDS: "단어를 한 개 이상 넣어 주세요.",
+  TOO_MANY_WORDS: "단어장 하나에 2,000개까지예요.",
+  SAME_UNIT: "같은 이름의 단원이 있어요.",
+  NO_TYPES: "문제 유형을 하나 이상 골라 주세요.",
+  NO_UNITS: "단원을 골라 주세요.",
+  NO_WRONG: "틀린 단어가 있는 학생이 없어요.",
 };
 
 export function errorText(error: unknown): string {
@@ -429,6 +472,18 @@ export const Icon = {
   plus: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  ),
+  agree: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M7 11v9H4v-9z" />
+      <path d="M7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7" />
+    </svg>
+  ),
+  lock: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </svg>
   ),
   send: ({ className }: IconProps) => (

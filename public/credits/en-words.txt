@@ -1,0 +1,9 @@
+English word list used by the learning module (📗 단어)
+
+Word list and frequency order: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
+OpenSubtitles 2018 en_50k, licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Changes: grouped into dictionary forms, names and noise removed; ranks after 3,000 picked from the same source (not yet reviewed by native speakers).
+The adapted list is shared under the same license.
+
+Korean meanings, example sentences and their Korean translations: languagebank.
+Words: 6987 · irregular forms: 241

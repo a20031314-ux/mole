@@ -25,12 +25,19 @@ export const brand = {
   /** 로그인 끄기(손님 모드): 로그인 화면 없이 기기마다 손님 계정을 자동으로. 환경 변수 GUEST_LOGIN이 있으면 그것이 이긴다. */
   guestLogin: true,
   /** 켤 기능. 끄면 그 탭이 사라진다(서버 API는 그대로). */
+  /**
+   * 운영자 정보 — 이용약관·개인정보 처리방침(/terms·/privacy)에 보임. PG 가입 심사·스토어 등록에 필요하니 출시 전에 채운다.
+   * 비어 있는 칸은 페이지에서 빠진다.
+   */
+  legal: { operator: "", bizNo: "", contact: "", address: "" },
   features: {
     /** 아이디어·사람 찾기·프로젝트 방(요청·회의·후보 고르기). */
     ideas: true,
     /** 공동창업 프로젝트(선구매·지분·실적) — 웹에서만. pay가 필요. */
     venture: true,
     pay: true,
+    /** 이동식 에이전트 채팅 — 어느 화면에나 떠 있는 말풍선, 찾는 곳을 물으면 그 화면·칸을 열어 줌. */
+    navi: true,
     dating: false,
     meet: false,
   },

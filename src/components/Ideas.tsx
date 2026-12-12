@@ -1,10 +1,11 @@
 "use client";
 
+import { HelpButton } from "./Help";
 import { useCallback, useEffect, useState } from "react";
 import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
 import { Button, Chip, ErrorLine, Field, Icon, Sheet, inputClass } from "./ui";
-import { RoomScreen } from "./ideas/Room";
+import { RoomScreen, type Space } from "./ideas/Room";
 import { PublicScreen } from "./ideas/PublicProject";
 import { openProfile } from "./ideas/space/Profile";
 import { takePendingCard } from "@/lib/ideas/pending";
@@ -56,7 +57,7 @@ export function Ideas() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [cardFrom, setCardFrom] = useState<PostView | null | undefined>(undefined);
   // 웹 공개 페이지의 "자리 잡기"로 왔으면 그 카드부터(lib/ideas/pending.ts).
-  const [opened, setOpened] = useState<{ id: string; room: boolean } | null>(() => {
+  const [opened, setOpened] = useState<{ id: string; room: boolean; space?: Space } | null>(() => {
     const id = typeof window === "undefined" ? null : takePendingCard();
     return id ? { id, room: false } : null;
   });
@@ -120,7 +121,7 @@ export function Ideas() {
             }}
           />
         )}
-        {opened?.room && <RoomScreen key={opened.id} id={opened.id} onClose={() => setOpened(null)} onSwitch={(id) => setOpened({ id, room: true })} />}
+        {opened?.room && <RoomScreen key={`${opened.id}:${opened.space ?? ""}`} id={opened.id} space={opened.space} onClose={() => setOpened(null)} onSwitch={(id, space) => setOpened({ id, room: true, space })} />}
         {opened && !opened.room && <PublicScreen id={opened.id} onClose={() => setOpened(null)} onJoined={() => setOpened({ id: opened.id, room: true })} />}
         {cardFrom !== undefined && (
           <CardForm
@@ -160,6 +161,7 @@ export function Ideas() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
+            <HelpButton screen="ideas" />
             {view !== "skill" && view !== "time" && (
               <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-muted focus-within:border-marigold">
                 <Icon.search className="h-5 w-5 shrink-0" />

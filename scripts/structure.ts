@@ -13,7 +13,8 @@
  *
  * 화면(앱 지도 → 화면 → 요소 → 동작):
  * - 화면: App.tsx의 탭과 `tab === "id" && <컴포넌트` 대응
- * - 화면 안 구역: 그 컴포넌트가 가져오는 src/components 아래 화면 파일(깊이 3까지), 이름은 함수 머리 주석 첫 마디
+ * - 화면 안 구역: 그 컴포넌트가 가져오는 src/components 아래 화면 파일(깊이 5까지), 이름은 함수 머리 주석 첫 마디.
+ *   가져온 쪽이 parent가 되어 트리를 이룬다(여러 곳에서 가져오면 먼저 닿은 쪽). 화면을 덮는 겹(`fixed inset-`)이 있으면 하위 화면
  * - 요소 → 동작: 구역 파일이 부르는 xxxApi.메서드 → src/lib/<모듈>/client.ts에서 그 메서드가 보내는 action
  * - 캡처: public/structure/screens/<화면 id>.png가 있으면 image로(scripts/structure-shots.py)
  * - 열 주소: open = 데모 주소에 붙일 쿼리(`?tab=<화면 id>` — App.tsx가 그 탭으로 연다). 구조도에서 화면을 누르면 데모가 그 탭으로 열린다
@@ -37,7 +38,11 @@ export type StructureFeature = {
   links: StructureLink[];
   files: { kind: "screen" | "api" | "rules" | "store" | "test"; path: string }[];
 };
-export type StructurePart = { id: string; label: string; path: string; actions: string[] };
+/**
+ * 화면 안 구역. parent = 이 구역을 품은 구역 id(null = 화면 맨 위) — 구역들이 화면 아래 트리를 이룬다.
+ * kind = "screen"이면 화면을 덮고 따로 열리는 하위 화면(방·회의처럼 `fixed inset-` 겹), "part"면 화면 안 칸.
+ */
+export type StructurePart = { id: string; label: string; path: string; actions: string[]; parent: string | null; kind: "screen" | "part" };
 export type StructureScreen = { id: string; label: string; feature: string | null; image: string; open: string; parts: StructurePart[] };
 export type Structure = { version: 1; features: StructureFeature[]; screens: StructureScreen[] };
 
@@ -288,10 +293,15 @@ export function localImports(source: string, fromPath: string): { names: string[
   return out;
 }
 
+/** 화면 전체를 덮는 겹(`fixed inset-0` · `fixed inset-y-0`)을 그리는 파일 = 따로 열리는 하위 화면. */
+export function isOverlay(source: string): boolean {
+  return /className=\{?["`][^"`]*\bfixed inset-(?:0|y-0)\b/.test(source);
+}
+
 /** 파일 첫 머리 주석의 첫 마디("프로젝트 방(카드 멤버): …" → "프로젝트 방"). */
 export function partLabel(source: string, fallback: string): string {
   const doc = /\/\*\*\s*\*?\s*([^\n]*?)\s*(?:\*\/|\n)/.exec(source)?.[1] ?? "";
-  const first = doc.split(/[:(—]/)[0].replace(/\s*탭$/, "").replace(/`[^`]*`/g, "").trim();
+  const first = doc.split(/[:(—=]/)[0].replace(/\s*탭$/, "").replace(/`[^`]*`/g, "").trim();
   return first && /[가-힣]/.test(first) && first.length <= 20 ? first : fallback;
 }
 
@@ -311,16 +321,24 @@ export function buildScreens(): StructureScreen[] {
     if (!comp || !root || !exists(root.path)) return [];
     const parts: StructurePart[] = [];
     const seen = new Set<string>();
-    const walk = (path: string, depth: number) => {
-      if (seen.has(path) || depth > 3 || !exists(path)) return;
-      seen.add(path);
+    // 너비 우선: 여러 곳에서 가져오는 파일은 화면 맨 위에 가장 가까운 쪽 아래에 둔다.
+    const queue: { path: string; depth: number; parent: string | null }[] = [{ path: root.path, depth: 0, parent: null }];
+    seen.add(root.path);
+    while (queue.length) {
+      const { path, depth, parent } = queue.shift()!;
+      if (!exists(path)) continue;
       const source = read(path);
       const actions = [...new Set([...source.matchAll(/\b(\w+Api)\.(\w+)\(/g)].flatMap((m) => api[`${m[1]}.${m[2]}`] ?? []))];
       const name = path.slice(path.lastIndexOf("/") + 1, -4);
-      parts.push({ id: `${tab.id}.${name.toLowerCase()}`, label: depth === 0 ? tab.label : partLabel(source, name), path, actions });
-      for (const next of localImports(source, path)) walk(next.path, depth + 1);
-    };
-    walk(root.path, 0);
+      const id = `${tab.id}.${name.toLowerCase()}`;
+      parts.push({ id, label: depth === 0 ? tab.label : partLabel(source, name), path, actions, parent, kind: depth > 0 && isOverlay(source) ? "screen" : "part" });
+      if (depth >= 5) continue;
+      for (const next of localImports(source, path)) {
+        if (seen.has(next.path) || !exists(next.path)) continue;
+        seen.add(next.path);
+        queue.push({ path: next.path, depth: depth + 1, parent: id });
+      }
+    }
     const image = `structure/screens/${tab.id}.png`;
     return [{ id: tab.id, label: tab.label, feature: tab.feature, image: exists(`public/${image}`) ? image : "", open: `?tab=${tab.id}`, parts }];
   });
