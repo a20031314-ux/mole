@@ -78,12 +78,17 @@ test("출시 체크리스트: 진단·방 상태로 자동, 사람 계정이 필
   assert.equal(byId.login.path, "scaffold");
   assert.ok(byId.deploy.link.startsWith("https://vercel.com/new/import?s="));
   assert.equal(byId.store.by, "you");
+  // API 키: 키 패널에서 Vercel·GitHub로 확인하기 전(또는 남은 게 있으면)은 남음
+  assert.equal(byId.keys.state, "todo");
+  assert.equal(launchChecklist({ repo: "team/app", repoOk: true, demoUrl: "", hasStructure: false, diag: null, keys: { todo: 1, total: 2, known: true } }).find((i) => i.id === "keys")?.state, "todo");
+  assert.equal(launchChecklist({ repo: "team/app", repoOk: true, demoUrl: "", hasStructure: false, diag: null, keys: { todo: 0, total: 2, known: false } }).find((i) => i.id === "keys")?.state, "todo");
   const app = launchChecklist({
     repo: "team/app",
     repoOk: true,
     demoUrl: "https://a.app",
     hasStructure: true,
     diag: diagnose({ paths: ["capacitor.config.ts", "src/app/privacy/page.tsx", "src/app/login/page.tsx", "a.ts", "b.ts"], files: { "capacitor.config.ts": "appId: 'com.team.app'" }, demoUrl: "https://a.app" }),
+    keys: { todo: 0, total: 3, known: true },
   });
   assert.deepEqual(app.filter((i) => i.state === "todo").map((i) => i.id), ["pay", "store"]);
   // 결제는 선택 줄 — 없어도 진행 수에서 남은 것으로 세지 않음

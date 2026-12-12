@@ -2497,6 +2497,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/KeysPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/LaunchPane.tsx"
         },
         {
@@ -2992,6 +2996,14 @@
           ],
           "parent": "ideas.room",
           "kind": "screen"
+        },
+        {
+          "id": "ideas.keyspane",
+          "label": "방 \"만들기 › 키\"",
+          "path": "src/components/ideas/KeysPane.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
         },
         {
           "id": "ideas.launchpane",
