@@ -37,3 +37,27 @@ export async function askText(prompt: string, maxTokens = 1000): Promise<{ ok: t
     return { ok: false, error: "AI_FAILED" };
   }
 }
+
+/** 구조도 만들기처럼 긴 답 — 모델(IDEAS_STRUCT_MODEL, 기본 claude-sonnet-5-5)·출력 길이·시간을 넉넉히. */
+export async function askLong(prompt: string, maxTokens = 16000, timeoutMs = 240_000): Promise<{ ok: true; text: string } | { ok: false; error: "AI_NOT_SET" | "AI_FAILED" }> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { ok: false, error: "AI_NOT_SET" };
+  const base = (process.env.ANTHROPIC_API_BASE || "https://api.anthropic.com").replace(/\/$/, "");
+  try {
+    const res = await fetch(`${base}/v1/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: process.env.IDEAS_STRUCT_MODEL || "claude-sonnet-5-5", max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      console.error("[ideasAi]", res.status, (await res.text()).slice(0, 300));
+      return { ok: false, error: "AI_FAILED" };
+    }
+    const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+    return { ok: true, text: (body.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("") };
+  } catch (error) {
+    console.error("[ideasAi]", error);
+    return { ok: false, error: "AI_FAILED" };
+  }
+}

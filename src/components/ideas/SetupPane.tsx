@@ -22,7 +22,8 @@ import { Button, Chip, inputClass } from "../ui";
 
 /**
  * 방 시작 단계: ① 편집 환경 → ② 저장소 → ③ 데모 → ④ 구조도.
- * 끝났는지는 방 상태로 자동 확인(setup.ts) — 웹훅을 기다리는 동안은 5초마다 다시 읽는다.
+ * 끝났는지는 방 상태로 자동 확인(setup.ts). 저장소를 적으면 서버가 데모 주소·구조도를 알아서 준비(roomAuto.ts) —
+ * 그동안과 웹훅을 기다리는 동안은 5초마다 다시 읽는다. 웹훅(push → 구조도 바로 고침, PR 추적)은 저장소 칸 안 "웹훅"에 접어 둔다 — 없어도 방을 열 때 10분에 한 번 새 커밋을 확인한다.
  * 지금 단계가 펼쳐져 있고, 다른 단계도 눌러서 열 수 있다. 다 끝나면 방이 이 화면을 치운다.
  */
 
@@ -43,7 +44,9 @@ export function SetupPane({ view, busy, run, reload }: Props) {
   const doneCount = SETUP_STEPS.filter((s) => state[s]).length;
 
   // 웹훅·배포를 기다리는 동안 자동 확인.
-  const waiting = (now === "repo" && Boolean(room.repo)) || (now === "demo" && room.setup.hookAt > 0);
+  const auto = room.setup.auto;
+  // 서버가 아직 자동 준비를 시작하지 않았거나(방금 저장) 웹훅만 기다리는 동안. 도는 중(running)은 방 화면이 다시 읽는다.
+  const waiting = Boolean(room.repo) && (auto.state === "" || (now === "repo" && auto.state === "done"));
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(reload, 5000);
@@ -105,10 +108,42 @@ export function SetupPane({ view, busy, run, reload }: Props) {
 function summary(step: SetupStep, view: RoomView): string {
   const room = view.room;
   if (step === "agent") return room.setup.agent === "claude" ? `Claude · ${MODEL_LABEL[room.setup.model]}` : room.setup.agent === "none" ? "없음" : "";
-  if (step === "repo") return room.repo ? (room.setup.hookAt ? room.repo : "웹훅 기다리는 중") : "";
-  if (step === "demo") return room.demoUrl === "self" ? "이 서비스" : room.demoUrl ? host(room.demoUrl) : room.setup.hookAt ? "배포 기다리는 중" : "";
-  if (step === "structure") return view.structure ? `기능 ${view.structure.features.length} · 화면 ${view.structure.screens.length}` : "";
+  const auto = room.setup.auto;
+  const running = auto.state === "running" || (Boolean(room.repo) && auto.state === "");
+  if (step === "repo") return room.repo ? (room.setup.repoOkAt || room.setup.hookAt ? room.repo : running ? "확인 중" : auto.error === "REPO_NO_ACCESS" ? "읽을 수 없음" : "") : "";
+  if (step === "demo") return room.demoUrl === "self" ? "이 서비스" : room.demoUrl ? host(room.demoUrl) : running ? "찾는 중" : room.setup.repoOkAt ? "배포 없음" : "";
+  if (step === "structure") {
+    if (view.structure) return `기능 ${view.structure.features.length} · 화면 ${view.structure.screens.length}`;
+    return running ? "만드는 중" : auto.state === "failed" ? (AUTO_ERROR[auto.error] ?? "실패") : "";
+  }
   return "";
+}
+
+const AUTO_ERROR: Record<string, string> = {
+  REPO_NO_ACCESS: "저장소를 읽을 수 없음",
+  AI_NOT_SET: "AI 키 없음",
+  AI_LIMIT: "오늘 만들기 한도 다 씀",
+  AI_FAILED: "만들기 실패",
+  STRUCTURE_EMPTY: "읽을 코드 없음",
+};
+
+/** 자동 준비 상태 한 줄 + 다시 버튼. */
+function AutoLine({ view, busy, run, rebuild = false }: StepProps & { rebuild?: boolean }) {
+  const auto = view.room.setup.auto;
+  if (!view.room.repo) return null;
+  const running = auto.state === "running" || auto.state === "";
+  return (
+    <div className="flex items-center gap-3 text-[13px]">
+      <span className={`flex-1 ${auto.state === "failed" ? "text-ink" : "text-muted"}`}>
+        {running ? (rebuild ? "구조도 만드는 중" : "저장소 읽는 중") : auto.state === "failed" ? (AUTO_ERROR[auto.error] ?? "실패") : auto.source === "ai" && rebuild ? "AI가 코드로 만든 구조도" : auto.source === "code" && rebuild ? "코드 구조에서 뽑은 구조도" : auto.source === "file" && rebuild ? "저장소의 structure.json" : ""}
+      </span>
+      {!running && (
+        <button className="h-9 shrink-0 text-marigold disabled:opacity-40" disabled={busy} onClick={() => run(() => roomApi.auto(view.card.id, rebuild))}>
+          {rebuild && view.structure ? "다시 만들기" : "다시"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 function host(url: string): string {
@@ -177,14 +212,20 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
           저장
         </Button>
       </div>
+      <AutoLine view={view} busy={busy} run={run} />
+      {view.room.setup.auto.error === "REPO_NO_ACCESS" && <p className="text-[13px] text-muted">비공개 저장소 · 서버 GITHUB_TOKEN 필요</p>}
       {links && (
-        <>
+        <details className="space-y-3">
+          <summary className="flex h-10 cursor-pointer list-none items-center justify-between text-[13px] text-muted">
+            <span>웹훅</span>
+            <span>{room.setup.hookAt ? "연결됨" : "선택"}</span>
+          </summary>
           <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]">
             <Row label="웹훅" value={room.webhookUrl} />
             <Row label="비밀 값" value={room.secret} />
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">이벤트</span>
-              <span className="flex-1">{room.setup.agent === "claude" ? "Pull requests · Deployment statuses · Issues · Issue comments" : "Pull requests · Deployment statuses"}</span>
+              <span className="flex-1">{room.setup.agent === "claude" ? "Pushes · Pull requests · Deployment statuses · Issues · Issue comments" : "Pushes · Pull requests · Deployment statuses"}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">형식</span>
@@ -199,6 +240,10 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
               {room.setup.hookAt ? "연결됨" : "확인"}
             </button>
           </div>
+        </details>
+      )}
+      {links && (
+        <>
           {room.setup.agent === "claude" && (
             <div className="space-y-3">
               <span className="block text-[13px] text-muted">에이전트</span>
@@ -245,9 +290,10 @@ function DemoStep({ view, busy, run }: StepProps) {
 function StructureStep({ view, busy, run }: StepProps) {
   const id = view.card.id;
   const room = view.room;
-  const [url, setUrl] = useState(room.structureUrl && room.structureUrl !== "self" ? room.structureUrl : suggestStructureUrl(room.repo));
+  const [url, setUrl] = useState(room.structureUrl && room.structureUrl !== "self" && room.structureUrl !== "auto" ? room.structureUrl : suggestStructureUrl(room.repo));
   return (
     <>
+      <AutoLine view={view} busy={busy} run={run} rebuild />
       {room.setup.agent === "claude" && room.repo && (
         <a
           className="inline-flex h-11 w-full items-center justify-center rounded-full border border-marigold text-[15px] font-semibold text-marigold"
