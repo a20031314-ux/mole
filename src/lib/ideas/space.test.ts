@@ -147,6 +147,14 @@ test("공개 범위: 비공개 공간은 아무것도 안 보이고, 공개면 �
   assert.equal(visitorMay(open, "s", "read"), false);
 });
 
+test("팀 시간표 블록: 일정·시간표 요청이면 팀 일정 레시피, 공개로 적어도 멤버만", async () => {
+  const { recipeFor, cleanBlock } = await import("./space.ts");
+  assert.equal(recipeFor("팀 일정 잡는 페이지 만들어줘")?.blocks[0].kind, "team");
+  assert.equal(recipeFor("보이스룸 회의실 만들어줘")?.blocks[0].kind, "voice");
+  const team = cleanBlock({ kind: "team", share: "public" }, "b1");
+  assert.ok(team.ok && team.value.share === "members" && team.value.title === "팀 시간표");
+});
+
 test("프로필 공간: 기본은 공개, 바로가기는 못 쓰고 참여 프로젝트는 프로필만", async () => {
   const { defaultProfileSpace, publicSpace, KINDS_FOR } = await import("./space.ts");
   const profile = defaultProfileSpace();

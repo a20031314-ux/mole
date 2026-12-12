@@ -7,6 +7,7 @@ import { Button, Chip, ErrorLine, Sheet, inputClass } from "../../ui";
 import { useWide } from "@/lib/wide";
 import { ChatBlock, ChecklistBlock, CustomBlock, NotesBlock, ProjectsBlock, ShortcutBlock } from "./Blocks";
 import { VoiceBlock } from "./Voice";
+import { TeamTime } from "../time/TeamTime";
 import { DesignEditor, DesignView } from "./Design";
 import { starterDesign, type DesignNode } from "@/lib/ideas/design";
 
@@ -325,9 +326,10 @@ export function SpacePane({
                     )}
                   </div>
                 )}
-                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" ? "" : b.kind === "voice" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
                   {b.kind === "design" && b.design && <DesignView node={b.design} />}
                   {b.kind === "voice" && <VoiceBlock cardId={cardId} blockId={b.id} />}
+                  {b.kind === "team" && !visitor && <TeamTime cardId={cardId} voiceBlock={page.blocks.find((x) => x.kind === "voice")?.id ?? null} />}
                   {b.kind === "chat" && <ChatBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "notes" && <NotesBlock cardId={cardId} blockId={b.id} readOnly={visitor} />}
                   {b.kind === "projects" && <ProjectsBlock cardId={cardId} blockId={b.id} />}
@@ -473,6 +475,7 @@ function BlockEditor({
         </button>
         {block.kind !== "shortcut" &&
           block.kind !== "voice" &&
+          block.kind !== "team" &&
           block.kind !== "projects" &&
           block.kind !== "design" &&
           ([1, 2, 3] as const).map((h) => (

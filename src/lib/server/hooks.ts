@@ -4,6 +4,7 @@ import { forgetMeets } from "./meetStore.ts";
 import { forgetClub } from "./clubStore.ts";
 import { forgetBook } from "./bookStore.ts";
 import { forgetAgent } from "./agentStore.ts";
+import { forgetAvailability } from "./availabilityStore.ts";
 import { forgetProfileSpace } from "./spaceStore.ts";
 import { forgetPortfolio } from "./portfolioStore.ts";
 import { cardsFor } from "./datingCards.ts";
@@ -30,6 +31,7 @@ export const hooks: CommunityHooks = {
     await forgetBook(id);
     // 에이전트 채팅 키·작업 공간(가게 밖 — 한 번 지우면 끝).
     await forgetAgent(id);
+    await forgetAvailability(id);
     // 프로필 공간·포트폴리오.
     await forgetProfileSpace(id);
     await forgetPortfolio(id);

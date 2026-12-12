@@ -17,6 +17,7 @@ import { KeysPane } from "./KeysPane";
 import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
+import { TeamTime } from "./time/TeamTime";
 import { SpacePane } from "./space/Space";
 import type { ShortcutTarget } from "@/lib/ideas/space";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
@@ -30,7 +31,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
- *   작업실(멤버만, 처음 열면 여기): 공간 · 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
+ *   작업실(멤버만, 처음 열면 여기): 공간 · 시작 · 할 일 · 일정(팀 시간표·회의 잡기, time/TeamTime) · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
  *     키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)·출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
  *     소개(개요·기능 사용샷·데모·구조도 — 자동, 칸마다 고침, Intro.tsx)·구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
  *     공간 = 프로젝트마다 꾸미는 워크스페이스(space/Space.tsx — 블록 편집·에이전트 만들기·직접 코드), 작업실을 열면 처음 여는 칸.
@@ -46,10 +47,10 @@ import { RAIL_W, useWide } from "@/lib/wide";
  */
 
 export type Space = "work" | "public";
-type Section = "start" | "space" | "tasks" | MapSection | "demo" | "intro" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+type Section = "start" | "space" | "tasks" | "time" | MapSection | "demo" | "intro" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
 const MAPS: Section[] = ["screens", "features", "whole"];
 const SPACES: { id: Space; label: string; sections: Section[] }[] = [
-  { id: "work", label: "작업실", sections: ["space", "start", "agent", "tasks", "screens", "features", "whole", "demo", "intro", "chat", "keys", "launch", "log"] },
+  { id: "work", label: "작업실", sections: ["space", "start", "agent", "tasks", "time", "screens", "features", "whole", "demo", "intro", "chat", "keys", "launch", "log"] },
   { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
 const SOFTWARE_ONLY: Section[] = ["demo", "intro", ...MAPS];
@@ -64,6 +65,7 @@ const SUB_LABEL: Record<Section, string> = {
   launch: "출시",
   keys: "키",
   agent: "에이전트",
+  time: "일정",
   screens: "화면",
   features: "기능",
   whole: "전체",
@@ -427,6 +429,11 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       {view && section === "agent" && <AgentPane cardId={id} />}
       {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} onKeys={() => go("keys", null)} />}
       {view && section === "keys" && <KeysPane view={view} />}
+      {view && section === "time" && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+          <TeamTime cardId={id} />
+        </div>
+      )}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
       {view && section === "pchat" && <PublicChat {...chatProps} screens={pub?.screens ?? []} chat={!wide} />}

@@ -24,7 +24,7 @@ import { cleanDesign, starterDesign, type DesignNode } from "./design.ts";
 
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "projects", "shortcut", "custom"] as const;
+export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "projects", "shortcut", "custom"] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** 바로가기 블록이 여는 방 칸(Room.tsx Section 중 일부). */
@@ -48,6 +48,7 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
   notes: "메모",
   checklist: "체크리스트",
   design: "캔버스",
+  team: "팀 시간표",
   projects: "참여 프로젝트",
   shortcut: "바로가기",
   custom: "직접 코드",
@@ -143,7 +144,7 @@ export type SpaceKind = "card" | "profile";
 /** 공간 종류마다 쓸 수 있는 블록. */
 export const KINDS_FOR: Record<SpaceKind, readonly BlockKind[]> = {
   card: BLOCK_KINDS.filter((k) => k !== "projects"),
-  profile: BLOCK_KINDS.filter((k) => k !== "shortcut"),
+  profile: BLOCK_KINDS.filter((k) => k !== "shortcut" && k !== "team"),
 };
 
 /** 프로필 기본 템플릿 — 공개, 소개 · 참여 프로젝트 · 방명록. */
@@ -181,7 +182,8 @@ export function cleanBlock(input: unknown, fallbackId: string, rand: () => strin
   const size: BlockSize = raw.size === "half" ? "half" : "full";
   const tone: BlockTone = raw.tone === "accent" ? "accent" : "plain";
   const h: BlockHeight = raw.h === 1 || raw.h === 3 ? raw.h : 2;
-  const share: BlockShare = raw.share === "public" ? "public" : "members";
+  // 팀 시간표는 멤버 시간·상태라 공개하지 않는다.
+  const share: BlockShare = raw.share === "public" && kind !== "team" ? "public" : "members";
   const out: SpaceBlock = { id, kind, title, size, tone, h, share };
   if (kind === "shortcut") {
     const target = raw.target as ShortcutTarget;
@@ -283,6 +285,11 @@ const r = (kind: BlockKind, title: string, extra: Partial<SpaceBlock> = {}): Omi
 /** AI가 없을 때 낱말로 고르는 레시피. 앞에 있는 것이 먼저. */
 export const RECIPES: Recipe[] = [
   {
+    test: /시간표|일정|가용|스케줄|회의\s*잡|schedule|availability|timeline/i,
+    title: "팀 일정",
+    blocks: [r("team", "팀 시간표", { tone: "accent", h: 3 }), r("voice", "통화"), r("notes", "회의 메모")],
+  },
+  {
     test: /보이스|음성|통화|회의실|화상|voice|call|meeting room/i,
     title: "보이스룸 회의실",
     blocks: [r("voice", "통화", { tone: "accent" }), r("chat", "공통 채팅", { size: "half", h: 3 }), r("notes", "회의 메모", { size: "half", h: 3 }), r("checklist", "회의에서 정한 것")],
@@ -351,6 +358,7 @@ export function generatePrompt(ask: string, project: { title: string; problem: s
     `chat — 이 블록만의 공통 채팅(멤버 모두, 3초마다 새 글).`,
     `notes — 함께 고치는 메모 한 장.`,
     `checklist — 함께 쓰는 체크리스트.`,
+    kind === "card" ? `team — 팀 시간표: 멤버마다 지금 상태(업무·집중·개인), 날짜별 멤버 시간 띠와 모두 되는 시간, 회의 잡기(겹치는 시간 추천 → 예약·캘린더 초대). 일정·가용 시간·회의 예약이 필요하면 이것(멤버에게만 보임).` : "",
     kind === "card" ? `shortcut — 방의 다른 칸을 여는 버튼. target: ${SHORTCUTS.join(" | ")}` : `projects — 이 사람이 참여한 프로젝트 목록(저절로 채워짐).`,
     `design — 디자이너가 캔버스에 그린 화면(토큰·컴포넌트 트리). 새로 만들지 않는다. 지금 페이지에 있으면 {"id","kind":"design","title"}만 돌려주면 그대로 남는다.
   "이 디자인대로 동작하게"라는 요청이면 design 트리의 모양(틀·글·버튼·입력칸, 색 토큰)을 그대로 살린 custom 블록을 design 블록 바로 뒤에 만든다.`,
@@ -359,8 +367,8 @@ export function generatePrompt(ask: string, project: { title: string; problem: s
   다른 사람이 바꾼 값을 보려면 몇 초마다 mole.get을 다시 부른다. 내 이름은 mole.me.name.
   색은 CSS 변수만: var(--night) 바탕 · var(--surface) 칸 · var(--line) 선 · var(--ink) 글자 · var(--muted) 흐린 글자 · var(--marigold) 강조(버튼 글자는 var(--night)). 글자 15px, 여백 12px, 폭은 블록에 맞게(가로 스크롤 없게).
   기능 설명 글은 넣지 않는다(버튼·칸 이름·상태만).`,
-  ].join("\n");
-  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|projects|shortcut|custom","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
+  ].filter(Boolean).join("\n");
+  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|team|projects|shortcut|custom","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
   return [
     kind === "card"
       ? `너는 프로젝트 협업 공간을 꾸미는 에이전트다. 멤버의 요청에 맞게 페이지 하나를 블록으로 짠다.`

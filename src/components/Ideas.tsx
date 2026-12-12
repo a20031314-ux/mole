@@ -10,19 +10,21 @@ import { PublicScreen } from "./ideas/PublicProject";
 import { openProfile } from "./ideas/space/Profile";
 import { takePendingCard } from "@/lib/ideas/pending";
 import { ProjectTile } from "./ideas/ProjectTile";
+import { WeekEditor } from "./ideas/time/WeekEditor";
 import { useWide } from "@/lib/wide";
 
 /**
- * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술.
+ * 아이디어·사람 찾기 탭: 글 목록(아이디어 글·사람 찾기 글) · 글쓰기 · 반응 · 댓글/가능해요 · 프로젝트 만들어볼게요(카드) · 카드 목록 · 내 기술 · 내 시간(시간표, ideas/time/WeekEditor).
  */
 
-type View = "all" | PostKind | "cards" | "skill";
+type View = "all" | PostKind | "cards" | "skill" | "time";
 const VIEWS: { id: View; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "idea", label: "아이디어" },
   { id: "call", label: "사람 찾기" },
   { id: "cards", label: "프로젝트" },
   { id: "skill", label: "내 기술" },
+  { id: "time", label: "내 시간" },
 ];
 const REACT_LABEL: Record<ReactKind, string> = {
   want: "써보고 싶어요",
@@ -140,7 +142,7 @@ export function Ideas() {
   const q = query.trim().toLowerCase();
   const posts = (home?.posts ?? []).filter((p) => !q || `${p.text} ${p.tags.join(" ")} ${p.authorName}`.toLowerCase().includes(q));
   const shownCards = (cards ?? []).filter((c) => !q || `${c.title} ${c.problem} ${c.creatorName}`.toLowerCase().includes(q));
-  const feed = view !== "cards" && view !== "skill";
+  const feed = view !== "cards" && view !== "skill" && view !== "time";
   // 오른쪽 상세 칸: 고른 글, 없으면 첫 글.
   const picked = feed ? (posts.find((p) => p.id === threadId) ?? posts[0] ?? null) : null;
 
@@ -160,7 +162,7 @@ export function Ideas() {
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <HelpButton screen="ideas" />
-            {view !== "skill" && (
+            {view !== "skill" && view !== "time" && (
               <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-muted focus-within:border-marigold">
                 <Icon.search className="h-5 w-5 shrink-0" />
                 <span className="sr-only">검색</span>
@@ -191,6 +193,11 @@ export function Ideas() {
             {view === "skill" && home && (
               <div className="max-w-xl">
                 <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />
+              </div>
+            )}
+            {view === "time" && (
+              <div className="max-w-xl">
+                <WeekEditor />
               </div>
             )}
             {view === "cards" && <CardList cards={shownCards} grid onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
@@ -258,17 +265,18 @@ export function Ideas() {
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-24">
         <ErrorLine error={error} />
 
-        {tag && view !== "cards" && view !== "skill" && (
+        {tag && feed && (
           <button className="flex items-center gap-1 text-[14px] text-marigold" onClick={() => setTag("")}>
             #{tag} <Icon.close className="h-4 w-4" />
           </button>
         )}
 
+        {view === "time" && <WeekEditor />}
         {view === "skill" && home && <SkillEditor home={home} busy={busy} onSave={(input) => run(() => ideasApi.saveSkill(input))} />}
 
         {view === "cards" && cards && <CardList cards={cards} onOpen={(card) => setOpened({ id: card.id, room: card.joined })} />}
 
-        {view !== "cards" && view !== "skill" && home && (
+        {feed && home && (
           <ul className="space-y-3">
             {home.posts.map((post) => (
               <PostItem
@@ -285,7 +293,7 @@ export function Ideas() {
         )}
       </div>
 
-      {view !== "cards" && view !== "skill" && (
+      {feed && (
         <button
           aria-label="글쓰기"
           className={`${fab} flex h-14 w-14 items-center justify-center rounded-full bg-marigold text-night shadow-lg`}
