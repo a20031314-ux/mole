@@ -15,7 +15,8 @@ export function ideasAiReady(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-export async function askText(prompt: string, maxTokens = 1000): Promise<{ ok: true; text: string } | { ok: false; error: "AI_NOT_SET" | "AI_FAILED" }> {
+/** model을 주면 그 모델(다른 모듈이 같은 키로 부를 때 — 예: 이동식 에이전트 채팅), 없으면 IDEAS_AI_MODEL. */
+export async function askText(prompt: string, maxTokens = 1000, model?: string): Promise<{ ok: true; text: string } | { ok: false; error: "AI_NOT_SET" | "AI_FAILED" }> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { ok: false, error: "AI_NOT_SET" };
   const base = (process.env.ANTHROPIC_API_BASE || "https://api.anthropic.com").replace(/\/$/, "");
@@ -23,7 +24,7 @@ export async function askText(prompt: string, maxTokens = 1000): Promise<{ ok: t
     const res = await fetch(`${base}/v1/messages`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: process.env.IDEAS_AI_MODEL || DEFAULT_MODEL, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
+      body: JSON.stringify({ model: model || process.env.IDEAS_AI_MODEL || DEFAULT_MODEL, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] }),
       signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) {
