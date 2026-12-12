@@ -9,6 +9,7 @@ import { GroupTabs } from "./GroupTabs";
 import { MeetingScreen } from "./Meeting";
 import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
+import { StructureTree } from "./structure/Tree";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
@@ -157,6 +158,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
             {current === "updates" && <Updates cardId={id} view={view} round={Boolean(view.round)} />}
             {current === "map" && (
               <PublicMap
+                title={card.title}
                 screens={screens}
                 wide={wide}
                 onFix={(ref) => {
@@ -213,8 +215,8 @@ export function Updates({ cardId, view, round }: { cardId: string; view: Pick<Pu
   );
 }
 
-/** 구조도(보기 전용): 화면 캡처 2열 → 화면을 고르면 큰 캡처 + 구역, 구역마다 "고치자". */
-function PublicMap({ screens, wide = false, onFix }: { screens: PublicScreenView[]; wide?: boolean; onFix: (ref: RoomRef) => void }) {
+/** 구조도(보기 전용): 나무(앱 → 화면 → 구역 트리, 구역마다 "고치자") → "열기"로 큰 캡처 + 구역. */
+function PublicMap({ title, screens, wide = false, onFix }: { title: string; screens: PublicScreenView[]; wide?: boolean; onFix: (ref: RoomRef) => void }) {
   const [open, setOpen] = useState<PublicScreenView | null>(null);
   if (open) {
     return (
@@ -250,21 +252,32 @@ function PublicMap({ screens, wide = false, onFix }: { screens: PublicScreenView
   }
   return (
     <div className={`min-h-0 flex-1 overflow-y-auto pb-10 ${wide ? "px-8 pt-6" : "px-4 pt-4"}`}>
-      <ul className={wide ? "grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5" : "grid grid-cols-2 gap-3"}>
-        {screens.map((s) => (
-          <li key={s.id}>
-            <button className="w-full space-y-1.5 text-left" onClick={() => setOpen(s)}>
-              <span className="block aspect-[9/16] overflow-hidden rounded-2xl border border-line bg-surface">
-                {s.image && (
-                  // eslint-disable-next-line @next/next/no-img-element -- 정적 내보내기·외부 원본이라 next/image를 쓰지 않는다
-                  <img src={s.image} alt="" className="h-full w-full object-cover object-top" />
-                )}
-              </span>
-              <span className="block truncate text-[14px]">{s.label}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <StructureTree
+        root={title}
+        screens={screens}
+        screenEnd={(t) => (
+          <button
+            className="shrink-0 rounded-full border border-line px-3 py-1 text-[12px] text-muted"
+            onClick={(e) => {
+              e.preventDefault();
+              setOpen(screens.find((x) => x.id === t.id) ?? null);
+            }}
+          >
+            열기
+          </button>
+        )}
+        partEnd={(t, p) => (
+          <button
+            className="shrink-0 text-[13px] text-marigold"
+            onClick={(e) => {
+              e.preventDefault();
+              onFix({ kind: "part", id: p.id, label: `${t.label} · ${p.label}` });
+            }}
+          >
+            고치자
+          </button>
+        )}
+      />
     </div>
   );
 }

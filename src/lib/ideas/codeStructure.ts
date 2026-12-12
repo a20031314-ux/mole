@@ -10,7 +10,7 @@
  *     ② 라우터 설정 — React Router(`<Route path element>`, `{ path, element|component }`), Vue Router(`{ path, component }`)
  *     ③ 파일 경로 — Next.js app/·pages/, Nuxt pages/, SvelteKit routes/+page, Expo Router app/, Remix app/routes
  *     ④ Android(웹 화면이 없을 때만) — AndroidManifest activity, navigation XML fragment, Compose composable("경로")
- *   화면 안 구역 = 그 화면 파일이 가져오는 컴포넌트(8개까지), 구역의 요소 = 그 컴포넌트(와 한 단계 아래)가 부르는 API
+ *   화면 안 구역 트리 = 그 화면 파일이 가져오는 컴포넌트(8개) → 그 안에서 가져오는 컴포넌트(4개씩, parent로 이음), 구역의 요소 = 그 컴포넌트(와 아래)가 부르는 API
  *   기능 = API 경로 첫 마디(app/api/<기능>/…), 동작 = 그 아래 라우트. 화면의 기능 = 가장 많이 부르는 기능,
  *     다른 기능을 부르면 links(계정·알림·결제 같은 공용은 shared). API가 없는 앱은 화면마다 기능 하나
  *
@@ -491,15 +491,33 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   const common = (p: string) => (used.get(p) ?? 0) >= Math.max(3, Math.ceil(screens.length / 3));
   for (const s of screens) {
     const ff = s.file ? f(s.file) : undefined;
+    // 구역 트리: 화면이 가져오는 컴포넌트(8개) → 그 컴포넌트가 가져오는 컴포넌트(구역마다 4개, 한 단계 더) — parent로 이음
     const children = childrenOf(s).filter((p) => !common(p)).slice(0, 8);
-    // 화면 맨 위 구역(main)이 있으면 나머지는 그 밑(구역 트리 — parent).
-    const own = s.file ? (ff?.api ?? []).map(actionOf).filter(Boolean) : [];
-    const mainId = own.length || children.length === 0 ? clip(`${s.id}.main`, 80) : null;
-    const parts: { id: string; label: string; path: string; actions: string[]; parent: string | null; kind: "screen" | "part" }[] = children.map((p) => {
+    const taken = new Set<string>([s.file, ...children]);
+    type Part = StructureScreenView["parts"][number];
+    const partOf = (p: string, parent: string | null): Part => {
       const name = (p.split("/").pop() ?? p).replace(/\.\w+$/, "");
-      return { id: clip(`${s.id}.${slug(name)}`, 80), label: clip(f(p)?.title || name, 40), path: p, actions: callsOf(p, 2).slice(0, 40), parent: mainId, kind: "part" };
-    });
-    if (mainId) parts.unshift({ id: mainId, label: s.label, path: s.file, actions: [...new Set(own)].slice(0, 40), parent: null, kind: "part" });
+      return { id: clip(`${s.id}.${slug(name)}`, 80), label: clip(f(p)?.title || name, 40), path: p, actions: callsOf(p, parent ? 1 : 2).slice(0, 40), parent, kind: "part" };
+    };
+    const parts: Part[] = [];
+    for (const c of children) {
+      const top = partOf(c, null);
+      if (parts.some((x) => x.id === top.id)) continue;
+      parts.push(top);
+      const grand = childrenOf({ file: c }).filter((p) => !common(p) && !taken.has(p)).slice(0, 4);
+      for (const g of grand) {
+        taken.add(g);
+        const kid = partOf(g, top.id);
+        if (!parts.some((x) => x.id === kid.id)) parts.push(kid);
+      }
+    }
+    // 하위 구역이 부르는 것은 하위 구역에만(부모에 겹쳐 적지 않음)
+    for (const top of parts) {
+      const below = new Set(parts.filter((x) => x.parent === top.id).flatMap((x) => x.actions));
+      if (below.size) top.actions = top.actions.filter((a) => !below.has(a));
+    }
+    const own = s.file ? (ff?.api ?? []).map(actionOf).filter(Boolean) : [];
+    if (own.length || parts.length === 0) parts.unshift({ id: clip(`${s.id}.main`, 80), label: s.label, path: s.file, actions: [...new Set(own)].slice(0, 40), parent: null, kind: "part" });
     s.parts = parts;
     const counts = new Map<string, number>();
     for (const a of parts.flatMap((x) => x.actions)) {
