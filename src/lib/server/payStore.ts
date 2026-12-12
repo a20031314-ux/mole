@@ -8,6 +8,9 @@ import { cleanAmount, cleanTitle, productAmount, type Invoice } from "../pay/rul
 
 export { productAmount };
 import { issuePass, readPasses, readProducts, removePass } from "./bookStore.ts";
+import { currentTenant } from "@community/core/server/tenant.ts";
+import { payEntry } from "../ideas/moleRevenue.ts";
+import { recordRevenue } from "./moleRevenueStore.ts";
 
 /**
  * 회원 결제 저장소 — 가게마다 따로(tenant.ts TENANT_SCOPED "pay").
@@ -204,6 +207,7 @@ export async function confirmInvoice(id: string, keys: PayKeys | null, paymentId
         }
       }
       await save(invoice);
+      await recordRevenue(currentTenant(), payEntry(invoice, "paid", now));
       return { ok: true, invoice, issued };
     }
     return { ok: false, error: mismatch ? "AMOUNT_MISMATCH" : "NOT_PAID" };
@@ -245,6 +249,7 @@ export async function refundInvoice(id: string, keys: PayKeys | null, reason: st
     invoice.status = "refunded";
     invoice.closedAt = now;
     await save(invoice);
+    await recordRevenue(currentTenant(), payEntry(invoice, "refund", now));
     return { ok: true, invoice, passRemoved };
   });
 }

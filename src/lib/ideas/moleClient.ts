@@ -1,3 +1,4 @@
+import type { RevenueMonth } from "./moleRevenue.ts";
 import { postAction } from "@community/core/api.ts";
 import type { JobStatus, MoleClaim, MoleEvent, MolePolicy, MoleRates, Payout, Settlement } from "./mole";
 
@@ -23,12 +24,19 @@ export type JobView = {
   list?: BidderView[];
 };
 
+export type MoleSource = { tenant: string; by: string; at: number };
+export type RevenueView = { source: MoleSource | null; months: RevenueMonth[]; tenants: { id: string; name: string }[] };
+
 export const moleApi = {
   card: (card: string) => call<MoleCardView>("card", { card }),
   history: (card: string, account: string) => call<MoleHistory>("history", { card, account }),
   policy: (card: string, next: { on?: boolean; share?: number; rates?: Partial<MoleRates>; payout?: Payout }) => call<{ policy: MolePolicy }>("policy", { card, ...next }),
   grant: (card: string, to: string, units: number, reason: string) => call<{ ok: true }>("grant", { card, to, units, reason }),
-  settle: (card: string, month: string, revenue: number) => call<{ settlement: Settlement }>("settle", { card, month, revenue }),
+  /** revenue를 비우면(null) 그달 자동 매출로. */
+  settle: (card: string, month: string, revenue: number | null) => call<{ settlement: Settlement }>("settle", { card, month, revenue: revenue ?? "" }),
+  revenue: (card: string) => call<RevenueView>("revenue", { card }),
+  revenueLink: (card: string, tenant: string) => call<{ source: MoleSource | null }>("revenue.link", { card, tenant }),
+  revenueUnlink: (card: string) => call<{ source: null }>("revenue.unlink", { card }),
   claim: (card: string, ref: string, ask: number) => call<{ ok: true }>("claim", { card, ref, ask }),
   claimAgree: (card: string, ref: string, agree: boolean) => call<{ ok: true }>("claim.agree", { card, ref, agree }),
   claimAnswer: (card: string, ref: string, account: string, answer: "accept" | "reject" | "counter", counter?: number) => call<{ ok: true }>("claim.answer", { card, ref, account, answer, counter }),

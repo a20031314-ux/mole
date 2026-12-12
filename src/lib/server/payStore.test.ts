@@ -7,6 +7,8 @@ import { buyProduct, cancelInvoice, confirmInvoice, createInvoice, handleStripeW
 import { readPasses, saveProduct } from "./bookStore.ts";
 import { cleanProduct } from "../book/rules.ts";
 import { overdue } from "../pay/rules.ts";
+import { monthKst } from "../ideas/moleRevenue.ts";
+import { linkSource, readRevenue } from "./moleRevenueStore.ts";
 
 // KV 접속 정보 없이 메모리로.
 delete process.env.KV_REST_API_URL;
@@ -85,7 +87,8 @@ test("금액이 다르거나 결제 안 됐거나 모르는 paymentId면 결제�
   });
 });
 
-test("환불: 포트원 취소 + 안 쓴 이용권은 지움, 결제 전 취소", async () => {
+test("환불: 포트원 취소 + 안 쓴 이용권은 지움, 결제 전 취소 — 이어진 mole 프로젝트 매출은 더했다 뺌", async () => {
+  await runWithTenant("mole-pay", () => linkSource("proj", "pay-c", OWNER));
   await runWithTenant("pay-c", async () => {
     await saveProduct(TEN);
     const bought = await buyProduct(A, TEN.id);
@@ -95,11 +98,16 @@ test("환불: 포트원 취소 + 안 쓴 이용권은 지움, 결제 전 취소"
     const s = await startAttempt(bought.invoice.id, A);
     assert.ok(s.ok);
     const pg = fakePortone({ [s.paymentId]: { status: "PAID", amount: 300000 } });
-    await confirmInvoice(bought.invoice.id, KEYS, s.paymentId, pg.fetcher);
+    const paid = await confirmInvoice(bought.invoice.id, KEYS, s.paymentId, pg.fetcher);
+    assert.ok(paid.ok);
+    const month = monthKst(paid.invoice.paidAt!);
+    assert.equal((await runWithTenant("mole-pay", () => readRevenue("proj", month))).won, 300000);
     const refund = await refundInvoice(bought.invoice.id, KEYS, "단순 변심", pg.fetcher);
     assert.ok(refund.ok && refund.passRemoved && refund.invoice.status === "refunded");
     assert.deepEqual(pg.cancels, [s.paymentId]);
     assert.equal((await readPasses(A)).length, 0);
+    const after = await runWithTenant("mole-pay", () => readRevenue("proj", month));
+    assert.equal(after.won, 300000 - 300000 * (monthKst(refund.invoice.closedAt!) === month ? 1 : 0));
 
     const open = await createInvoice({ account: A, title: "참가비", amount: 5000, by: OWNER });
     assert.ok(open.ok);
