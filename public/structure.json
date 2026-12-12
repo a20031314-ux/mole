@@ -3127,6 +3127,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.weekeditor",
+          "label": "내 시간표",
+          "path": "src/components/ideas/time/WeekEditor.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "part"
+        },
+        {
           "id": "ideas.cardlookeditor",
           "label": "카드 꾸미기",
           "path": "src/components/ideas/CardLookEditor.tsx",
@@ -3231,6 +3239,14 @@
             "ideas.room.demo",
             "ideas.room.structure.url"
           ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": [],
           "parent": "ideas.room",
           "kind": "part"
         },
@@ -3345,6 +3361,14 @@
           "path": "src/components/ideas/space/Portfolio.tsx",
           "actions": [],
           "parent": "ideas.profile",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.common",
+          "label": "시간표 칸 색",
+          "path": "src/components/ideas/time/common.tsx",
+          "actions": [],
+          "parent": "ideas.weekeditor",
           "kind": "part"
         },
         {
@@ -3774,6 +3798,14 @@
           "kind": "part"
         },
         {
+          "id": "me.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
           "id": "me.design",
           "label": "캔버스",
           "path": "src/components/ideas/space/Design.tsx",
@@ -3805,6 +3837,14 @@
             "ideas.credits.cancel"
           ],
           "parent": "me.meeting",
+          "kind": "part"
+        },
+        {
+          "id": "me.common",
+          "label": "시간표 칸 색",
+          "path": "src/components/ideas/time/common.tsx",
+          "actions": [],
+          "parent": "me.teamtime",
           "kind": "part"
         }
       ]
