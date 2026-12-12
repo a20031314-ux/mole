@@ -15,11 +15,11 @@ export const profileApi = {
   resolve: (handle: string) => call<{ account: string }>("resolve", { handle }),
   view: (account: string) => call<{ head: PortfolioHead; record: PortfolioRecord }>("view", { account }),
   mine: () => call<{ settings: ProfileSettings; visits: VisitView[]; web7: number; contacts: ContactView[] }>("mine"),
-  settings: (next: Partial<ProfileSettings>) => call<{ settings: ProfileSettings }>("settings", next),
+  settings: (next: Partial<ProfileSettings>) => call<{ settings: ProfileSettings & { handle: string } }>("settings", next),
   contact: (account: string, text: string, reach: string) => call<{ ok: true }>("contact", { account, text, reach }),
 };
 
-/** 공개 주소(`/@이름`, 가게 쿼리 포함) — 브라우저에서만. */
+/** 공개 주소(`/@아이디`, 가게 쿼리 포함) — 브라우저에서만. */
 export function publicProfileUrl(handle: string): string {
   return new URL(withTenantQuery(apiUrl(`/@${handle}`)), window.location.href).toString();
 }

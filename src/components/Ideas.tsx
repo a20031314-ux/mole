@@ -676,8 +676,15 @@ function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: (
           <ul className="space-y-2">
             {roles.map((r, i) => (
               <li key={i} className="flex items-center gap-2">
-                <input className={`${inputClass} flex-1`} maxLength={IDEAS_LIMITS.roleName} value={r.name} onChange={(e) => setRole(i, { name: e.target.value })} />
-                <select className={`${inputClass} w-20`} value={r.need} onChange={(e) => setRole(i, { need: Number(e.target.value) })} aria-label="정원">
+                {/* inputClass의 w-full을 빼야 이름 칸이 남은 폭을 다 갖는다(PC 옆 칸에서 이름 칸이 눌려 글자가 안 보였음). */}
+                <input
+                  className={`${inputClass.replace("w-full", "")} min-w-0 flex-1`}
+                  maxLength={IDEAS_LIMITS.roleName}
+                  value={r.name}
+                  aria-label="역할"
+                  onChange={(e) => setRole(i, { name: e.target.value })}
+                />
+                <select className={`${inputClass.replace("w-full", "")} w-20 shrink-0 px-3`} value={r.need} onChange={(e) => setRole(i, { need: Number(e.target.value) })} aria-label="정원">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <option key={n} value={n}>
                       {n}명
@@ -686,7 +693,7 @@ function CardForm({ from, onClose, onDone }: { from: PostView | null; onClose: (
                 </select>
                 <button
                   aria-label="내 자리"
-                  className={`h-9 rounded-full px-3 text-[13px] ${joinAs === i ? "bg-marigold text-night" : "border border-line text-muted"}`}
+                  className={`h-9 shrink-0 rounded-full px-3 text-[13px] ${joinAs === i ? "bg-marigold text-night" : "border border-line text-muted"}`}
                   onClick={() => setJoinAs(i)}
                 >
                   나
