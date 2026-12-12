@@ -12,6 +12,7 @@ import { Commands } from "./Commands";
 import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { PublicChat, TopAgreed, Updates } from "./PublicProject";
+import { HelpButton } from "../Help";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
@@ -28,7 +29,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   공개회의실(누구나 보는 곳 — 멤버가 아닌 사람에게는 PublicProject.tsx가 같은 것을 보인다): 무대 · 회의 · 요청 · 업데이트(후보)
  *     무대 = 구조도 화면 하나(멤버가 띄움) + 공감 많은 의견 고정 + 실시간 채팅. 공감 많은 의견은 작업실 할 일 위에도.
  *     회의 중이면 전환의 공개회의실에 점.
- * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
+ * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼. 그 왼쪽 "?"는 도움말(public/help/ideas.room.md, 지금 칸부터).
  * 시작 단계(편집 환경 → 저장소 → 데모 → 구조도, SetupPane)가 남은 방은 작업실을 "시작"부터, 위에 "시작 n/4" 줄.
  * "코드 없는 프로젝트"로 접으면 설정에서 다시 켤 수 있다.
  * 구조도에서 고른 대상은 "고치자"로 요청에 붙여 남긴다(ref). 요청·대화의 ref를 누르면 그 대상으로 돌아간다.
@@ -328,9 +329,12 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
         )
       }
       action={
+        <>
+        <HelpButton screen="ideas.room" section={SUB_LABEL[section]} />
         <button aria-label="설정" aria-pressed={setupOpen} className={setupOpen ? "text-marigold" : "text-muted"} onClick={() => setSetupOpen((v) => !v)}>
           <Icon.more className="h-6 w-6" />
         </button>
+        </>
       }
     >
       {section !== "setup" && (
