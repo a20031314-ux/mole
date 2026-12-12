@@ -2,7 +2,7 @@ import { postAction } from "@community/core/api.ts";
 import type { BlockData, ChecklistItem, Space, VoiceSignal } from "./space";
 
 /** 앱 → /api/ideas/space. 동작 설명은 app/api/ideas/space/route.ts 머리 주석. */
-const call = <T,>(action: string, id: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas/space", { action, id, ...body });
+const call = <T>(action: string, id: string, body: Record<string, unknown> = {}) => postAction<T>("/api/ideas/space", { action, id, ...body });
 
 export type SpaceView = { space: Space; history: { at: number; name: string; pages: number }[]; aiReady: boolean; me: string; name: string };
 export type SpaceChatView = { id: string; text: string; at: number; name: string; own: boolean; author: string };

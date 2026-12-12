@@ -2,29 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { spaceApi, type SpaceView } from "@/lib/ideas/spaceClient";
-import {
-  BLOCK_KINDS,
-  BLOCK_LABEL,
-  SHORTCUTS,
-  SHORTCUT_LABEL,
-  type BlockKind,
-  type BlockHeight,
-  type ShortcutTarget,
-  type Space,
-  type SpaceBlock,
-  type SpacePage,
-} from "@/lib/ideas/space";
+import { BLOCK_KINDS, BLOCK_LABEL, SHORTCUTS, SHORTCUT_LABEL, type BlockKind, type BlockHeight, type ShortcutTarget, type Space, type SpaceBlock, type SpacePage } from "@/lib/ideas/space";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "../../ui";
 import { useWide } from "@/lib/wide";
-import {
-  ChatBlock,
-  ChecklistBlock,
-  CustomBlock,
-  NotesBlock,
-  ShortcutBlock,
-} from "./Blocks";
+import { ChatBlock, ChecklistBlock, CustomBlock, NotesBlock, ShortcutBlock } from "./Blocks";
 import { VoiceBlock } from "./Voice";
 import { TeamTime } from "../time/TeamTime";
+import { DesignEditor, DesignView } from "./Design";
+import { starterDesign, type DesignNode } from "@/lib/ideas/design";
 
 /**
  * 방 "공간" 칸 — 프로젝트마다 자유롭게 꾸미는 워크스페이스(lib/ideas/space.ts).
@@ -39,12 +24,7 @@ const HEIGHT: Record<BlockHeight, string> = {
   2: "h-[300px]",
   3: "h-[460px]",
 };
-const EXAMPLES = [
-  "보이스룸 회의실 만들어줘",
-  "데일리 스탠드업 페이지",
-  "팀 투표 만들어줘",
-  "출시 준비 페이지",
-];
+const EXAMPLES = ["보이스룸 회의실 만들어줘", "데일리 스탠드업 페이지", "팀 투표 만들어줘", "출시 준비 페이지"];
 const STARTER_CODE = `<div style="padding:12px">
   <button id="b" style="background:var(--marigold);color:var(--night);border:0;border-radius:10px;padding:10px 16px;font-size:15px">+1</button>
   <span id="n" style="margin-left:12px">0</span>
@@ -90,24 +70,24 @@ export function SpacePane({
   const [stale, setStale] = useState(false);
   const [making, setMaking] = useState(false);
   const [history, setHistory] = useState(false);
+  /** 캔버스로 그리는 중인 블록. */
+  const [drawing, setDrawing] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     const read: Promise<SpaceView | null> = visitor
-      ? spaceApi
-          .publicView(cardId)
-          .then((r) =>
-            r.space
-              ? {
-                  space: r.space,
-                  history: [],
-                  aiReady: false,
-                  me: "",
-                  name: r.name,
-                }
-              : null,
-          )
+      ? spaceApi.publicView(cardId).then((r) =>
+          r.space
+            ? {
+                space: r.space,
+                history: [],
+                aiReady: false,
+                me: "",
+                name: r.name,
+              }
+            : null,
+        )
       : spaceApi.get(cardId);
     read.then((next) => {
       if (!next) {
@@ -129,10 +109,7 @@ export function SpacePane({
     if (at === undefined) return;
     const timer = setInterval(
       () => {
-        (visitor
-          ? spaceApi.publicView(cardId).then((r) => ({ at: r.space?.at ?? -1 }))
-          : spaceApi.version(cardId)
-        ).then(
+        (visitor ? spaceApi.publicView(cardId).then((r) => ({ at: r.space?.at ?? -1 })) : spaceApi.version(cardId)).then(
           (r) => {
             if (r.at === at) return;
             if (editing) setStale(true);
@@ -211,6 +188,7 @@ export function SpacePane({
           h: kind === "shortcut" ? 1 : 2,
           ...(kind === "shortcut" ? { target: "tasks" as const } : {}),
           ...(kind === "custom" ? { html: STARTER_CODE } : {}),
+          ...(kind === "design" ? { design: starterDesign(rid) } : {}),
         },
       ],
     }));
@@ -218,16 +196,9 @@ export function SpacePane({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10">
       <div className="mb-3 flex items-center gap-2">
-        <nav
-          aria-label="페이지"
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto [&_button]:shrink-0 [&_button]:whitespace-nowrap"
-        >
+        <nav aria-label="페이지" className="flex min-w-0 flex-1 gap-2 overflow-x-auto [&_button]:shrink-0 [&_button]:whitespace-nowrap">
           {space.pages.map((p) => (
-            <Chip
-              key={p.id}
-              on={p.id === page.id}
-              onClick={() => setPageId(p.id)}
-            >
+            <Chip key={p.id} on={p.id === page.id} onClick={() => setPageId(p.id)}>
               {p.title}
             </Chip>
           ))}
@@ -240,10 +211,7 @@ export function SpacePane({
                   d
                     ? {
                         ...d,
-                        pages: [
-                          ...d.pages,
-                          { id, title: "새 페이지", blocks: [], from: "hand" },
-                        ],
+                        pages: [...d.pages, { id, title: "새 페이지", blocks: [], from: "hand" }],
                       }
                     : d,
                 );
@@ -256,20 +224,11 @@ export function SpacePane({
         </nav>
         {!editing && !visitor && (
           <>
-            {view.space.visibility === "public" && (
-              <span className="shrink-0 text-[12px] text-muted">공개</span>
-            )}
-            <Button
-              className="h-10 shrink-0 px-4 text-[14px]"
-              onClick={() => setMaking(true)}
-            >
+            {view.space.visibility === "public" && <span className="shrink-0 text-[12px] text-muted">공개</span>}
+            <Button className="h-10 shrink-0 px-4 text-[14px]" onClick={() => setMaking(true)}>
               ✦ 만들기
             </Button>
-            <Button
-              tone="quiet"
-              className="h-10 shrink-0 px-4 text-[14px]"
-              onClick={() => setDraft(structuredClone(view.space))}
-            >
+            <Button tone="quiet" className="h-10 shrink-0 px-4 text-[14px]" onClick={() => setDraft(structuredClone(view.space))}>
               편집
             </Button>
           </>
@@ -278,24 +237,13 @@ export function SpacePane({
 
       {editing && (
         <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-line bg-night px-4 py-2">
-          <input
-            className={`${inputClass} h-10 min-w-[180px] flex-1`}
-            aria-label="페이지 이름"
-            value={page.title}
-            onChange={(e) =>
-              patchPage((p) => ({ ...p, title: e.target.value }))
-            }
-          />
+          <input className={`${inputClass} h-10 min-w-[180px] flex-1`} aria-label="페이지 이름" value={page.title} onChange={(e) => patchPage((p) => ({ ...p, title: e.target.value }))} />
           {space.pages.length > 1 && (
             <Button
               tone="danger"
               className="h-10 px-3 text-[13px]"
               onClick={() => {
-                setDraft((d) =>
-                  d
-                    ? { ...d, pages: d.pages.filter((p) => p.id !== page.id) }
-                    : d,
-                );
+                setDraft((d) => (d ? { ...d, pages: d.pages.filter((p) => p.id !== page.id) } : d));
                 setPageId("");
               }}
             >
@@ -311,8 +259,7 @@ export function SpacePane({
                 d
                   ? {
                       ...d,
-                      visibility:
-                        d.visibility === "public" ? "private" : "public",
+                      visibility: d.visibility === "public" ? "private" : "public",
                     }
                   : d,
               )
@@ -320,37 +267,23 @@ export function SpacePane({
           >
             {space.visibility === "public" ? "공개 공간" : "비공개 공간"}
           </Button>
-          <Button
-            tone="quiet"
-            className="h-10 px-3 text-[13px]"
-            onClick={() => setHistory(true)}
-          >
+          <Button tone="quiet" className="h-10 px-3 text-[13px]" onClick={() => setHistory(true)}>
             기록
           </Button>
-          <Button
-            tone="quiet"
-            className="h-10 px-3 text-[13px]"
-            onClick={() => (setDraft(null), setStale(false), load())}
-          >
+          <Button tone="quiet" className="h-10 px-3 text-[13px]" onClick={() => (setDraft(null), setStale(false), load())}>
             취소
           </Button>
           <Button
             className="h-10 px-4 text-[13px]"
             disabled={busy}
             onClick={async () => {
-              const ok = await run(() =>
-                spaceApi.save(cardId, draft!, view.space.at),
-              );
+              const ok = await run(() => spaceApi.save(cardId, draft!, view.space.at));
               if (ok) setDraft(null);
             }}
           >
             저장
           </Button>
-          {stale && (
-            <p className="w-full text-[13px] text-marigold">
-              다른 멤버가 공간을 고쳤어요 · 저장하면 막혀요, 취소 후 다시 편집
-            </p>
-          )}
+          {stale && <p className="w-full text-[13px] text-marigold">다른 멤버가 공간을 고쳤어요 · 저장하면 막혀요, 취소 후 다시 편집</p>}
         </div>
       )}
 
@@ -380,55 +313,24 @@ export function SpacePane({
             ) : (
               <>
                 {b.kind !== "shortcut" && (
-                  <h3 className="mb-2 text-[15px] font-semibold">{b.title}</h3>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-[15px] font-semibold">{b.title}</h3>
+                    {b.kind === "design" && !visitor && (
+                      <button className="shrink-0 rounded-full border border-line px-3 py-1 text-[12px]" onClick={() => setDrawing(b.id)}>
+                        그리기
+                      </button>
+                    )}
+                  </div>
                 )}
-                <div
-                  className={
-                    b.kind === "shortcut"
-                      ? ""
-                      : b.kind === "voice" || b.kind === "team"
-                        ? "min-h-[150px]"
-                        : HEIGHT[b.h]
-                  }
-                >
-                  {b.kind === "voice" && (
-                    <VoiceBlock cardId={cardId} blockId={b.id} />
-                  )}
-                  {b.kind === "team" && !visitor && (
-                    <TeamTime cardId={cardId} voiceBlock={page.blocks.find((x) => x.kind === "voice")?.id ?? null} />
-                  )}
-                  {b.kind === "chat" && (
-                    <ChatBlock cardId={cardId} blockId={b.id} />
-                  )}
-                  {b.kind === "notes" && (
-                    <NotesBlock
-                      cardId={cardId}
-                      blockId={b.id}
-                      readOnly={visitor}
-                    />
-                  )}
-                  {b.kind === "checklist" && (
-                    <ChecklistBlock
-                      cardId={cardId}
-                      blockId={b.id}
-                      readOnly={visitor}
-                    />
-                  )}
-                  {b.kind === "shortcut" && b.target && open && (
-                    <ShortcutBlock
-                      target={b.target}
-                      available={available?.(b.target) ?? false}
-                      onOpen={() => open(b.target!)}
-                    />
-                  )}
-                  {b.kind === "custom" && (
-                    <CustomBlock
-                      cardId={cardId}
-                      blockId={b.id}
-                      html={b.html ?? ""}
-                      me={view.name}
-                    />
-                  )}
+                <div className={b.kind === "shortcut" || b.kind === "design" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                  {b.kind === "design" && b.design && <DesignView node={b.design} />}
+                  {b.kind === "voice" && <VoiceBlock cardId={cardId} blockId={b.id} />}
+                  {b.kind === "team" && !visitor && <TeamTime cardId={cardId} voiceBlock={page.blocks.find((x) => x.kind === "voice")?.id ?? null} />}
+                  {b.kind === "chat" && <ChatBlock cardId={cardId} blockId={b.id} />}
+                  {b.kind === "notes" && <NotesBlock cardId={cardId} blockId={b.id} readOnly={visitor} />}
+                  {b.kind === "checklist" && <ChecklistBlock cardId={cardId} blockId={b.id} readOnly={visitor} />}
+                  {b.kind === "shortcut" && b.target && open && <ShortcutBlock target={b.target} available={available?.(b.target) ?? false} onOpen={() => open(b.target!)} />}
+                  {b.kind === "custom" && <CustomBlock cardId={cardId} blockId={b.id} html={b.html ?? ""} me={view.name} />}
                 </div>
               </>
             )}
@@ -437,10 +339,7 @@ export function SpacePane({
       </div>
 
       {!editing && !visitor && page.blocks.length === 0 && (
-        <button
-          className="w-full rounded-2xl border border-dashed border-line py-10 text-[15px] text-muted"
-          onClick={() => setDraft(structuredClone(view.space))}
-        >
+        <button className="w-full rounded-2xl border border-dashed border-line py-10 text-[15px] text-muted" onClick={() => setDraft(structuredClone(view.space))}>
           + 블록
         </button>
       )}
@@ -448,11 +347,7 @@ export function SpacePane({
       {editing && (
         <div className="mt-4 flex flex-wrap gap-2">
           {BLOCK_KINDS.map((k) => (
-            <button
-              key={k}
-              className="rounded-full border border-dashed border-line px-4 py-2 text-[14px]"
-              onClick={() => addBlock(k)}
-            >
+            <button key={k} className="rounded-full border border-dashed border-line px-4 py-2 text-[14px]" onClick={() => addBlock(k)}>
               + {BLOCK_LABEL[k]}
             </button>
           ))}
@@ -466,37 +361,51 @@ export function SpacePane({
           busy={busy}
           onClose={() => setMaking(false)}
           onMake={async (prompt, edit) => {
-            const ok = await run(() =>
-              spaceApi.generate(cardId, prompt, edit ? page.id : undefined),
-            );
+            const ok = await run(() => spaceApi.generate(cardId, prompt, edit ? page.id : undefined));
             if (ok) setMaking(false);
           }}
           error={error}
         />
       )}
 
+      {drawing &&
+        (() => {
+          const target = space.pages.flatMap((p) => p.blocks.map((x) => ({ page: p, block: x }))).find((x) => x.block.id === drawing);
+          if (!target?.block.design) return null;
+          const withDesign = (design: DesignNode): Space => ({
+            ...view.space,
+            pages: view.space.pages.map((p) => ({ ...p, blocks: p.blocks.map((x) => (x.id === drawing ? { ...x, design } : x)) })),
+          });
+          return (
+            <DesignEditor
+              title={target.block.title}
+              initial={target.block.design}
+              busy={busy}
+              error={error}
+              aiReady={view.aiReady}
+              onClose={() => setDrawing(null)}
+              onSave={async (design) => {
+                if (await run(() => spaceApi.save(cardId, withDesign(design), view.space.at))) setDrawing(null);
+              }}
+              onAgent={async (design, prompt) => {
+                if (!(await run(() => spaceApi.save(cardId, withDesign(design), view.space.at)))) return;
+                if (await run(() => spaceApi.generate(cardId, `${prompt} (캔버스 블록 "${target.block.title}", id ${target.block.id})`, target.page.id))) setDrawing(null);
+              }}
+            />
+          );
+        })()}
+
       {history && (
         <Sheet open onClose={() => setHistory(false)}>
           <h3 className="mb-3 font-serif text-[20px]">기록</h3>
           <ul className="space-y-2">
             {view.history.map((h) => (
-              <li
-                key={h.at}
-                className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
-              >
+              <li key={h.at} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
                 <span className="text-[14px]">
                   {h.at ? ago(h.at) : "처음"} · 페이지 {h.pages}
                   <span className="ml-2 text-muted">{h.name}</span>
                 </span>
-                <Button
-                  tone="quiet"
-                  className="h-9 px-3 text-[13px]"
-                  disabled={busy}
-                  onClick={async () =>
-                    (await run(() => spaceApi.restore(cardId, h.at))) &&
-                    (setHistory(false), setDraft(null))
-                  }
-                >
+                <Button tone="quiet" className="h-9 px-3 text-[13px]" disabled={busy} onClick={async () => (await run(() => spaceApi.restore(cardId, h.at))) && (setHistory(false), setDraft(null))}>
                   되돌리기
                 </Button>
               </li>
@@ -507,10 +416,7 @@ export function SpacePane({
                 tone="danger"
                 className="h-9 px-3 text-[13px]"
                 disabled={busy}
-                onClick={async () =>
-                  (await run(() => spaceApi.restore(cardId, 0))) &&
-                  (setHistory(false), setDraft(null), setPageId(""))
-                }
+                onClick={async () => (await run(() => spaceApi.restore(cardId, 0))) && (setHistory(false), setDraft(null), setPageId(""))}
               >
                 되돌리기
               </Button>
@@ -540,100 +446,51 @@ function BlockEditor({
   remove: () => void;
 }) {
   const [code, setCode] = useState(false);
-  const small =
-    "rounded-lg border border-line px-2.5 py-1 text-[13px] disabled:opacity-30";
+  const small = "rounded-lg border border-line px-2.5 py-1 text-[13px] disabled:opacity-30";
   const on = (yes: boolean) => (yes ? "border-marigold text-marigold" : "");
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <span className="shrink-0 text-[12px] text-muted">
-          {BLOCK_LABEL[block.kind]}
-        </span>
-        <input
-          className={`${inputClass} h-9 min-w-0 flex-1`}
-          aria-label="블록 이름"
-          value={block.title}
-          onChange={(e) => patch({ title: e.target.value })}
-        />
+        <span className="shrink-0 text-[12px] text-muted">{BLOCK_LABEL[block.kind]}</span>
+        <input className={`${inputClass} h-9 min-w-0 flex-1`} aria-label="블록 이름" value={block.title} onChange={(e) => patch({ title: e.target.value })} />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          aria-label="위로"
-          className={small}
-          disabled={first}
-          onClick={() => move(-1)}
-        >
+        <button aria-label="위로" className={small} disabled={first} onClick={() => move(-1)}>
           ↑
         </button>
-        <button
-          aria-label="아래로"
-          className={small}
-          disabled={last}
-          onClick={() => move(1)}
-        >
+        <button aria-label="아래로" className={small} disabled={last} onClick={() => move(1)}>
           ↓
         </button>
-        <button
-          className={`${small} ${on(block.size === "half")}`}
-          onClick={() =>
-            patch({ size: block.size === "half" ? "full" : "half" })
-          }
-        >
+        <button className={`${small} ${on(block.size === "half")}`} onClick={() => patch({ size: block.size === "half" ? "full" : "half" })}>
           {block.size === "half" ? "반 폭" : "전체 폭"}
         </button>
-        <button
-          className={`${small} ${on(block.tone === "accent")}`}
-          onClick={() =>
-            patch({ tone: block.tone === "accent" ? "plain" : "accent" })
-          }
-        >
+        <button className={`${small} ${on(block.tone === "accent")}`} onClick={() => patch({ tone: block.tone === "accent" ? "plain" : "accent" })}>
           강조
         </button>
         {block.kind !== "shortcut" &&
           block.kind !== "voice" &&
           block.kind !== "team" &&
           ([1, 2, 3] as const).map((h) => (
-            <button
-              key={h}
-              className={`${small} ${on(block.h === h)}`}
-              onClick={() => patch({ h })}
-            >
+            <button key={h} className={`${small} ${on(block.h === h)}`} onClick={() => patch({ h })}>
               {h === 1 ? "낮게" : h === 2 ? "보통" : "높게"}
             </button>
           ))}
         {block.kind !== "shortcut" && (
-          <button
-            className={`${small} ${on(block.share === "public")}`}
-            disabled={!spacePublic}
-            onClick={() =>
-              patch({ share: block.share === "public" ? "members" : "public" })
-            }
-          >
+          <button className={`${small} ${on(block.share === "public")}`} disabled={!spacePublic} onClick={() => patch({ share: block.share === "public" ? "members" : "public" })}>
             {block.share === "public" ? "누구나" : "멤버만"}
           </button>
         )}
         {block.kind === "custom" && (
-          <button
-            className={`${small} ${on(code)}`}
-            onClick={() => setCode(!code)}
-          >
+          <button className={`${small} ${on(code)}`} onClick={() => setCode(!code)}>
             코드
           </button>
         )}
-        <button
-          className={`${small} ml-auto border-rose/60 text-rose`}
-          onClick={remove}
-        >
+        <button className={`${small} ml-auto border-rose/60 text-rose`} onClick={remove}>
           빼기
         </button>
       </div>
       {block.kind === "shortcut" && (
-        <select
-          className={`${inputClass} h-10`}
-          aria-label="여는 칸"
-          value={block.target}
-          onChange={(e) => patch({ target: e.target.value as ShortcutTarget })}
-        >
+        <select className={`${inputClass} h-10`} aria-label="여는 칸" value={block.target} onChange={(e) => patch({ target: e.target.value as ShortcutTarget })}>
           {SHORTCUTS.map((s) => (
             <option key={s} value={s}>
               {SHORTCUT_LABEL[s]}
@@ -692,24 +549,14 @@ function MakeSheet({
       />
       <div className="my-3 flex flex-wrap gap-2">
         {EXAMPLES.map((x) => (
-          <button
-            key={x}
-            className="rounded-full border border-line px-3 py-1.5 text-[13px] text-muted"
-            onClick={() => setPrompt(x)}
-          >
+          <button key={x} className="rounded-full border border-line px-3 py-1.5 text-[13px] text-muted" onClick={() => setPrompt(x)}>
             {x}
           </button>
         ))}
       </div>
-      {!aiReady && (
-        <p className="mb-2 text-[13px] text-muted">AI 꺼짐 · 정해진 틀로만</p>
-      )}
+      {!aiReady && <p className="mb-2 text-[13px] text-muted">AI 꺼짐 · 정해진 틀로만</p>}
       <ErrorLine error={error} />
-      <Button
-        className="mt-2 h-12 w-full"
-        disabled={busy || !prompt.trim()}
-        onClick={() => onMake(prompt.trim(), edit)}
-      >
+      <Button className="mt-2 h-12 w-full" disabled={busy || !prompt.trim()} onClick={() => onMake(prompt.trim(), edit)}>
         {busy ? "만드는 중…" : "만들기"}
       </Button>
     </Sheet>

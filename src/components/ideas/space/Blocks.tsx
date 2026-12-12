@@ -2,11 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { spaceApi, type SpaceChatView } from "@/lib/ideas/spaceClient";
-import {
-  SHORTCUT_LABEL,
-  type ChecklistItem,
-  type ShortcutTarget,
-} from "@/lib/ideas/space";
+import { SHORTCUT_LABEL, type ChecklistItem, type ShortcutTarget } from "@/lib/ideas/space";
 import { Button, ErrorLine, inputClass } from "../../ui";
 
 /**
@@ -22,11 +18,7 @@ const time = (at: number) =>
 
 type BlockProps = { cardId: string; blockId: string };
 
-export function NotesBlock({
-  cardId,
-  blockId,
-  readOnly = false,
-}: BlockProps & { readOnly?: boolean }) {
+export function NotesBlock({ cardId, blockId, readOnly = false }: BlockProps & { readOnly?: boolean }) {
   const [text, setText] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -83,11 +75,7 @@ export function NotesBlock({
   );
 }
 
-export function ChecklistBlock({
-  cardId,
-  blockId,
-  readOnly = false,
-}: BlockProps & { readOnly?: boolean }) {
+export function ChecklistBlock({ cardId, blockId, readOnly = false }: BlockProps & { readOnly?: boolean }) {
   const [items, setItems] = useState<ChecklistItem[] | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -133,35 +121,18 @@ export function ChecklistBlock({
     <div className="flex h-full flex-col gap-2">
       <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {items?.map((item) => (
-          <li
-            key={item.id || item.text}
-            className="group flex items-center gap-2"
-          >
+          <li key={item.id || item.text} className="group flex items-center gap-2">
             <input
               type="checkbox"
               className="h-5 w-5 shrink-0 accent-[var(--marigold)]"
               disabled={readOnly}
               checked={item.done}
-              onChange={() =>
-                save(
-                  items.map((x) =>
-                    x.id === item.id ? { ...x, done: !x.done } : x,
-                  ),
-                )
-              }
+              onChange={() => save(items.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x)))}
               aria-label={item.text}
             />
-            <span
-              className={`min-w-0 flex-1 text-[15px] ${item.done ? "text-muted line-through" : ""}`}
-            >
-              {item.text}
-            </span>
+            <span className={`min-w-0 flex-1 text-[15px] ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
             {!readOnly && (
-              <button
-                aria-label="빼기"
-                className="shrink-0 px-1 text-[13px] text-muted"
-                onClick={() => save(items.filter((x) => x.id !== item.id))}
-              >
+              <button aria-label="빼기" className="shrink-0 px-1 text-[13px] text-muted" onClick={() => save(items.filter((x) => x.id !== item.id))}>
                 ✕
               </button>
             )}
@@ -174,17 +145,10 @@ export function ChecklistBlock({
             className={`${inputClass} h-10 flex-1`}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && !e.nativeEvent.isComposing && add()
-            }
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && add()}
             aria-label="더할 것"
           />
-          <Button
-            tone="quiet"
-            className="h-10 px-4"
-            disabled={!draft.trim()}
-            onClick={add}
-          >
+          <Button tone="quiet" className="h-10 px-4" disabled={!draft.trim()} onClick={add}>
             더하기
           </Button>
         </div>
@@ -206,12 +170,7 @@ export function ChatBlock({ cardId, blockId }: BlockProps) {
       const r = await spaceApi.chat(cardId, blockId, last.current);
       if (r.messages.length === 0) return;
       last.current = r.messages.at(-1)!.at;
-      setMessages((old) =>
-        [
-          ...old,
-          ...r.messages.filter((m) => !old.some((o) => o.id === m.id)),
-        ].slice(-300),
-      );
+      setMessages((old) => [...old, ...r.messages.filter((m) => !old.some((o) => o.id === m.id))].slice(-300));
     },
     [cardId, blockId],
   );
@@ -243,18 +202,9 @@ export function ChatBlock({ cardId, blockId }: BlockProps) {
     <div className="flex h-full flex-col gap-2">
       <ul ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto">
         {messages.map((m, i) => (
-          <li
-            key={m.id}
-            className={`flex flex-col ${m.own ? "items-end" : "items-start"}`}
-          >
-            {!m.own && messages[i - 1]?.author !== m.author && (
-              <span className="mb-0.5 text-[12px] text-muted">{m.name}</span>
-            )}
-            <span
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-1.5 text-[14px] ${m.own ? "bg-marigold text-night" : "bg-night"}`}
-            >
-              {m.text}
-            </span>
+          <li key={m.id} className={`flex flex-col ${m.own ? "items-end" : "items-start"}`}>
+            {!m.own && messages[i - 1]?.author !== m.author && <span className="mb-0.5 text-[12px] text-muted">{m.name}</span>}
+            <span className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-1.5 text-[14px] ${m.own ? "bg-marigold text-night" : "bg-night"}`}>{m.text}</span>
             <span className="text-[11px] text-muted">{time(m.at)}</span>
           </li>
         ))}
@@ -264,9 +214,7 @@ export function ChatBlock({ cardId, blockId }: BlockProps) {
           className={`${inputClass} h-10 flex-1`}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) =>
-            e.key === "Enter" && !e.nativeEvent.isComposing && send()
-          }
+          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()}
           aria-label="메시지"
         />
         <Button className="h-10 px-4" disabled={!text.trim()} onClick={send}>
@@ -278,15 +226,7 @@ export function ChatBlock({ cardId, blockId }: BlockProps) {
   );
 }
 
-export function ShortcutBlock({
-  target,
-  available,
-  onOpen,
-}: {
-  target: ShortcutTarget;
-  available: boolean;
-  onOpen: () => void;
-}) {
+export function ShortcutBlock({ target, available, onOpen }: { target: ShortcutTarget; available: boolean; onOpen: () => void }) {
   return (
     <button
       className="flex h-full w-full items-center justify-between rounded-xl border border-line bg-night px-4 py-3 text-left text-[15px] disabled:opacity-40"
@@ -301,16 +241,8 @@ export function ShortcutBlock({
 
 /** 직접 코드 블록이 쓰는 다리(mole.get/set/all, mole.me) + 앱 색 변수. 프레임 안 첫 스크립트. */
 function frameDoc(html: string, me: string): string {
-  const css =
-    typeof window === "undefined"
-      ? ""
-      : getComputedStyle(document.documentElement);
-  const vars = ["night", "surface", "line", "ink", "muted", "marigold"]
-    .map(
-      (n) =>
-        `--${n}:${(css ? css.getPropertyValue(`--${n}`) : "").trim() || "#888"};`,
-    )
-    .join("");
+  const css = typeof window === "undefined" ? "" : getComputedStyle(document.documentElement);
+  const vars = ["night", "surface", "line", "ink", "muted", "marigold"].map((n) => `--${n}:${(css ? css.getPropertyValue(`--${n}`) : "").trim() || "#888"};`).join("");
   const meJson = JSON.stringify({ name: me }).replace(/</g, "\\u003c");
   const bridge = `(function(){var n=0,w={};window.addEventListener("message",function(e){var d=e.data;if(!d||d.mole!=="reply")return;var c=w[d.n];if(!c)return;delete w[d.n];d.error?c[1](new Error(d.error)):c[0](d.value)});function ask(op,key,value){return new Promise(function(ok,no){n++;w[n]=[ok,no];parent.postMessage({mole:op,n:n,key:key,value:value},"*")})}window.mole={me:${meJson},get:function(k){return ask("get",k)},set:function(k,v){return ask("set",k,v)},all:function(){return ask("all")}}})();`;
   return [
@@ -328,12 +260,7 @@ function frameDoc(html: string, me: string): string {
  * 직접 코드 블록 — 격리된 프레임(sandbox="allow-scripts", 같은 출처 아님)에서 돈다.
  * 방 화면·로그인 정보·다른 블록에 손댈 수 없고, 바깥 네트워크도 막힘(CSP). 저장은 이 블록 칸에만(mole.set → /api/ideas/space kv).
  */
-export function CustomBlock({
-  cardId,
-  blockId,
-  html,
-  me,
-}: BlockProps & { html: string; me: string }) {
+export function CustomBlock({ cardId, blockId, html, me }: BlockProps & { html: string; me: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const doc = useMemo(() => frameDoc(html, me), [html, me]);
 
@@ -346,25 +273,11 @@ export function CustomBlock({
         key?: unknown;
         value?: unknown;
       };
-      if (
-        !d ||
-        typeof d.n !== "number" ||
-        (d.mole !== "get" && d.mole !== "set" && d.mole !== "all")
-      )
-        return;
-      const reply = (value: unknown, error?: string) =>
-        frame.current?.contentWindow?.postMessage(
-          { mole: "reply", n: d.n, value, error },
-          "*",
-        );
+      if (!d || typeof d.n !== "number" || (d.mole !== "get" && d.mole !== "set" && d.mole !== "all")) return;
+      const reply = (value: unknown, error?: string) => frame.current?.contentWindow?.postMessage({ mole: "reply", n: d.n, value, error }, "*");
       try {
         if (d.mole === "set") {
-          const r = await spaceApi.kv(
-            cardId,
-            blockId,
-            String(d.key ?? ""),
-            d.value,
-          );
+          const r = await spaceApi.kv(cardId, blockId, String(d.key ?? ""), d.value);
           reply(r.data.kv?.[String(d.key)] ?? null);
         } else {
           const r = await spaceApi.data(cardId, blockId);
@@ -379,13 +292,5 @@ export function CustomBlock({
     return () => window.removeEventListener("message", onMessage);
   }, [cardId, blockId]);
 
-  return (
-    <iframe
-      ref={frame}
-      title="직접 코드"
-      sandbox="allow-scripts allow-forms allow-modals"
-      srcDoc={doc}
-      className="h-full w-full rounded-xl border border-line bg-surface"
-    />
-  );
+  return <iframe ref={frame} title="직접 코드" sandbox="allow-scripts allow-forms allow-modals" srcDoc={doc} className="h-full w-full rounded-xl border border-line bg-surface" />;
 }

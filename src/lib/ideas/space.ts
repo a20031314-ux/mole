@@ -16,9 +16,11 @@
  * 앱·서버 공용(순수 함수). 저장은 server/spaceStore.ts, API는 app/api/ideas/space/route.ts.
  */
 
+import { cleanDesign, starterDesign, type DesignNode } from "./design.ts";
+
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "team", "shortcut", "custom"] as const;
+export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "shortcut", "custom"] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** 바로가기 블록이 여는 방 칸(Room.tsx Section 중 일부). */
@@ -41,6 +43,7 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
   chat: "채팅",
   notes: "메모",
   checklist: "체크리스트",
+  design: "캔버스",
   team: "팀 시간표",
   shortcut: "바로가기",
   custom: "직접 코드",
@@ -66,6 +69,8 @@ export type SpaceBlock = {
   target?: ShortcutTarget;
   /** custom: 한 장짜리 HTML(스크립트·스타일 안에). */
   html?: string;
+  /** design: 캔버스에 그린 화면(lib/ideas/design.ts — 토큰·컴포넌트만, 코드와 1:1). */
+  design?: DesignNode;
 };
 
 export type SpacePage = {
@@ -134,7 +139,7 @@ export function defaultSpace(): Space {
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-export function cleanBlock(input: unknown, fallbackId: string): Clean<SpaceBlock> {
+export function cleanBlock(input: unknown, fallbackId: string, rand: () => string = () => Math.random().toString(36).slice(2, 10)): Clean<SpaceBlock> {
   if (!input || typeof input !== "object") return { ok: false, error: "BAD_BLOCK" };
   const raw = input as Record<string, unknown>;
   const kind = raw.kind as BlockKind;
@@ -151,6 +156,11 @@ export function cleanBlock(input: unknown, fallbackId: string): Clean<SpaceBlock
     const target = raw.target as ShortcutTarget;
     if (!SHORTCUTS.includes(target)) return { ok: false, error: "BAD_BLOCK" };
     out.target = target;
+  }
+  if (kind === "design") {
+    const design = raw.design ? cleanDesign(raw.design, rand) : { ok: true as const, value: starterDesign(rand) };
+    if (!design.ok) return design;
+    out.design = design.value;
   }
   if (kind === "custom") {
     const html = typeof raw.html === "string" ? raw.html : "";
@@ -172,7 +182,7 @@ export function cleanPage(input: unknown, fallbackId: string, rand: () => string
   const blocks: SpaceBlock[] = [];
   const seen = new Set<string>();
   for (const item of list) {
-    const cleaned = cleanBlock(item, newBlockId(rand));
+    const cleaned = cleanBlock(item, newBlockId(rand), rand);
     if (!cleaned.ok) return cleaned;
     let b = cleaned.value;
     if (seen.has(b.id)) b = { ...b, id: newBlockId(rand) };
@@ -204,7 +214,7 @@ export function cleanSpace(input: unknown, now: number, rand: () => string): Cle
     page.blocks.forEach((b) => blockIds.add(b.id));
     pages.push(page);
   }
-  if (JSON.stringify(pages).length > 400_000) return { ok: false, error: "CODE_TOO_LONG" };
+  if (JSON.stringify(pages).length > 900_000) return { ok: false, error: "SPACE_TOO_BIG" };
   return { ok: true, value: { pages, at: now, custom: true, visibility: raw.visibility === "public" ? "public" : "private" } };
 }
 
@@ -219,9 +229,7 @@ export function findBlock(space: Space, blockId: string): SpaceBlock | null {
 /** 멤버가 아닌 사람에게 보일 공간 — 비공개면 null, 공개면 공개 블록만(공개 블록이 없는 페이지는 뺌). 바로가기는 방 칸이라 뺌. */
 export function publicSpace(space: Space): Space | null {
   if (space.visibility !== "public") return null;
-  const pages = space.pages
-    .map((p) => ({ ...p, prompt: undefined, blocks: p.blocks.filter((b) => b.share === "public" && b.kind !== "shortcut") }))
-    .filter((p) => p.blocks.length > 0);
+  const pages = space.pages.map((p) => ({ ...p, prompt: undefined, blocks: p.blocks.filter((b) => b.share === "public" && b.kind !== "shortcut") })).filter((p) => p.blocks.length > 0);
   return pages.length > 0 ? { ...space, pages } : null;
 }
 
@@ -265,7 +273,12 @@ export const RECIPES: Recipe[] = [
   {
     test: /출시|런칭|launch|릴리스|release/i,
     title: "출시 준비",
-    blocks: [r("checklist", "출시 체크리스트", { tone: "accent", h: 3 }), r("shortcut", "데모", { size: "half", h: 1, target: "demo" }), r("shortcut", "요청", { size: "half", h: 1, target: "requests" }), r("notes", "출시 노트")],
+    blocks: [
+      r("checklist", "출시 체크리스트", { tone: "accent", h: 3 }),
+      r("shortcut", "데모", { size: "half", h: 1, target: "demo" }),
+      r("shortcut", "요청", { size: "half", h: 1, target: "requests" }),
+      r("notes", "출시 노트"),
+    ],
   },
   {
     test: /체크|할\s*일|todo|투두/i,
@@ -308,6 +321,8 @@ export function generatePrompt(ask: string, project: { title: string; problem: s
     `checklist — 함께 쓰는 체크리스트.`,
     `team — 팀 시간표: 멤버마다 지금 상태(업무·집중·개인), 날짜별 멤버 시간 띠와 모두 되는 시간, 회의 잡기(겹치는 시간 추천 → 예약·캘린더 초대). 일정·가용 시간·회의 예약이 필요하면 이것(멤버에게만 보임).`,
     `shortcut — 방의 다른 칸을 여는 버튼. target: ${SHORTCUTS.join(" | ")}`,
+    `design — 디자이너가 캔버스에 그린 화면(토큰·컴포넌트 트리). 새로 만들지 않는다. 지금 페이지에 있으면 {"id","kind":"design","title"}만 돌려주면 그대로 남는다.
+  "이 디자인대로 동작하게"라는 요청이면 design 트리의 모양(틀·글·버튼·입력칸, 색 토큰)을 그대로 살린 custom 블록을 design 블록 바로 뒤에 만든다.`,
     `custom — 위에 없는 기능은 직접 코드로. html에 한 장짜리 HTML(인라인 <style>·<script>만, 바깥 파일·네트워크 요청 불가).
   저장은 await mole.get(key) / await mole.set(key, value)(이 블록만의 공유 저장소, JSON 값, 모든 멤버가 같이 씀, 모두 합쳐 ${SPACE_LIMITS.data}자).
   다른 사람이 바꾼 값을 보려면 몇 초마다 mole.get을 다시 부른다. 내 이름은 mole.me.name.
