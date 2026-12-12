@@ -14,6 +14,8 @@ import { AGENT_KINDS, workflowOf } from "@/lib/ideas/space";
 import { CoordinatorBlock, OutputsBlock, StatusBlock, StatusRow, ThreadBlock, ThreadsBlock } from "./Agent";
 import { WorkflowSheet, TemplateSheet } from "./Workflow";
 import { workbenchApi } from "@/lib/ideas/workbenchClient";
+import { JobsPane } from "../JobsPane";
+import { readCachedAccount } from "@community/core/account/session.ts";
 import type { ProjectStatus } from "@/lib/ideas/workbench";
 
 /**
@@ -356,12 +358,13 @@ export function SpacePane({
                     )}
                   </div>
                 )}
-                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" || b.kind === "status" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
+                <div className={b.kind === "shortcut" || b.kind === "design" || b.kind === "projects" || b.kind === "status" || b.kind === "jobs" ? "" : b.kind === "voice" || b.kind === "team" ? "min-h-[150px]" : HEIGHT[b.h]}>
                   {b.kind === "status" && (visitor ? visitorStatus && <StatusRow status={visitorStatus} /> : <StatusBlock cardId={cardId} />)}
                   {b.kind === "coordinator" && !visitor && <CoordinatorBlock cardId={cardId} />}
                   {b.kind === "threads" && !visitor && <ThreadsBlock cardId={cardId} />}
                   {b.kind === "thread" && !visitor && <ThreadBlock cardId={cardId} />}
                   {b.kind === "outputs" && !visitor && <OutputsBlock cardId={cardId} />}
+                  {b.kind === "jobs" && <JobsPane cardId={cardId} me={readCachedAccount()?.id ?? ""} />}
                   {b.kind === "design" && b.design && <DesignView node={b.design} />}
                   {b.kind === "voice" && <VoiceBlock cardId={cardId} blockId={b.id} />}
                   {b.kind === "team" && !visitor && <TeamTime cardId={cardId} voiceBlock={page.blocks.find((x) => x.kind === "voice")?.id ?? null} />}
@@ -536,6 +539,7 @@ function BlockEditor({
           block.kind !== "projects" &&
           block.kind !== "design" &&
           block.kind !== "status" &&
+          block.kind !== "jobs" &&
           ([1, 2, 3] as const).map((h) => (
             <button key={h} className={`${small} ${on(block.h === h)}`} onClick={() => patch({ h })}>
               {h === 1 ? "낮게" : h === 2 ? "보통" : "높게"}

@@ -10,6 +10,8 @@ export type LegalInfo = { operator: string; bizNo: string; contact: string; addr
 export type LegalSection = { title: string; lines: string[] };
 export type LegalDoc = { title: string; sections: LegalSection[] };
 
+import { MOLE_TERMS } from "./ideas/mole.ts";
+
 const on = (features: Record<string, boolean>, id: string) => features[id] === true;
 
 /** 운영자 줄 — 빈 칸은 뺀다. */
@@ -75,6 +77,8 @@ export function termsDoc(app: string, info: LegalInfo, features: Record<string, 
       { title: "서비스", lines: [`${app}는 이 약관에 동의한 회원에게 서비스를 제공합니다. 약관을 바꾸면 시행 7일 전에 앱에 알립니다.`] },
       { title: "회원의 약속", lines: ["다른 사람을 사칭하거나 괴롭히는 글, 불법·음란·광고 글을 올리지 않습니다.", "어기면 글을 가리고 이용을 정지할 수 있습니다. 신고·차단은 앱 안에서 할 수 있습니다."] },
       ...(refund.length ? [{ title: "결제와 환불", lines: refund }] : []),
+      // 아이디어 모듈 프로젝트의 수익 분배(lib/ideas/mole.ts) — 살 수 없고 넘길 수 없는 기여 기록.
+      ...(on(features, "ideas") ? [{ title: "mole(기여 지분)", lines: [...MOLE_TERMS] }] : []),
       { title: "책임", lines: ["회원끼리 생긴 일은 당사자 사이의 일이며, 운영자는 고의나 중대한 과실이 없는 한 책임지지 않습니다."] },
       ...(operatorLines(info).length ? [{ title: "운영자", lines: operatorLines(info) }] : []),
     ],

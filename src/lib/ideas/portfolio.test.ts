@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanContact, cleanHandle, cleanSettings, defaultSettings, recordOf, rowChips, totalsChips } from "./portfolio.ts";
+import { cleanContact, cleanSettings, defaultSettings, settingsOf, recordOf, rowChips, totalsChips } from "./portfolio.ts";
 import { emptyRoom } from "./room.ts";
 import type { IdeaCard } from "./rules.ts";
 import type { MeetingRecord } from "./meeting.ts";
@@ -21,21 +21,13 @@ const card = (id: string, over: Partial<IdeaCard> = {}): IdeaCard => ({
   ...over,
 });
 
-test("주소 이름: 소문자·숫자·밑줄 3~20자, @ 떼고, 예약어는 막는다", () => {
-  assert.deepEqual(cleanHandle("@MinJi_01"), { ok: true, value: "minji_01" });
-  assert.deepEqual(cleanHandle(""), { ok: true, value: "" });
-  assert.equal(cleanHandle("ab").ok, false);
-  assert.equal(cleanHandle("_abc").ok, false);
-  assert.equal(cleanHandle("민지").ok, false);
-  assert.deepEqual(cleanHandle("admin"), { ok: false, error: "HANDLE_TAKEN" });
-});
-
-test("설정: 주소 이름이 없으면 웹 공개도 꺼진다", () => {
-  const on = cleanSettings({ handle: "minji", web: true }, defaultSettings());
-  assert.deepEqual(on, { ok: true, value: { handle: "minji", web: true, contact: true } });
-  const off = cleanSettings({ handle: "" }, on.ok ? on.value : defaultSettings());
-  assert.deepEqual(off, { ok: true, value: { handle: "", web: false, contact: true } });
-  assert.equal(cleanSettings({ handle: "x" }, defaultSettings()).ok, false);
+test("설정: @아이디가 없으면 웹 공개도 꺼진다, 옛 저장 값의 handle은 버린다", () => {
+  const on = cleanSettings({ web: true }, defaultSettings(), true);
+  assert.deepEqual(on, { web: true, contact: true });
+  assert.deepEqual(cleanSettings({ web: true }, defaultSettings(), false), { web: false, contact: true });
+  assert.deepEqual(cleanSettings({ contact: false }, on, true), { web: true, contact: false });
+  assert.deepEqual(settingsOf({ handle: "minji", web: true } as never), { web: true, contact: true });
+  assert.deepEqual(settingsOf(null), defaultSettings());
 });
 
 test("연락하기: 내용 필수, 연락처는 한 줄 80자", () => {

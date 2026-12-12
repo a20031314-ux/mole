@@ -27,6 +27,7 @@ import { ErrorLine, Icon } from "./ui";
 import { HelpButton } from "./Help";
 import { AgentChat } from "./navi/AgentChat";
 import { onNaviGo } from "@/lib/navi/client";
+import { IDEAS_NAVI_ACTIONS } from "@/lib/ideas/naviActions";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
@@ -266,7 +267,7 @@ export function App() {
 
       {!wide && nav}
 
-      {tenant.config.modules.navi && <AgentChat where="app" here={tab} />}
+      {tenant.config.modules.navi && <AgentChat where="app" here={tab} actions={tenant.config.modules.ideas ? IDEAS_NAVI_ACTIONS : undefined} />}
       {/* 어디서나 openProfile(계정)로 여는 프로필(프로필 공간, ideas 모듈). */}
       {tenant.config.modules.ideas && <ProfileHost />}
 

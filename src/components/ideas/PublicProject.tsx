@@ -1,5 +1,8 @@
 "use client";
 
+import { readCachedAccount } from "@community/core/account/session.ts";
+import { moleApi } from "@/lib/ideas/moleClient";
+import { JobsPane } from "./JobsPane";
 import { useEffect, useRef, useState } from "react";
 import { withTenantQuery } from "@community/core/tenantClient.ts";
 import { chatApi, ideasApi, lookSrc, requestApi, roomApi, type ChatMessageView, type ChatState, type PublicScreenView, type PublicView } from "@/lib/ideas/client";
@@ -29,7 +32,7 @@ import type { ProjectStatus } from "@/lib/ideas/workbench";
  * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 메뉴는 남기고 머리 한 줄 · 가운데 무대(구조도 화면)/업데이트/구조도(여러 열) · 오른쪽 채팅 칸이 늘 열림.
  */
 
-type Tab = "intro" | "updates" | "map" | "chat" | "space";
+type Tab = "intro" | "updates" | "map" | "chat" | "space" | "jobs";
 const UPDATE_LABEL: Record<string, string> = { merge: "반영됨", decision: "결정", note: "회의" };
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -61,6 +64,20 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
     const timer = setInterval(tick, 15_000);
     return () => clearInterval(timer);
   }, [id, named]);
+  // 업무 입찰(모집 중인 할 일이 있을 때만 "모집" 칸).
+  const [hasJobs, setHasJobs] = useState(false);
+  const me = readCachedAccount()?.id ?? "";
+
+  useEffect(() => {
+    let alive = true;
+    moleApi.jobs(id).then(
+      (r) => alive && setHasJobs(r.jobs.some((j) => j.status === "open" || (j.status === "offered" && j.pick?.id === me))),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, me]);
 
   useEffect(() => {
     let alive = true;
@@ -121,6 +138,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
     { id: "updates", label: "업데이트" },
     ...(hasMap ? [{ id: "map" as const, label: "구조도" }] : []),
     ...(hasSpace ? [{ id: "space" as const, label: "공간" }] : []),
+    ...(hasJobs ? [{ id: "jobs" as const, label: "모집" }] : []),
   ];
   // 무대(구조도 화면 + 실시간 채팅)부터. 고르는 중인 후보가 있고 회의가 없으면 업데이트부터.
   const first: Tab = !view?.meeting && view?.round?.status === "open" ? "updates" : "chat";
@@ -203,6 +221,11 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
               {/* 넓은 화면은 업데이트·구조도만(채팅은 오른쪽 칸) — 칸이 하나면 머리줄 선만. */}
               {tabs.length > 1 ? <GroupTabs items={tabs} value={current} onPick={setTab} /> : <div className="border-b border-line" />}
             </div>
+            {current === "jobs" && (
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+                <JobsPane cardId={id} me={me} />
+              </div>
+            )}
             {current === "intro" && <IntroPane intro={view.intro} screens={introTree(view.intro, view.screens)} demoBase={demo} />}
             {current === "updates" && <Updates cardId={id} view={view} round={Boolean(view.round)} />}
             {current === "map" && (
@@ -379,6 +402,27 @@ function Stage({ cardId, screens, stage, isHost, big, onFix, onStaged }: { cardI
   );
 }
 
+/** 무대에 띄울 화면이 없을 때(구조도 없음) — 빈 검은 칸 대신 상태 한 줄과 다음 단추. */
+function EmptyStage({ big, actions }: { big: boolean; actions: { label: string; run: () => void }[] }) {
+  return (
+    <section aria-label="무대" className={`flex flex-col items-center justify-center gap-3 px-4 py-6 ${big ? "min-h-0 flex-1" : "shrink-0 border-y border-line bg-surface"}`}>
+      {big && (
+        <span aria-hidden className="block aspect-[9/16] h-[min(40dvh,360px)] rounded-2xl border border-dashed border-line" />
+      )}
+      <p className="text-[14px] text-muted">띄운 화면 없음</p>
+      {actions.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {actions.map((a, i) => (
+            <Button key={a.label} tone={i === 0 ? undefined : "quiet"} className="h-11" onClick={a.run}>
+              {a.label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** 공감 버튼(남의 글에만). */
 function Like({ count, on, own, onClick }: { count: number; on: boolean; own: boolean; onClick: () => void }) {
   if (own) return count > 0 ? <span className="shrink-0 px-2 text-[12px] tabular-nums text-muted">공감 {count}</span> : null;
@@ -481,6 +525,7 @@ export function PublicChat({
   onMeeting,
   screens,
   chat = true,
+  empty,
 }: {
   cardId: string;
   fixing: RoomRef | null;
@@ -489,6 +534,8 @@ export function PublicChat({
   onMeeting: () => void;
   screens?: PublicScreenView[];
   chat?: boolean;
+  /** 무대에 띄울 화면이 없을 때 보일 단추(멤버 — 구조도 만들기·회의 열기 등). 없으면 상태 한 줄만. */
+  empty?: { label: string; run: () => void }[];
 }) {
   const [state, setState] = useState<ChatState | null>(null);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
@@ -577,6 +624,7 @@ export function PublicChat({
       {screens && screens.length > 0 && state && (
         <Stage cardId={cardId} screens={screens} stage={state.stage} isHost={state.isHost} big={!chat} onFix={onFix ?? (() => {})} onStaged={() => setTick((t) => t + 1)} />
       )}
+      {screens && screens.length === 0 && state && <EmptyStage big={!chat} actions={empty ?? []} />}
       {!chat && <ErrorLine error={error} />}
       {chat && (
         <>

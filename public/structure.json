@@ -2635,6 +2635,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/JobsPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/KeysPane.tsx"
         },
         {
@@ -2644,6 +2648,10 @@
         {
           "kind": "screen",
           "path": "src/components/ideas/Meeting.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/MolePane.tsx"
         },
         {
           "kind": "screen",
@@ -2985,7 +2993,7 @@
       "id": "navi",
       "label": "이동식 에이전트 채팅",
       "summary": "어느 화면에나 떠 있는 말풍선 — 찾는 곳을 물으면 그 화면·칸을 열어 줌(구조도·도움말이 지도, AI는 크레딧)",
-      "description": "이동식 에이전트 채팅 — 끌어 옮기는 말풍선, \"API 키 입력창 어디야?\" → 그 화면·칸을 열어 줌. 지도 = 구조도(public/structure.json)·도움말(public/help)·관리자/운영자 화면(lib/navi/places.ts), 권한 안에서만. 낱말로 못 찾으면 AI(Haiku, 크레딧).",
+      "description": "이동식 에이전트 채팅 — 끌어 옮기는 말풍선, \"API 키 입력창 어디야?\" → 그 화면·칸을 열어 줌. 시리처럼 ⌘K·길게 눌러 말하기, 지금 화면(context.ts)을 대상으로 모듈 동작(actions.ts)을 실행(되돌리기 어려운 것은 확인 뒤). 지도 = 구조도(public/structure.json)·도움말(public/help)·관리자/운영자 화면(lib/navi/places.ts), 권한 안에서만. 낱말로 못 찾으면 AI(Haiku, 크레딧).",
       "tabs": [],
       "actions": [
         {
@@ -3001,9 +3009,9 @@
           "id": "navi.ask",
           "name": "ask",
           "label": "ask",
-          "args": "{ question, here?, hints? }",
-          "result": "{ answer, places, left }",
-          "note": "AI(Haiku)에게 자리 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌",
+          "args": "{ question, here?, hints?, actions?, subject?, today? }",
+          "result": "{ answer, places, action?, left }",
+          "note": "AI(Haiku)에게 자리·동작 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌",
           "admin": false
         },
         {
@@ -3328,6 +3336,22 @@
             "agent.transfer"
           ],
           "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.molepane",
+          "label": "MolePane",
+          "path": "src/components/ideas/MolePane.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.jobspane",
+          "label": "업무 입찰",
+          "path": "src/components/ideas/JobsPane.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
           "kind": "part"
         },
         {
@@ -3724,6 +3748,14 @@
           "kind": "part"
         },
         {
+          "id": "me.jobspane",
+          "label": "업무 입찰",
+          "path": "src/components/ideas/JobsPane.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
           "id": "me.grouptabs",
           "label": "위 큰 칸",
           "path": "src/components/ideas/GroupTabs.tsx",
@@ -3843,6 +3875,14 @@
           "path": "src/components/ideas/space/Workflow.tsx",
           "actions": [],
           "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.molepane",
+          "label": "MolePane",
+          "path": "src/components/ideas/MolePane.tsx",
+          "actions": [],
+          "parent": "me.portfolio",
           "kind": "part"
         },
         {

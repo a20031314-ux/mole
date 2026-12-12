@@ -16,6 +16,7 @@ import { HelpButton } from "../Help";
 import { KeysPane } from "./KeysPane";
 import { IntroPane, introTree } from "./Intro";
 import { LaunchPane } from "./LaunchPane";
+import { useNaviSubject } from "@/lib/navi/context";
 import { SetupPane } from "./SetupPane";
 import { TeamTime } from "./time/TeamTime";
 import { SpacePane } from "./space/Space";
@@ -27,11 +28,12 @@ import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
 import { AgentPane } from "./AgentPane";
+import { MolePane } from "./MolePane";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
- *   작업실(멤버만, 처음 열면 여기): 공간 · 시작 · 할 일 · 일정(팀 시간표·회의 잡기, time/TeamTime) · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록
+ *   작업실(멤버만, 처음 열면 여기): 공간 · 시작 · 할 일 · 일정(팀 시간표·회의 잡기, time/TeamTime) · 구조도(화면 · 기능 · 전체) · 데모 · 소개 · 대화 · 키 · 출시 · 기록(결정·기여·mole(기여 지분, MolePane)·타임라인)
  *     키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)·출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
  *     소개(개요·기능 사용샷·데모·구조도 — 자동, 칸마다 고침, Intro.tsx)·구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
  *     공간 = 프로젝트마다 꾸미는 워크스페이스(space/Space.tsx — 블록 편집·에이전트 만들기·직접 코드), 작업실을 열면 처음 여는 칸.
@@ -328,6 +330,9 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
     setSetupOpen(false);
     setSpace(sp);
   };
+  // 이동식 에이전트 비서에게 "여기 = 이 방"(lib/navi/context.ts) — 지금 칸과 열 수 있는 칸.
+  const naviTargets: Section[] = view ? [...SPACES.flatMap((x) => x.sections.filter((s) => allowed(s) || (wide && s === SIDE[x.id]))), "setup"] : [];
+  useNaviSubject(view ? { kind: "room", id, label: view.card.title, section, targets: naviTargets.map((s) => ({ id: s, label: SUB_LABEL[s] })), open: (t) => go(t as Section, null) } : null);
   const openDemo = (screen: { open: string; label: string }) => {
     setDemoScreen(screen);
     go("demo", null);
@@ -436,7 +441,18 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
       )}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
-      {view && section === "pchat" && <PublicChat {...chatProps} screens={pub?.screens ?? []} chat={!wide} />}
+      {view && section === "pchat" && (
+        <PublicChat
+          {...chatProps}
+          screens={pub?.screens ?? []}
+          chat={!wide}
+          empty={[
+            // 무대 화면은 구조도에서 온다 — 없으면 구조도를 만드는 곳(시작 또는 구조도 칸)으로.
+            { label: "구조도 만들기", run: () => go(starting ? "start" : "screens", null) },
+            { label: "회의 열기", run: () => go("meet", null) },
+          ]}
+        />
+      )}
       {view && section === "requests" && scroll(<RequestList cardId={id} onRef={openRef} version={reqVersion} />)}
       {view && section === "updates" && pub && <Updates cardId={id} view={pub} round={software || Boolean(pub.round)} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
@@ -561,6 +577,8 @@ function Log({ view, busy, run }: RunProps) {
           ))}
         </ul>
       </section>
+
+      <MolePane cardId={id} members={view.members.map((m) => ({ id: m.id, name: m.name }))} me={view.me} />
 
       <Timeline entries={view.room.timeline.map((e) => ({ ...e, name: e.account ? (names.get(e.account) ?? null) : null }))} />
     </div>

@@ -11,3 +11,17 @@ export function guestLoginOn(): boolean {
   if (env === "0") return false;
   return (brand as { guestLogin?: boolean }).guestLogin === true;
 }
+
+/**
+ * 손님 계정의 처음 이름. brand.config.ts guestName의 "{n}"에 몇 번째 손님인지(1부터, 서비스 전체 하나의 차례)를 넣는다.
+ * 없으면 "손님 1234"(무작위 네 자리). 이름은 내 정보·프로필에서 바꾼다.
+ */
+export function guestNameOf(n: number, template = (brand as { guestName?: string }).guestName): string {
+  if (template && template.includes("{n}")) return template.replace("{n}", String(n));
+  return `손님 ${1000 + Math.floor(Math.random() * 9000)}`;
+}
+
+/** 이 브랜드가 차례 번호를 쓰나(guestName에 {n}) — 쓰지 않으면 저장소에 차례를 세지 않는다. */
+export function guestNameNumbered(): boolean {
+  return ((brand as { guestName?: string }).guestName ?? "").includes("{n}");
+}
