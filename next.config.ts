@@ -17,8 +17,8 @@ const nextConfig: NextConfig = {
     : {
         async rewrites() {
           return [
-            // 프로필 주소 /@핸들 → 프로필 화면(src/app/u). 폴더 이름에 @를 쓰면 Next의 병렬 경로가 된다.
-            { source: "/@:handle", destination: "/u?h=:handle" },
+            // mole: 웹 공개 프로필(포트폴리오) 짧은 주소 /@이름 → /w/u/이름. 엔진 기본(/u?h=)은 /u로 그대로 열린다. 폴더 이름에 @를 쓰면 Next의 병렬 경로가 된다.
+            { source: "/@:handle", destination: "/w/u/:handle" },
             // 패스키를 앱과 나누는 연결 증명(src/app/api/well-known).
             { source: "/.well-known/assetlinks.json", destination: "/api/well-known/assetlinks" },
             { source: "/.well-known/apple-app-site-association", destination: "/api/well-known/apple-app-site-association" },

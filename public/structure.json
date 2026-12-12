@@ -3111,6 +3111,14 @@
           "kind": "screen"
         },
         {
+          "id": "ideas.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": [],
+          "parent": "ideas.ideas",
+          "kind": "screen"
+        },
+        {
           "id": "ideas.projecttile",
           "label": "카드 그림 타일",
           "path": "src/components/ideas/ProjectTile.tsx",
@@ -3227,6 +3235,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": [],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
           "id": "ideas.demopane",
           "label": "데모",
           "path": "src/components/ideas/structure/DemoPane.tsx",
@@ -3324,6 +3340,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
+          "actions": [],
+          "parent": "ideas.profile",
+          "kind": "part"
+        },
+        {
           "id": "ideas.credits",
           "label": "AI 크레딧 표시",
           "path": "src/components/ideas/Credits.tsx",
@@ -3334,6 +3358,30 @@
           ],
           "parent": "ideas.requests",
           "kind": "part"
+        },
+        {
+          "id": "ideas.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": [],
+          "parent": "ideas.space",
+          "kind": "screen"
         }
       ]
     },
@@ -3577,6 +3625,14 @@
           "kind": "part"
         },
         {
+          "id": "me.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": [],
+          "parent": "me.mypage",
+          "kind": "screen"
+        },
+        {
           "id": "me.accountsetup",
           "label": "계정 지키기",
           "path": "src/components/account/AccountSetup.tsx",
@@ -3585,11 +3641,170 @@
           "kind": "part"
         },
         {
+          "id": "me.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.stage",
+            "ideas.chat.get",
+            "ideas.chat.request",
+            "ideas.chat.say",
+            "ideas.chat.like",
+            "ideas.chat.hide"
+          ],
+          "parent": "me.profile",
+          "kind": "screen"
+        },
+        {
+          "id": "me.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": [],
+          "parent": "me.profile",
+          "kind": "part"
+        },
+        {
+          "id": "me.portfolio",
+          "label": "프로필 포트폴리오 조각",
+          "path": "src/components/ideas/space/Portfolio.tsx",
+          "actions": [],
+          "parent": "me.profile",
+          "kind": "part"
+        },
+        {
           "id": "me.fingerprinticon",
           "label": "지문 아이콘",
           "path": "src/components/account/FingerprintIcon.tsx",
           "actions": [],
           "parent": "me.accountsetup",
+          "kind": "part"
+        },
+        {
+          "id": "me.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.intro",
+          "label": "서비스 소개",
+          "path": "src/components/ideas/Intro.tsx",
+          "actions": [
+            "ideas.room.intro.edit",
+            "ideas.room.intro.shot"
+          ],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.meeting",
+          "label": "회의",
+          "path": "src/components/ideas/Meeting.tsx",
+          "actions": [
+            "meet.get",
+            "ideas.tried",
+            "ideas.meet.draft",
+            "ideas.meet.request",
+            "ideas.meet.hide",
+            "ideas.meet.mute",
+            "ideas.meet.demo",
+            "ideas.meet.close",
+            "ideas.meet.say",
+            "ideas.meet.draft.drop",
+            "ideas.meet.draft.accept",
+            "ideas.meet.summary",
+            "ideas.meet.open"
+          ],
+          "parent": "me.publicproject",
+          "kind": "screen"
+        },
+        {
+          "id": "me.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
+          ],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.tree",
+          "label": "앱 지도 나무",
+          "path": "src/components/ideas/structure/Tree.tsx",
+          "actions": [],
+          "parent": "me.publicproject",
+          "kind": "part"
+        },
+        {
+          "id": "me.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "part"
+        },
+        {
+          "id": "me.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": [],
+          "parent": "me.space",
+          "kind": "screen"
+        },
+        {
+          "id": "me.setuppane",
+          "label": "방 시작 단계",
+          "path": "src/components/ideas/SetupPane.tsx",
+          "actions": [
+            "ideas.room.setup",
+            "ideas.room.auto",
+            "ideas.room.repo",
+            "ideas.room.demo",
+            "ideas.room.structure.url"
+          ],
+          "parent": "me.intro",
+          "kind": "part"
+        },
+        {
+          "id": "me.credits",
+          "label": "AI 크레딧 표시",
+          "path": "src/components/ideas/Credits.tsx",
+          "actions": [
+            "ideas.credits.get",
+            "ideas.credits.topup",
+            "ideas.credits.cancel"
+          ],
+          "parent": "me.meeting",
           "kind": "part"
         }
       ]
