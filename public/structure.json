@@ -2485,6 +2485,10 @@
         },
         {
           "kind": "screen",
+          "path": "src/components/ideas/AgentPane.tsx"
+        },
+        {
+          "kind": "screen",
           "path": "src/components/ideas/CardLookEditor.tsx"
         },
         {
@@ -3121,6 +3125,22 @@
             "ideas.room.auto",
             "ideas.room.structure.refresh",
             "ideas.room.structure.url"
+          ],
+          "parent": "ideas.room",
+          "kind": "part"
+        },
+        {
+          "id": "ideas.agentpane",
+          "label": "프로젝트 방 \"에이전트\" 칸",
+          "path": "src/components/ideas/AgentPane.tsx",
+          "actions": [
+            "agent.status",
+            "agent.poll",
+            "agent.pr",
+            "agent.connect",
+            "agent.say",
+            "agent.disconnect",
+            "agent.transfer"
           ],
           "parent": "ideas.room",
           "kind": "part"

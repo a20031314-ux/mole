@@ -22,6 +22,7 @@ import { FeatureMap } from "./structure/FeatureMap";
 import { ScreenMap } from "./structure/ScreenMap";
 import { WholeMap } from "./structure/WholeMap";
 import { NoStructure, type MapCtx, type MapSection } from "./structure/common";
+import { AgentPane } from "./AgentPane";
 import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
@@ -41,10 +42,10 @@ import { RAIL_W, useWide } from "@/lib/wide";
  */
 
 export type Space = "work" | "public";
-type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "agent" | "launch" | "keys" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
 const MAPS: Section[] = ["screens", "features", "whole"];
 const SPACES: { id: Space; label: string; sections: Section[] }[] = [
-  { id: "work", label: "작업실", sections: ["start", "tasks", "screens", "features", "whole", "demo", "chat", "keys", "launch", "log"] },
+  { id: "work", label: "작업실", sections: ["start", "agent", "tasks", "screens", "features", "whole", "demo", "chat", "keys", "launch", "log"] },
   { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
 const SOFTWARE_ONLY: Section[] = ["demo", ...MAPS];
@@ -57,6 +58,7 @@ const SUB_LABEL: Record<Section, string> = {
   tasks: "명령",
   launch: "출시",
   keys: "키",
+  agent: "에이전트",
   screens: "화면",
   features: "기능",
   whole: "전체",
@@ -404,6 +406,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
           <Commands view={view} busy={busy} run={run} draft={draft} onDraftUsed={() => setDraft(null)} />
         </>
       )}
+      {view && section === "agent" && <AgentPane cardId={id} />}
       {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} onKeys={() => go("keys", null)} />}
       {view && section === "keys" && <KeysPane view={view} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
