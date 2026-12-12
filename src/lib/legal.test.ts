@@ -20,3 +20,9 @@ test("결제 모듈을 켜야 결제·환불 줄이 생김", () => {
   assert.ok(!privacy.sections.some((s) => s.lines.some((l) => l.includes("포트원"))));
   assert.equal(privacy.sections.at(-1)?.title, "운영자");
 });
+
+test("아이디어 모듈을 켜면 mole(기여 지분) 약관 — 구매·양도·거래 불가", () => {
+  assert.ok(!termsDoc("앱", EMPTY, {}).sections.some((s) => s.title === "mole(기여 지분)"));
+  const mole = termsDoc("앱", EMPTY, { ideas: true }).sections.find((s) => s.title === "mole(기여 지분)")!;
+  assert.ok(mole.lines.some((l) => l.includes("살 수 없고") && l.includes("넘기거나 팔 수 없")));
+});

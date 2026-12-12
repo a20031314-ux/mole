@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { rowChips, totalsChips, type RecordTotals } from "@/lib/ideas/portfolio";
-import { profileApi, publicProfileUrl, type ContactView, type PortfolioHead, type PortfolioRecord, type VisitView } from "@/lib/ideas/profileClient";
+import { profileApi, publicProfileUrl, type ContactView, type PortfolioHead, type PortfolioMoles, type PortfolioRecord, type VisitView } from "@/lib/ideas/profileClient";
+import { wonLabel } from "@/lib/ideas/mole";
+import { MoleAmount, MoleHistorySheet } from "../MolePane";
 import { Button, Chip, ErrorLine, Sheet, inputClass } from "../../ui";
 
 /**
- * 프로필 포트폴리오 조각 — 이력(기록에서 센 것, 고칠 수 없음) · 공유(@아이디 주소·웹 공개·QR·명함 카드) · 연락하기 · 방문/받은 연락.
+ * 프로필 포트폴리오 조각 — 이력(기록에서 센 것, 고칠 수 없음 — mole(기여 지분) 합계 한 줄 + 프로젝트마다 🐾 칩, 금액은 주인만) · 공유(@아이디 주소·웹 공개·QR·명함 카드) · 연락하기 · 방문/받은 연락.
  * 규칙 lib/ideas/portfolio.ts, API app/api/ideas/profile.
  */
 
@@ -21,11 +23,39 @@ const ago = (at: number) => {
   return h < 24 ? `${h}시간 전` : `${Math.floor(h / 24)}일 전`;
 };
 
-export function RecordList({ record, onOpen }: { record: PortfolioRecord; onOpen: (cardId: string) => void }) {
+export function RecordList({
+  record,
+  moles,
+  account,
+  own,
+  onOpen,
+}: {
+  record: PortfolioRecord;
+  moles: PortfolioMoles | null;
+  account: string;
+  own: boolean;
+  onOpen: (cardId: string) => void;
+}) {
   const chips = totalsChips(record.totals);
-  if (record.rows.length === 0) return null;
+  const [history, setHistory] = useState<{ card: string; title: string } | null>(null);
+  const others = moles?.others ?? [];
+  if (record.rows.length === 0 && others.length === 0) return null;
   return (
     <section aria-label="이력" className="space-y-3 px-4 pb-4">
+      {moles && (moles.score > 0 || moles.total > 0) && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+          {moles.score > 0 && (
+            <span>
+              <span className="text-muted">기여 점수</span> <b className="font-semibold">{moles.score.toLocaleString("ko-KR")}</b>
+            </span>
+          )}
+          {moles.total > 0 && (
+            <span>
+              <b className="font-semibold"><MoleAmount n={moles.total} /></b> <span className="text-muted">· {moles.projects}개 프로젝트</span>
+            </span>
+          )}
+        </p>
+      )}
       {chips.length > 0 && (
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           {chips.map((c) => (
@@ -38,17 +68,41 @@ export function RecordList({ record, onOpen }: { record: PortfolioRecord; onOpen
       <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {record.rows.map((r) => (
           <li key={r.id}>
-            <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => onOpen(r.id)}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px]">{r.title}</span>
-                <span className="block truncate text-[12px] text-muted">{[r.made ? "만듦" : "", r.role, STATUS[r.status], ...rowChips(r)].filter(Boolean).join(" · ")}</span>
+            <div className="flex w-full items-center gap-3 px-4 py-3">
+              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onOpen(r.id)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px]">{r.title}</span>
+                  <span className="block truncate text-[12px] text-muted">{[r.made ? "만듦" : "", r.role, STATUS[r.status], ...rowChips(r)].filter(Boolean).join(" · ")}</span>
+                </span>
+                {r.demo && <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px]">데모</span>}
+                {r.structure && <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px]">구조도</span>}
+              </button>
+              {moles?.cards[r.id] && (
+                <button className="shrink-0 text-right" onClick={() => setHistory({ card: r.id, title: r.title })}>
+                  <span className="block rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold"><MoleAmount n={moles.cards[r.id].units} /></span>
+                  {moles.cards[r.id].unitCredits > 0 && <span className="block pt-0.5 text-[11px] text-muted">1 mole {moles.cards[r.id].unitCredits.toLocaleString("ko-KR")} 크레딧</span>}
+                  {own && moles.cards[r.id].lastMonth && (
+                    <span className="block text-[11px] text-muted">
+                      {moles.cards[r.id].lastMonth} {wonLabel(moles.cards[r.id].lastWon)}
+                    </span>
+                  )}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+        {others.map((o) => (
+          <li key={o.id}>
+            <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setHistory({ card: o.id, title: o.title })}>
+              <span className="min-w-0 flex-1 truncate text-[15px]">{o.title}</span>
+              <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold">
+                <MoleAmount n={moles!.cards[o.id]?.units ?? 0} />
               </span>
-              {r.demo && <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px]">데모</span>}
-              {r.structure && <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[12px]">구조도</span>}
             </button>
           </li>
         ))}
       </ul>
+      {history && <MoleHistorySheet cardId={history.card} account={account} title={history.title} mine={own} onClose={() => setHistory(null)} />}
     </section>
   );
 }
