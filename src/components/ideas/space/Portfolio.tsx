@@ -6,10 +6,10 @@ import { rowChips, totalsChips, type RecordTotals } from "@/lib/ideas/portfolio"
 import { profileApi, publicProfileUrl, type ContactView, type PortfolioHead, type PortfolioMoles, type PortfolioRecord, type VisitView } from "@/lib/ideas/profileClient";
 import { wonLabel } from "@/lib/ideas/mole";
 import { MoleAmount, MoleHistorySheet } from "../MolePane";
-import { Button, Chip, ErrorLine, Field, Sheet, inputClass } from "../../ui";
+import { Button, Chip, ErrorLine, Sheet, inputClass } from "../../ui";
 
 /**
- * 프로필 포트폴리오 조각 — 이력(기록에서 센 것, 고칠 수 없음 — mole(기여 지분) 합계 한 줄 + 프로젝트마다 🐾 칩, 금액은 주인만) · 공유(주소 이름·웹 공개·QR·명함 카드) · 연락하기 · 방문/받은 연락.
+ * 프로필 포트폴리오 조각 — 이력(기록에서 센 것, 고칠 수 없음 — mole(기여 지분) 합계 한 줄 + 프로젝트마다 🐾 칩, 금액은 주인만) · 공유(@아이디 주소·웹 공개·QR·명함 카드) · 연락하기 · 방문/받은 연락.
  * 규칙 lib/ideas/portfolio.ts, API app/api/ideas/profile.
  */
 
@@ -183,7 +183,6 @@ async function drawCard(head: PortfolioHead, totals: RecordTotals | null, url: s
 }
 
 export function ShareSheet({ head, totals, onClose, onChanged }: { head: PortfolioHead; totals: RecordTotals | null; onClose: () => void; onChanged: (head: PortfolioHead) => void }) {
-  const [handle, setHandle] = useState(head.handle);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [qr, setQr] = useState("");
@@ -201,13 +200,12 @@ export function ShareSheet({ head, totals, onClose, onChanged }: { head: Portfol
     };
   }, [url, head, totals]);
 
-  async function save(next: { handle?: string; web?: boolean; contact?: boolean }) {
+  async function save(next: { web?: boolean; contact?: boolean }) {
     setBusy(true);
     setError(null);
     try {
       const { settings } = await profileApi.settings(next);
       onChanged({ ...head, ...settings });
-      setHandle(settings.handle);
     } catch (caught) {
       setError(caught);
     } finally {
@@ -233,16 +231,8 @@ export function ShareSheet({ head, totals, onClose, onChanged }: { head: Portfol
     <Sheet open onClose={onClose}>
       <h3 className="mb-4 font-serif text-[20px]">공유</h3>
       <div className="space-y-4">
-        <Field label="주소 이름">
-          <div className="flex gap-2">
-            <input className={inputClass} value={handle} maxLength={21} placeholder="minji" aria-label="주소 이름" onChange={(e) => setHandle(e.target.value.toLowerCase())} />
-            <Button tone="quiet" className="shrink-0" disabled={busy || handle === head.handle} onClick={() => save({ handle })}>
-              저장
-            </Button>
-          </div>
-        </Field>
         <div className="flex flex-wrap gap-2">
-          <Chip on={head.web} onClick={() => head.handle && save({ web: !head.web })}>
+          <Chip on={head.web} onClick={() => head.handle && !busy && save({ web: !head.web })}>
             웹 공개
           </Chip>
           <Chip on={head.contact} onClick={() => save({ contact: !head.contact })}>

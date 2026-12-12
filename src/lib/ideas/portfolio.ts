@@ -1,6 +1,6 @@
 /**
  * 포트폴리오 — 프로필을 "제 mole을 방문하세요" 한 줄로 쓰는 규칙(브라우저·서버 공용, 저장 없음).
- * - 공개 주소: `/@<주소 이름>`(가게 안에서 하나) — 주인이 정하고, 웹 공개를 켜야 로그인 없이 열린다.
+ * - 공개 주소: `/@<아이디>` — 계정의 @아이디(코어 accountStore 핸들, 계정 지키기·내 정보에서 정함)를 그대로 쓴다. 웹 공개를 켜야 로그인 없이 열린다.
  * - 이력: 쓴 글이 아니라 기록에서 센다 — 프로젝트마다 역할·맡은 화면·합친 PR·끝낸 할 일·결정·회의 참여·데모 공개.
  * - 연락하기: 방명록(공개)과 달리 주인만 보는 글. 방문: 로그인한 사람은 하루 한 번 이름으로, 웹은 수만.
  */
@@ -11,9 +11,7 @@ import type { MeetingRecord } from "./meeting.ts";
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export type ProfileSettings = {
-  /** 공개 주소 이름(`/@<handle>`). "" = 아직 없음. */
-  handle: string;
-  /** 로그인 없이 웹에서 열림(주소 이름이 있어야). */
+  /** 로그인 없이 웹에서 열림(@아이디가 있어야). */
   web: boolean;
   /** 연락하기 받기. */
   contact: boolean;
@@ -21,31 +19,21 @@ export type ProfileSettings = {
 
 export const PORTFOLIO_LIMITS = { contactText: 500, reach: 80, contacts: 100, visits: 100, contactsPerDay: 3 } as const;
 
-const RESERVED = new Set(["admin", "ops", "api", "w", "u", "me", "mole", "help", "install", "login", "settings", "null", "undefined"]);
-
 export function defaultSettings(): ProfileSettings {
-  return { handle: "", web: false, contact: true };
+  return { web: false, contact: true };
 }
 
-/** 주소 이름: 영문 소문자·숫자·밑줄, 3~20자, 글자나 숫자로 시작. "" = 지우기. */
-export function cleanHandle(value: unknown): Clean<string> {
-  const raw = typeof value === "string" ? value.trim().toLowerCase().replace(/^@/, "") : "";
-  if (raw === "") return { ok: true, value: "" };
-  if (!/^[a-z0-9][a-z0-9_]{2,19}$/.test(raw)) return { ok: false, error: "BAD_HANDLE" };
-  if (RESERVED.has(raw)) return { ok: false, error: "HANDLE_TAKEN" };
-  return { ok: true, value: raw };
+/** 저장된 값 → 설정(옛 저장 값의 handle 같은 다른 칸은 버린다). */
+export function settingsOf(stored: Partial<ProfileSettings> | null | undefined): ProfileSettings {
+  const d = defaultSettings();
+  return { web: typeof stored?.web === "boolean" ? stored.web : d.web, contact: typeof stored?.contact === "boolean" ? stored.contact : d.contact };
 }
 
-export function cleanSettings(input: Record<string, unknown>, current: ProfileSettings): Clean<ProfileSettings> {
-  let handle = current.handle;
-  if ("handle" in input) {
-    const cleaned = cleanHandle(input.handle);
-    if (!cleaned.ok) return cleaned;
-    handle = cleaned.value;
-  }
+/** hasHandle: 계정에 @아이디가 있나 — 없으면 웹 공개를 켤 수 없다(열 주소가 없음). */
+export function cleanSettings(input: Record<string, unknown>, current: ProfileSettings, hasHandle: boolean): ProfileSettings {
   const web = typeof input.web === "boolean" ? input.web : current.web;
   const contact = typeof input.contact === "boolean" ? input.contact : current.contact;
-  return { ok: true, value: { handle, web: handle ? web : false, contact } };
+  return { web: hasHandle ? web : false, contact };
 }
 
 export type ContactInput = { text: string; reach: string };

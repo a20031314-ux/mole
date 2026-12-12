@@ -494,6 +494,12 @@ export const Icon = {
       <path d="M12 5v14M5 12h14" />
     </svg>
   ),
+  mic: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </svg>
+  ),
   agree: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M7 11v9H4v-9z" />

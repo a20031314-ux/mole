@@ -147,6 +147,9 @@ export const KINDS_FOR: Record<SpaceKind, readonly BlockKind[]> = {
   profile: BLOCK_KINDS.filter((k) => k !== "shortcut" && k !== "team"),
 };
 
+/** 프로필 "소개" 블록 id — 이 블록의 글은 계정 소개(내 정보 "소개", 200자)와 같은 값이다(app/api/ideas/space). */
+export const PROFILE_INTRO = "intro";
+
 /** 프로필 기본 템플릿 — 공개, 소개 · 참여 프로젝트 · 방명록. */
 export function defaultProfileSpace(): Space {
   return {
@@ -159,7 +162,7 @@ export function defaultProfileSpace(): Space {
         title: "프로필",
         from: "template",
         blocks: [
-          block("intro", "notes", "소개", { share: "public", h: 1 }),
+          block(PROFILE_INTRO, "notes", "소개", { share: "public", h: 1 }),
           block("projects", "projects", "참여 프로젝트", { share: "public", h: 1 }),
           block("guestbook", "chat", "방명록", { share: "public" }),
         ],

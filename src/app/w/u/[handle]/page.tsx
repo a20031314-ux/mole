@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { readAccounts } from "@community/core/server/accountStore.ts";
 import { WebShell } from "@/components/web/WebShell";
 import { rowChips, totalsChips } from "@/lib/ideas/portfolio";
-import { publicSpace } from "@/lib/ideas/space";
+import { PROFILE_INTRO, publicSpace } from "@/lib/ideas/space";
 import { readSkill } from "@/lib/server/ideasStore";
 import { accountOfHandle, noteWebVisit, readRecord, readSettings } from "@/lib/server/portfolioStore";
 import { profileSid, readData, readSpace } from "@/lib/server/spaceStore";
 import { inWebTenant, tenantHref } from "@/lib/server/webPage";
 
 /**
- * 웹 공개 프로필 `/@<주소 이름>`(next.config.ts rewrites → /w/u/<이름>) — 로그인 없이, 주인이 "웹 공개"를 켰을 때만(아니면 404).
+ * 웹 공개 프로필 `/@<아이디>`(next.config.ts rewrites → /w/u/<아이디>) — 계정의 @아이디 그대로. 로그인 없이, 주인이 "웹 공개"를 켰을 때만(아니면 404).
+ * 옛 주소 이름(따로 정하던 판)으로 오면 지금 @아이디 주소로 넘긴다.
  * 머리(첫 글자 · 이름 · @주소 · 기술 태그) · 이력 숫자 · 공개 공간의 누구나 메모 · 프로젝트(웹 공개 카드만 — 다른 멤버 것이라 비공개 카드는 숫자에만)
  * · 연락하기·앱에서 보기 → 앱 `/?profile=@이름`(로그인 뒤 프로필이 열림). 웹 방문은 날마다 수만 센다.
  */
@@ -23,17 +24,17 @@ async function profileOf(raw: string) {
   const account = await accountOfHandle(handle);
   if (!account) return null;
   const settings = await readSettings(account);
-  if (!settings.web || settings.handle !== handle) return null;
   const [row] = await readAccounts([account]);
-  if (!row) return null;
-  return { account, handle, settings, name: row.profile.nickname || "이름 없음", skills: (await readSkill(account))?.tags ?? [] };
+  if (!row?.handle || !settings.web) return null;
+  if (row.handle !== handle) return { moved: row.handle } as const;
+  return { account, handle, settings, bio: row.profile.bio, name: row.profile.nickname || "이름 없음", skills: (await readSkill(account))?.tags ?? [] };
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { handle } = await params;
   return inWebTenant(await searchParams, async ({ config }) => {
     const p = await profileOf(handle);
-    if (!p) return { title: config.name };
+    if (!p || "moved" in p) return { title: config.name };
     const description = p.skills.map((t) => `#${t}`).join(" ") || config.description;
     return { title: `${p.name} · ${config.name}`, description, openGraph: { title: p.name, description, type: "profile", siteName: config.name } };
   });
@@ -45,12 +46,16 @@ export default async function Page({ params, searchParams }: Props) {
   return inWebTenant(search, async ({ config, tq }) => {
     const p = await profileOf(handle);
     if (!p) notFound();
+    if ("moved" in p) permanentRedirect(tenantHref(`/@${p.moved}`, tq));
     await noteWebVisit(p.account);
     const sid = profileSid(p.account);
     const [record, space] = await Promise.all([readRecord(p.account), readSpace(sid)]);
     const shown = space.visibility === "public" ? publicSpace(space) : null;
     const notes = shown ? shown.pages.flatMap((pg) => pg.blocks.filter((b) => b.kind === "notes")) : [];
-    const texts = (await Promise.all(notes.map(async (b) => ({ title: b.title, text: (await readData(sid, b.id)).notes ?? "" })))).filter((n) => n.text.trim());
+    // 소개(intro) 블록 = 계정 소개(내 정보와 같은 값) — 옛 판에 블록에만 쓴 글은 소개가 빌 때.
+    const texts = (
+      await Promise.all(notes.map(async (b) => ({ title: b.title, text: (b.id === PROFILE_INTRO && p.bio) || (await readData(sid, b.id)).notes || "" })))
+    ).filter((n) => n.text.trim());
     const rows = record.rows.filter((r) => r.web);
     const app = tenantHref("/", tq, { profile: `@${p.handle}` });
     return (
