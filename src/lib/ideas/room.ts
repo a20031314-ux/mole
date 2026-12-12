@@ -369,7 +369,7 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
       return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions, parent, kind: q.kind === "screen" ? ("screen" as const) : ("part" as const) }];
     });
     const open = s(r.open, 120);
-    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*$/.test(open) ? open : "", parts }];
+    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^(?:\/[\w.~\-/]*)?(?:\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*)?$/.test(open) ? open : "", parts }];
   });
 }
 

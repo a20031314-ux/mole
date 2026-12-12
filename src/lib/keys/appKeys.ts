@@ -38,6 +38,19 @@ export const APP_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
+    name: "IDEAS_STRUCT_MODEL", kind: "setting", need: "optional", group: "학습 AI", service: "Anthropic",
+    purpose: "아이디어 프로젝트 방이 저장소 코드를 읽어 구조도를 만들 때 쓰는 모델(structure.json이 없는 저장소)", without: "claude-sonnet-5-5",
+    storeIn: "vault",
+  },
+  {
+    name: "GITHUB_TOKEN", kind: "secret", need: "optional", group: "GitHub", service: "GitHub",
+    purpose: "아이디어 프로젝트 방 저장소 자동 준비(데모 주소 찾기·구조도 만들기)에서 비공개 저장소 읽기. 읽기 전용 토큰",
+    without: "공개 저장소만 읽음(시간당 60번), 비공개 저장소는 \"저장소를 읽을 수 없음\"",
+    issue: { how: "GitHub → Settings → Developer settings → Fine-grained tokens(Contents·Metadata·Deployments 읽기)", url: "https://github.com/settings/personal-access-tokens/new" },
+    format: "github_pat_… 또는 ghp_…", pattern: "^(github_pat_|ghp_)",
+    storeIn: "vault",
+  },
+  {
     name: "ANTHROPIC_API_BASE", kind: "dev", need: "optional", group: "학습 AI",
     purpose: "가짜 Anthropic 서버 주소(scripts/fake-anthropic.py)", without: "실제 API",
   },
