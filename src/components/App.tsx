@@ -23,6 +23,8 @@ import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon } from "./ui";
 import { HelpButton } from "./Help";
+import { AgentChat } from "./navi/AgentChat";
+import { onNaviGo } from "@/lib/navi/client";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
@@ -92,6 +94,9 @@ export function App() {
   const logo = logoFor(tenant.config.name);
   // 넓은 화면에서 머리줄·여러 열을 스스로 그리는 탭(가로를 다 씀).
   const page = wide && PAGE_TABS.includes(tab);
+
+  // 이동식 에이전트 채팅이 같은 화면 안에서 탭을 열 때(없는 탭이면 아래 tab 계산이 무시).
+  useEffect(() => onNaviGo((go) => go.tab && setTab(go.tab as Tab)), []);
 
   useEffect(() => {
     void loadTenantConfig();
@@ -239,6 +244,8 @@ export function App() {
       </div>
 
       {!wide && nav}
+
+      {tenant.config.modules.navi && <AgentChat where="app" here={tab} />}
 
       {chat && (
         <ChatRoom

@@ -2842,6 +2842,53 @@
           "path": "src/lib/agents/rules.test.ts"
         }
       ]
+    },
+    {
+      "id": "navi",
+      "label": "이동식 에이전트 채팅",
+      "summary": "어느 화면에나 떠 있는 말풍선 — 찾는 곳을 물으면 그 화면·칸을 열어 줌(구조도·도움말이 지도, AI는 크레딧)",
+      "description": "이동식 에이전트 채팅 — 끌어 옮기는 말풍선, \"API 키 입력창 어디야?\" → 그 화면·칸을 열어 줌. 지도 = 구조도(public/structure.json)·도움말(public/help)·관리자/운영자 화면(lib/navi/places.ts), 권한 안에서만. 낱말로 못 찾으면 AI(Haiku, 크레딧).",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "navi.map",
+          "name": "map",
+          "label": "이 사람이 열 수 있는 곳",
+          "args": "",
+          "result": "{ access, ai }",
+          "note": "이 사람이 열 수 있는 곳(앱 화면·관리자 탭·운영자 화면)과 AI 값·남은 크레딧",
+          "admin": false
+        },
+        {
+          "id": "navi.ask",
+          "name": "ask",
+          "label": "ask",
+          "args": "{ question, here?, hints? }",
+          "result": "{ answer, places, left }",
+          "note": "AI(Haiku)에게 자리 고르기 — 부르기 전에 깎음(NAVI_AI_COST), 실패하면 돌려줌",
+          "admin": false
+        },
+        {
+          "id": "navi.hints",
+          "name": "hints",
+          "label": "hints",
+          "args": "",
+          "result": "",
+          "note": "= 자리 id → 도움말 소제목(화면이 public/help에서 읽은 것, 지도에 있는 자리만 씀)",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/navi/route.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/navi/AgentChat.tsx"
+        }
+      ]
     }
   ],
   "screens": [
