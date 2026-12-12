@@ -48,6 +48,10 @@ test("저장소에 넣을 글: 워크플로에 모델·키, AGENTS.md에 영역 
   assert.ok(!sub.includes("ANTHROPIC_API_KEY"));
   assert.deepEqual(cleanSetupPatch({ auth: "api" }), { auth: "api" });
   assert.deepEqual(cleanSetupPatch({ auth: "x" }), {});
+  assert.ok(yml.includes("secrets.ANTHROPIC_API_KEY"));
+  // 엔진 사본은 ENGINE_TOKEN이 있을 때만 .engine/에
+  assert.ok(yml.includes("repository: a20031314-ux/appgongbang-engine"));
+  assert.ok(yml.includes("path: .engine"));
   const md = agentsMd({ title: "학식 혼잡도", problem: "줄이 너무 길다", roles: [{ id: "fe", name: "프론트" }, { id: "be", name: "서버" }], paths: { fe: ["/src/app/"] } });
   assert.ok(md.startsWith("# 학식 혼잡도"));
   assert.ok(md.includes("- 프론트: /src/app/"));

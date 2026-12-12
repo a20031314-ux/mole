@@ -13,6 +13,7 @@ import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { PublicChat, TopAgreed, Updates } from "./PublicProject";
 import { HelpButton } from "../Help";
+import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
 import { DemoPane } from "./structure/DemoPane";
@@ -24,7 +25,8 @@ import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 프로젝트 방(카드 멤버) — 공간 두 개. 머리 아래 전환(넓은 화면은 왼쪽 목록의 두 줄)으로 오간다.
- *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 대화 · 기록
+ *   작업실(멤버만, 처음 열면 여기): 시작 · 할 일 · 구조도(화면 · 기능 · 전체) · 데모 · 대화 · 출시 · 기록
+ *     출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
  *     구조도·데모는 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방). 앱(네이티브)에서는 구조도 대신 "구조도 ↗"(웹에서 같은 방).
  *   공개회의실(누구나 보는 곳 — 멤버가 아닌 사람에게는 PublicProject.tsx가 같은 것을 보인다): 무대 · 회의 · 요청 · 업데이트(후보)
  *     무대 = 구조도 화면 하나(멤버가 띄움) + 공감 많은 의견 고정 + 실시간 채팅. 공감 많은 의견은 작업실 할 일 위에도.
@@ -38,10 +40,10 @@ import { RAIL_W, useWide } from "@/lib/wide";
  */
 
 export type Space = "work" | "public";
-type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
+type Section = "start" | "tasks" | MapSection | "demo" | "chat" | "launch" | "log" | "meet" | "pchat" | "requests" | "updates" | "setup";
 const MAPS: Section[] = ["screens", "features", "whole"];
 const SPACES: { id: Space; label: string; sections: Section[] }[] = [
-  { id: "work", label: "작업실", sections: ["start", "tasks", "screens", "features", "whole", "demo", "chat", "log"] },
+  { id: "work", label: "작업실", sections: ["start", "tasks", "screens", "features", "whole", "demo", "chat", "launch", "log"] },
   { id: "public", label: "공개회의실", sections: ["pchat", "meet", "requests", "updates"] },
 ];
 const SOFTWARE_ONLY: Section[] = ["demo", ...MAPS];
@@ -52,6 +54,7 @@ const SIDE: Record<Space, Section | null> = { work: "chat", public: null };
 const SUB_LABEL: Record<Section, string> = {
   start: "시작",
   tasks: "명령",
+  launch: "출시",
   screens: "화면",
   features: "기능",
   whole: "전체",
@@ -214,7 +217,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
   const setupDone = setupInput ? SETUP_STEPS.filter((s) => setupState(setupInput)[s]).length : 0;
   // 넓은 화면에서는 대화가 옆 칸에 늘 있으니 가운데에서 뺀다.
   const allowed = (s: Section) =>
-    (s !== "start" || starting) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && s === SIDE[spaceOf(s)]);
+    (s !== "start" || starting) && (s !== "launch" || Boolean(view?.room.repo)) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && s === SIDE[spaceOf(s)]);
   const homeOf = (sp: Space): Section => (sp === "work" ? (starting ? "start" : software ? "demo" : "tasks") : "pchat");
   const remembered = picked[space];
   const section: Section = setupOpen ? "setup" : remembered && allowed(remembered) ? remembered : homeOf(space);
@@ -399,6 +402,7 @@ export function RoomScreen({ id, space: firstSpace = "work", onClose, onSwitch }
           <Commands view={view} busy={busy} run={run} draft={draft} onDraftUsed={() => setDraft(null)} />
         </>
       )}
+      {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
       {view && section === "pchat" && <PublicChat {...chatProps} screens={pub?.screens ?? []} chat={!wide} />}
