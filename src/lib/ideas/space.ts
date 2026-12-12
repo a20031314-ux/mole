@@ -13,6 +13,10 @@
  *     공개면 블록마다 share "public"(누구나 — 프로젝트 화면 "공간" 칸)·"members"(멤버만). 멤버가 아닌 사람은
  *     공개 블록의 채팅·통화·직접 코드만 쓰고, 메모·체크리스트는 읽기만. 편집·만들기는 늘 멤버만.
  *
+ * 같은 엔진을 프로필에도 쓴다(사람마다 하나): 이름·기술 같은 머리는 고정, 그 아래를 블록으로 꾸민다.
+ *   프로필은 바로가기(방 칸)를 못 쓰고, 참여 프로젝트(projects — 그 사람이 들어간 카드 목록)는 프로필에만.
+ *   주인 = 편집하는 사람(프로젝트 공간의 멤버 자리), 나머지는 방문자(공개 공간의 누구나 블록만).
+ *
  * 앱·서버 공용(순수 함수). 저장은 server/spaceStore.ts, API는 app/api/ideas/space/route.ts.
  */
 
@@ -20,7 +24,7 @@ import { cleanDesign, starterDesign, type DesignNode } from "./design.ts";
 
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "shortcut", "custom"] as const;
+export const BLOCK_KINDS = ["voice", "chat", "notes", "checklist", "design", "team", "projects", "shortcut", "custom"] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** 바로가기 블록이 여는 방 칸(Room.tsx Section 중 일부). */
@@ -45,6 +49,7 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
   checklist: "체크리스트",
   design: "캔버스",
   team: "팀 시간표",
+  projects: "참여 프로젝트",
   shortcut: "바로가기",
   custom: "직접 코드",
 };
@@ -135,6 +140,34 @@ export function defaultSpace(): Space {
   };
 }
 
+export type SpaceKind = "card" | "profile";
+/** 공간 종류마다 쓸 수 있는 블록. */
+export const KINDS_FOR: Record<SpaceKind, readonly BlockKind[]> = {
+  card: BLOCK_KINDS.filter((k) => k !== "projects"),
+  profile: BLOCK_KINDS.filter((k) => k !== "shortcut" && k !== "team"),
+};
+
+/** 프로필 기본 템플릿 — 공개, 소개 · 참여 프로젝트 · 방명록. */
+export function defaultProfileSpace(): Space {
+  return {
+    custom: false,
+    visibility: "public",
+    at: 0,
+    pages: [
+      {
+        id: "home",
+        title: "프로필",
+        from: "template",
+        blocks: [
+          block("intro", "notes", "소개", { share: "public", h: 1 }),
+          block("projects", "projects", "참여 프로젝트", { share: "public", h: 1 }),
+          block("guestbook", "chat", "방명록", { share: "public" }),
+        ],
+      },
+    ],
+  };
+}
+
 // ── 고치기·검사 ──
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -195,7 +228,7 @@ export function cleanPage(input: unknown, fallbackId: string, rand: () => string
 }
 
 /** 앱이 보낸 공간 전체 — 모양이 하나라도 틀리면 통째로 거절(반만 저장하지 않음). */
-export function cleanSpace(input: unknown, now: number, rand: () => string): Clean<Space> {
+export function cleanSpace(input: unknown, now: number, rand: () => string, kind: SpaceKind = "card"): Clean<Space> {
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const list = Array.isArray(raw.pages) ? raw.pages : [];
   if (list.length === 0) return { ok: false, error: "BAD_PAGE" };
@@ -207,6 +240,7 @@ export function cleanSpace(input: unknown, now: number, rand: () => string): Cle
     const cleaned = cleanPage(item, `p-${rand()}`.slice(0, 24), rand);
     if (!cleaned.ok) return cleaned;
     let page = cleaned.value;
+    if (page.blocks.some((b) => !KINDS_FOR[kind].includes(b.kind))) return { ok: false, error: "BAD_BLOCK" };
     if (seen.has(page.id)) page = { ...page, id: `p-${rand()}`.slice(0, 24) };
     seen.add(page.id);
     // 블록 id는 공간 전체에서 하나 — 채팅·통화·메모 데이터가 블록 id로 저장된다.
@@ -261,6 +295,11 @@ export const RECIPES: Recipe[] = [
     blocks: [r("voice", "통화", { tone: "accent" }), r("chat", "공통 채팅", { size: "half", h: 3 }), r("notes", "회의 메모", { size: "half", h: 3 }), r("checklist", "회의에서 정한 것")],
   },
   {
+    test: /포트폴리오|portfolio|이력|작업물/i,
+    title: "포트폴리오",
+    blocks: [r("design", "대표 작업", { share: "public" }), r("projects", "참여 프로젝트", { share: "public", h: 1 }), r("notes", "작업 설명", { share: "public" })],
+  },
+  {
     test: /스탠드업|데일리|standup|daily/i,
     title: "데일리 스탠드업",
     blocks: [r("checklist", "어제 한 것", { size: "half" }), r("checklist", "오늘 할 것", { size: "half" }), r("notes", "막힌 것"), r("chat", "스탠드업 채팅")],
@@ -297,30 +336,30 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
-export function recipeFor(prompt: string): Recipe | null {
-  return RECIPES.find((x) => x.test.test(prompt)) ?? null;
+export function recipeFor(prompt: string, kind: SpaceKind = "card"): Recipe | null {
+  return RECIPES.find((x) => x.test.test(prompt) && x.blocks.some((b) => KINDS_FOR[kind].includes(b.kind))) ?? null;
 }
 
-/** 레시피 → 페이지(블록 id는 새로). */
-export function pageFromRecipe(recipe: Recipe, prompt: string, rand: () => string): SpacePage {
+/** 레시피 → 페이지(블록 id는 새로). 그 공간에서 못 쓰는 블록은 뺀다. */
+export function pageFromRecipe(recipe: Recipe, prompt: string, rand: () => string, kind: SpaceKind = "card"): SpacePage {
   return {
     id: `p-${rand()}`.slice(0, 24),
     title: recipe.title,
     from: "agent",
     prompt: prompt.slice(0, SPACE_LIMITS.prompt),
-    blocks: recipe.blocks.map((b) => ({ ...b, id: newBlockId(rand) })),
+    blocks: recipe.blocks.filter((b) => KINDS_FOR[kind].includes(b.kind)).map((b) => ({ ...b, id: newBlockId(rand) })),
   };
 }
 
 /** 에이전트(AI)에게 주는 글. current가 있으면 그 페이지를 고친다. */
-export function generatePrompt(ask: string, project: { title: string; problem: string }, current: SpacePage | null): string {
+export function generatePrompt(ask: string, project: { title: string; problem: string }, current: SpacePage | null, kind: SpaceKind = "card"): string {
   const catalog = [
     `voice — 실시간 음성 통화 공간(멤버가 들어가고 나가기, 음소거). 회의실·통화가 필요하면 이것.`,
     `chat — 이 블록만의 공통 채팅(멤버 모두, 3초마다 새 글).`,
     `notes — 함께 고치는 메모 한 장.`,
     `checklist — 함께 쓰는 체크리스트.`,
-    `team — 팀 시간표: 멤버마다 지금 상태(업무·집중·개인), 날짜별 멤버 시간 띠와 모두 되는 시간, 회의 잡기(겹치는 시간 추천 → 예약·캘린더 초대). 일정·가용 시간·회의 예약이 필요하면 이것(멤버에게만 보임).`,
-    `shortcut — 방의 다른 칸을 여는 버튼. target: ${SHORTCUTS.join(" | ")}`,
+    kind === "card" ? `team — 팀 시간표: 멤버마다 지금 상태(업무·집중·개인), 날짜별 멤버 시간 띠와 모두 되는 시간, 회의 잡기(겹치는 시간 추천 → 예약·캘린더 초대). 일정·가용 시간·회의 예약이 필요하면 이것(멤버에게만 보임).` : "",
+    kind === "card" ? `shortcut — 방의 다른 칸을 여는 버튼. target: ${SHORTCUTS.join(" | ")}` : `projects — 이 사람이 참여한 프로젝트 목록(저절로 채워짐).`,
     `design — 디자이너가 캔버스에 그린 화면(토큰·컴포넌트 트리). 새로 만들지 않는다. 지금 페이지에 있으면 {"id","kind":"design","title"}만 돌려주면 그대로 남는다.
   "이 디자인대로 동작하게"라는 요청이면 design 트리의 모양(틀·글·버튼·입력칸, 색 토큰)을 그대로 살린 custom 블록을 design 블록 바로 뒤에 만든다.`,
     `custom — 위에 없는 기능은 직접 코드로. html에 한 장짜리 HTML(인라인 <style>·<script>만, 바깥 파일·네트워크 요청 불가).
@@ -328,11 +367,13 @@ export function generatePrompt(ask: string, project: { title: string; problem: s
   다른 사람이 바꾼 값을 보려면 몇 초마다 mole.get을 다시 부른다. 내 이름은 mole.me.name.
   색은 CSS 변수만: var(--night) 바탕 · var(--surface) 칸 · var(--line) 선 · var(--ink) 글자 · var(--muted) 흐린 글자 · var(--marigold) 강조(버튼 글자는 var(--night)). 글자 15px, 여백 12px, 폭은 블록에 맞게(가로 스크롤 없게).
   기능 설명 글은 넣지 않는다(버튼·칸 이름·상태만).`,
-  ].join("\n");
-  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|team|shortcut|custom","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
+  ].filter(Boolean).join("\n");
+  const shape = `{"title":"페이지 이름","blocks":[{"kind":"voice|chat|notes|checklist|team|projects|shortcut|custom","title":"블록 이름","size":"full|half","tone":"plain|accent","h":1|2|3,"share":"members|public","target":"(shortcut만)","html":"(custom만)"}]}`;
   return [
-    `너는 프로젝트 협업 공간을 꾸미는 에이전트다. 멤버의 요청에 맞게 페이지 하나를 블록으로 짠다.`,
-    `프로젝트: ${project.title} — ${project.problem}`.slice(0, 400),
+    kind === "card"
+      ? `너는 프로젝트 협업 공간을 꾸미는 에이전트다. 멤버의 요청에 맞게 페이지 하나를 블록으로 짠다.`
+      : `너는 개인 프로필 페이지를 꾸미는 에이전트다. 주인의 요청에 맞게 페이지 하나를 블록으로 짠다.`,
+    (kind === "card" ? `프로젝트: ${project.title} — ${project.problem}` : `주인: ${project.title}`).slice(0, 400),
     `쓸 수 있는 블록:\n${catalog}`,
     `share: 공간을 공개로 켰을 때 멤버가 아닌 사람에게도 보일 블록만 "public"(요청에 공개·외부·누구나가 있을 때), 나머지는 "members".`,
     `규칙: 카탈로그 블록으로 되는 것은 카탈로그로(직접 코드보다 먼저). 블록 ${SPACE_LIMITS.blocks}개 이하. size half는 넓은 화면에서 둘이 한 줄. 이름은 짧은 한국어.`,

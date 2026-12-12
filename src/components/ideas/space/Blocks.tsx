@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { spaceApi, type SpaceChatView } from "@/lib/ideas/spaceClient";
+import { spaceApi, type ProjectCardView, type SpaceChatView } from "@/lib/ideas/spaceClient";
+import { lookSrc } from "@/lib/ideas/client";
+import { ProjectTile } from "../ProjectTile";
 import { SHORTCUT_LABEL, type ChecklistItem, type ShortcutTarget } from "@/lib/ideas/space";
 import { Button, ErrorLine, inputClass } from "../../ui";
 
@@ -293,4 +295,33 @@ export function CustomBlock({ cardId, blockId, html, me }: BlockProps & { html: 
   }, [cardId, blockId]);
 
   return <iframe ref={frame} title="직접 코드" sandbox="allow-scripts allow-forms allow-modals" srcDoc={doc} className="h-full w-full rounded-xl border border-line bg-surface" />;
+}
+
+const STATUS_LABEL = { forming: "모집 중", started: "진행 중", archived: "보관" } as const;
+
+/** 참여 프로젝트(프로필만) — 그 사람이 만들었거나 들어간 카드, 저절로 채워짐. */
+export function ProjectsBlock({ cardId, blockId }: BlockProps) {
+  const [cards, setCards] = useState<ProjectCardView[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    spaceApi.projects(cardId, blockId).then(
+      (r) => alive && setCards(r.cards),
+      () => alive && setCards([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [cardId, blockId]);
+  if (cards && cards.length === 0) return <p className="text-[14px] text-muted">없음</p>;
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {cards?.map((c) => (
+        <li key={c.id} className="space-y-1.5">
+          <ProjectTile kind={c.look?.kind ?? "icon"} src={lookSrc(c.id, c.look ?? undefined)} title={c.title} className="w-full rounded-2xl" />
+          <p className="truncate text-[14px]">{c.title}</p>
+          <p className="text-[12px] text-muted">{STATUS_LABEL[c.status]}</p>
+        </li>
+      ))}
+    </ul>
+  );
 }

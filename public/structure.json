@@ -2944,6 +2944,12 @@
           ]
         },
         {
+          "id": "ideas.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.weekeditor",
           "label": "내 시간표",
           "path": "src/components/ideas/time/WeekEditor.tsx",
@@ -3155,6 +3161,42 @@
             "dating.photoOrder",
             "dating.photoRemove"
           ]
+        },
+        {
+          "id": "me.profile",
+          "label": "프로필",
+          "path": "src/components/ideas/space/Profile.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.space",
+          "label": "방 \"공간\" 칸",
+          "path": "src/components/ideas/space/Space.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.blocks",
+          "label": "공간 블록들",
+          "path": "src/components/ideas/space/Blocks.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.voice",
+          "label": "통화 블록",
+          "path": "src/components/ideas/space/Voice.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.teamtime",
+          "label": "팀 시간표",
+          "path": "src/components/ideas/time/TeamTime.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.design",
+          "label": "캔버스",
+          "path": "src/components/ideas/space/Design.tsx",
+          "actions": []
         }
       ]
     }

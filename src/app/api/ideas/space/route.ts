@@ -5,8 +5,8 @@ import { requestAuth } from "@community/core/server/request.ts";
 import { readAccounts } from "@community/core/server/accountStore.ts";
 import { withTenant } from "@community/core/server/tenantRoute.ts";
 import { moduleOffResponse } from "@/lib/server/moduleGuard";
-import { cardMembers } from "@/lib/ideas/rules";
-import { readCard } from "@/lib/server/ideasStore";
+import { cardMembers, cardStatusAt } from "@/lib/ideas/rules";
+import { listCardsOf, readCard, readSkill } from "@/lib/server/ideasStore";
 import { askLong, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents } from "@/lib/server/agents";
 import {
@@ -21,11 +21,13 @@ import {
   recipeFor,
   visitorMay,
   type BlockKind,
+  type SpaceKind,
   type Space,
   type SpacePage,
 } from "@/lib/ideas/space";
 import {
   countGenerate,
+  profileSid,
   dropBlockData,
   leaveVoice,
   readData,
@@ -60,7 +62,9 @@ import {
  *   voice.signal { block, to, type, data }   offer·answer·ice·bye를 그 사람에게
  *   voice.leave { block }
  * 누구나(공간 visibility "public"일 때, share "public" 블록만 — lib/ideas/space.ts publicSpace·visitorMay):
- *   public                      → { space | null(비공개·공개 블록 없음), name }
+ *   public                      → { space | null(비공개·공개 블록 없음), name, head(프로필: 이름·기술 태그·내 것인지) }
+ * 프로필 공간: id 대신 profile(계정) — 주인이 편집(멤버 자리), 나머지는 방문자. 블록 종류는 KINDS_FOR.profile.
+ *   projects { block }           → { cards[{ id, title, status, look }] }  그 사람이 만들었거나 들어간 카드
  *   data · chat · chat.say · voice.* · kv(직접 코드)   메모·체크리스트는 읽기만
  */
 
@@ -99,21 +103,39 @@ async function handlePOST(request: NextRequest) {
   const me = auth.accountId;
   const now = Date.now();
   const action = str(body.action);
-  const card = await readCard(str(body.id));
-  if (!card) return bad(request, "NOT_FOUND", 404);
-  const members = cardMembers(card);
-  const isMember = members.includes(me);
   const fail = (error: string) => bad(request, error, statusOf(error));
+  // 공간 = 프로젝트 카드(id) 또는 사람 프로필(profile).
+  const owner = str(body.profile);
+  let sid: string;
+  let kind: SpaceKind;
+  let isMember: boolean;
+  let context: { title: string; problem: string };
+  if (owner) {
+    const ownerName = (await namesOf([owner])).get(owner);
+    if (!ownerName || ownerName === "알 수 없음") return bad(request, "NOT_FOUND", 404);
+    sid = profileSid(owner);
+    kind = "profile";
+    isMember = owner === me;
+    context = { title: ownerName, problem: "" };
+  } else {
+    const card = await readCard(str(body.id));
+    if (!card) return bad(request, "NOT_FOUND", 404);
+    sid = card.id;
+    kind = "card";
+    isMember = cardMembers(card).includes(me);
+    context = card;
+  }
 
   if (action === "public") {
-    const space = await readSpace(card.id);
-    return jsonWithCors(request, { space: isMember ? space : publicSpace(space), name: (await namesOf([me])).get(me) ?? "" });
+    const space = await readSpace(sid);
+    const head = owner ? { name: context.title, skills: (await readSkill(owner))?.tags ?? [], own: isMember } : null;
+    return jsonWithCors(request, { space: isMember ? space : publicSpace(space), name: (await namesOf([me])).get(me) ?? "", head });
   }
-  const BLOCK_ACTIONS = ["data", "notes", "items", "kv", "chat", "chat.say", "voice.poll", "voice.signal", "voice.leave"];
+  const BLOCK_ACTIONS = ["projects", "data", "notes", "items", "kv", "chat", "chat.say", "voice.poll", "voice.signal", "voice.leave"];
   if (!isMember && !BLOCK_ACTIONS.includes(action)) return bad(request, "NOT_MEMBER", 403);
 
   if (action === "get") {
-    const [space, history] = await Promise.all([readSpace(card.id), readHistory(card.id)]);
+    const [space, history] = await Promise.all([readSpace(sid), readHistory(sid)]);
     const names = await namesOf([me, ...history.map((h) => h.by)]);
     return jsonWithCors(request, {
       space,
@@ -123,40 +145,40 @@ async function handlePOST(request: NextRequest) {
       name: names.get(me) ?? "",
     });
   }
-  if (action === "version") return jsonWithCors(request, { at: (await readSpace(card.id)).at });
+  if (action === "version") return jsonWithCors(request, { at: (await readSpace(sid)).at });
 
   if (action === "save") {
-    const cleaned = cleanSpace(body.space, now, rand);
+    const cleaned = cleanSpace(body.space, now, rand, kind);
     if (!cleaned.ok) return fail(cleaned.error);
-    const before = await readSpace(card.id);
-    const saved = await writeSpace(card.id, cleaned.value, me, typeof body.base === "number" ? body.base : undefined);
+    const before = await readSpace(sid);
+    const saved = await writeSpace(sid, cleaned.value, me, typeof body.base === "number" ? body.base : undefined);
     if (!saved.ok) return fail(saved.error);
     const kept = blockIds(saved.value);
     await dropBlockData(
-      card.id,
+      sid,
       [...blockIds(before)].filter((b) => !kept.has(b)),
     );
     return jsonWithCors(request, { space: saved.value });
   }
 
   if (action === "restore") {
-    const result = await restoreSpace(card.id, Number(body.at) || 0, me, now);
+    const result = await restoreSpace(sid, Number(body.at) || 0, me, now);
     return result.ok ? jsonWithCors(request, { space: result.value }) : fail(result.error);
   }
 
   if (action === "generate") {
     const prompt = str(body.prompt).trim().slice(0, SPACE_LIMITS.prompt);
     if (!prompt) return fail("EMPTY_TEXT");
-    const space = await readSpace(card.id);
+    const space = await readSpace(sid);
     const target = str(body.pageId) ? (space.pages.find((p) => p.id === str(body.pageId)) ?? null) : null;
     if (str(body.pageId) && !target) return fail("NOT_FOUND");
     if (!target && space.pages.length >= SPACE_LIMITS.pages) return fail("TOO_MANY_PAGES");
-    if (!(await countGenerate(card.id, kstDay(now)))) return fail("GEN_LIMIT");
+    if (!(await countGenerate(sid, kstDay(now)))) return fail("GEN_LIMIT");
 
     let page: SpacePage | null = null;
     let via: "ai" | "recipe" = "recipe";
     if (ideasAiReady()) {
-      const answer = await askLong(generatePrompt(prompt, card, target), 12000, 120_000);
+      const answer = await askLong(generatePrompt(prompt, context, target, kind), 12000, 120_000);
       if (answer.ok) page = parseGenerated(answer.text, prompt, rand, target?.id);
       // 캔버스 블록은 AI가 id만 돌려줘도 지금 디자인을 그대로 둔다.
       if (page && target)
@@ -164,20 +186,20 @@ async function handlePOST(request: NextRequest) {
       if (page) via = "ai";
     }
     if (!page) {
-      const recipe = recipeFor(prompt);
+      const recipe = recipeFor(prompt, kind);
       if (!recipe) return fail(ideasAiReady() ? "GEN_FAILED" : "NO_RECIPE");
-      const made = pageFromRecipe(recipe, prompt, rand);
+      const made = pageFromRecipe(recipe, prompt, rand, kind);
       // 있는 페이지를 고칠 때는 레시피 블록을 뒤에 붙인다.
       page = target ? { ...target, blocks: [...target.blocks, ...made.blocks].slice(0, SPACE_LIMITS.blocks), prompt } : made;
     }
     const pages = target ? space.pages.map((p) => (p.id === target.id ? page! : p)) : [...space.pages, page];
-    const cleaned = cleanSpace({ ...space, pages }, now, rand);
+    const cleaned = cleanSpace({ ...space, pages }, now, rand, kind);
     if (!cleaned.ok) return fail(cleaned.error);
-    const saved = await writeSpace(card.id, cleaned.value, me);
+    const saved = await writeSpace(sid, cleaned.value, me);
     if (!saved.ok) return fail(saved.error);
     const kept = blockIds(saved.value);
     await dropBlockData(
-      card.id,
+      sid,
       [...blockIds(space)].filter((b) => !kept.has(b)),
     );
     const finalPage = saved.value.pages.find((p) => p.id === page!.id) ?? saved.value.pages.at(-1)!;
@@ -186,44 +208,48 @@ async function handlePOST(request: NextRequest) {
 
   // ── 블록 하나에 대한 동작: 그 블록이 공간에 있고 종류가 맞아야 ──
   const blockId = str(body.block);
-  const space = await readSpace(card.id);
+  const space = await readSpace(sid);
   const block = findBlock(space, blockId);
   if (!block) return fail("NOT_FOUND");
   // 멤버가 아니면: 공개 공간의 공개 블록만, 메모·체크리스트는 읽기만.
-  const writes = action !== "data";
+  const writes = !["data", "projects", "chat"].includes(action);
   if (!isMember && !visitorMay(space, block.id, writes ? "write" : "read")) return fail("NOT_FOUND");
   const need = (kind: BlockKind) => block.kind === kind;
 
-  if (action === "data") return jsonWithCors(request, { data: await readData(card.id, block.id) });
+  if (action === "projects" && need("projects") && owner) {
+    const cards = await listCardsOf(owner);
+    return jsonWithCors(request, { cards: cards.map((c) => ({ id: c.id, title: c.title, status: cardStatusAt(c, now), look: c.look ?? null })) });
+  }
+  if (action === "data") return jsonWithCors(request, { data: await readData(sid, block.id) });
   if (action === "notes" && need("notes")) {
-    const result = await writeNotes(card.id, block.id, body.notes, me, now);
+    const result = await writeNotes(sid, block.id, body.notes, me, now);
     return result.ok ? jsonWithCors(request, { data: result.value }) : fail(result.error);
   }
   if (action === "items" && need("checklist")) {
-    const result = await writeItems(card.id, block.id, body.items, me, now);
+    const result = await writeItems(sid, block.id, body.items, me, now);
     return result.ok ? jsonWithCors(request, { data: result.value }) : fail(result.error);
   }
   if (action === "kv" && need("custom")) {
-    const result = await writeKv(card.id, block.id, body.key, body.value, me, now);
+    const result = await writeKv(sid, block.id, body.key, body.value, me, now);
     return result.ok ? jsonWithCors(request, { data: result.value }) : fail(result.error);
   }
 
   if (action === "chat" && need("chat")) {
     const since = Number(body.since) || 0;
-    const list = (await readSpaceChat(card.id, block.id)).filter((m) => m.at > since);
+    const list = (await readSpaceChat(sid, block.id)).filter((m) => m.at > since);
     const names = await namesOf(list.map((m) => m.author));
     return jsonWithCors(request, { messages: list.map((m) => ({ id: m.id, text: m.text, at: m.at, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, author: m.author })) });
   }
   if (action === "chat.say" && need("chat")) {
-    const result = await sayInSpace(card.id, block.id, me, body.text, now);
+    const result = await sayInSpace(sid, block.id, me, body.text, now);
     return result.ok ? jsonWithCors(request, { ok: true }) : fail(result.error);
   }
 
   if (action === "voice.poll" && need("voice")) {
     const name = (await namesOf([me])).get(me) ?? "";
-    const result = await touchVoice(card.id, block.id, me, { name, muted: body.muted === true, now });
+    const result = await touchVoice(sid, block.id, me, { name, muted: body.muted === true, now });
     if (!result.ok) return fail(result.error);
-    const signals = await takeSignals(card.id, block.id, me);
+    const signals = await takeSignals(sid, block.id, me);
     return jsonWithCors(request, {
       peers: Object.entries(result.value)
         .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
@@ -233,20 +259,20 @@ async function handlePOST(request: NextRequest) {
   }
   if (action === "voice.signal" && need("voice")) {
     const to = str(body.to);
-    const roster = await readRoster(card.id, block.id, now);
+    const roster = await readRoster(sid, block.id, now);
     if (!roster[to]) return fail("NOT_FOUND");
     const signal = cleanSignal(me, body);
     if (!signal.ok) return fail(signal.error);
-    await sendSignal(card.id, block.id, to, signal.value);
+    await sendSignal(sid, block.id, to, signal.value);
     return jsonWithCors(request, { ok: true });
   }
   if (action === "voice.leave" && need("voice")) {
-    const roster = await readRoster(card.id, block.id, now);
-    await leaveVoice(card.id, block.id, me, now);
+    const roster = await readRoster(sid, block.id, now);
+    await leaveVoice(sid, block.id, me, now);
     await Promise.all(
       Object.keys(roster)
         .filter((id) => id !== me)
-        .map((id) => sendSignal(card.id, block.id, id, { from: me, type: "bye", data: null })),
+        .map((id) => sendSignal(sid, block.id, id, { from: me, type: "bye", data: null })),
     );
     return jsonWithCors(request, { ok: true });
   }
