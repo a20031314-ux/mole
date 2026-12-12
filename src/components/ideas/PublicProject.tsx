@@ -6,6 +6,7 @@ import { chatApi, ideasApi, lookSrc, requestApi, roomApi, type ChatMessageView, 
 import type { RoomRef } from "@/lib/ideas/room";
 import { Button, Chip, ErrorLine, Icon, Sheet, inputClass } from "../ui";
 import { GroupTabs } from "./GroupTabs";
+import { IntroPane, introTree } from "./Intro";
 import { MeetingScreen } from "./Meeting";
 import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
@@ -17,13 +18,13 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   머리(앱스토어 한 줄처럼): 아이콘(누르면 데모 열림) · 이름 · 상태(회의 중 · 써보고 싶어요 N) · [열기|받기]
  *                              상태 줄에 작게 써보고 싶어요(멤버면 방 열기) · 함께하기(빈 자리가 있으면 — 역할 고르기 시트)
  *   칸: 무대(구조도 화면 하나를 크게 — 멤버가 띄운 화면 · 공감 많은 의견 고정 · 실시간 채팅, 회의 중이면 회의실 먼저)
- *       · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면·구역마다 "고치자" → 채팅에 건의)
+ *       · 소개(개요·기능 사용샷·데모·구조도 — Intro.tsx, 보기만) · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면·구역마다 "고치자" → 채팅에 건의)
  * 멤버는 같은 공개회의실을 방 안 "공개회의실" 공간에서 본다(Updates·PublicChat을 같이 쓰고 회의 열기·요청이 더해짐).
  * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 고르는 중인 후보가 있고 회의가 없으면 업데이트, 그 밖 → 무대.
  * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 메뉴는 남기고 머리 한 줄 · 가운데 무대(구조도 화면)/업데이트/구조도(여러 열) · 오른쪽 채팅 칸이 늘 열림.
  */
 
-type Tab = "updates" | "map" | "chat";
+type Tab = "intro" | "updates" | "map" | "chat";
 const UPDATE_LABEL: Record<string, string> = { merge: "반영됨", decision: "결정", note: "회의" };
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" });
 const time = (at: number) => new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -87,6 +88,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   // 넓은 화면에서는 채팅이 오른쪽 칸에 늘 있고 가운데 무대는 구조도 화면만.
   const tabs: { id: Tab; label: string }[] = [
     { id: "chat", label: "무대" },
+    { id: "intro", label: "소개" },
     { id: "updates", label: "업데이트" },
     ...(hasMap ? [{ id: "map" as const, label: "구조도" }] : []),
   ];
@@ -155,6 +157,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
               {/* 넓은 화면은 업데이트·구조도만(채팅은 오른쪽 칸) — 칸이 하나면 머리줄 선만. */}
               {tabs.length > 1 ? <GroupTabs items={tabs} value={current} onPick={setTab} /> : <div className="border-b border-line" />}
             </div>
+            {current === "intro" && <IntroPane intro={view.intro} screens={introTree(view.intro, view.screens)} demoBase={demo} />}
             {current === "updates" && <Updates cardId={id} view={view} round={Boolean(view.round)} />}
             {current === "map" && (
               <PublicMap

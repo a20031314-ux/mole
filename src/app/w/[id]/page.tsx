@@ -5,11 +5,12 @@ import { StructureTree } from "@/components/ideas/structure/Tree";
 import { WebShell } from "@/components/web/WebShell";
 import { webCard, webCardExtras } from "@/lib/server/ideasWeb";
 import { inWebTenant, tenantHref } from "@/lib/server/webPage";
+import { demoAddress } from "@/lib/ideas/structureView";
 
 /**
  * 웹 프로젝트 페이지(사용자 화면) — 두 층, 앱의 사용자 화면(PublicProject.tsx)과 같은 구조:
  *   머리: 아이콘(누르면 데모) · 이름 · 상태 줄(회의 중 · 써보고 싶어요 N · 함께하기) · [열기|받기]
- *   칸(?tab=): 업데이트(후보 투표 → 앱 · 반영·결정·회의) · 구조도(화면 캡처, 보기 전용) · 채팅(최근 5개 이름 없이 · 회의 중이면 들어가기 → 앱)
+ *   칸(?tab=): 소개(개요·기능 사용샷·데모·구조도 — 처음 칸) · 업데이트(후보 투표 → 앱 · 반영·결정·회의) · 구조도(화면 캡처, 보기 전용) · 채팅(최근 5개 이름 없이 · 회의 중이면 들어가기 → 앱)
  * 자리·요청·기록은 멤버 방에서만. 써보고 싶어요·함께하기·투표·채팅은 앱(/?card=)으로 — 로그인 뒤에도 그 카드가 열린다(lib/ideas/pending.ts).
  * 공유 미리보기(카카오톡·검색)를 위해 서버에서 제목·설명을 채운다. 공개를 끄거나 보관되면 404.
  */
@@ -32,7 +33,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-type Tab = "updates" | "map" | "chat";
+type Tab = "intro" | "updates" | "map" | "chat";
 const UPDATE_LABEL: Record<string, string> = { merge: "반영됨", decision: "결정", note: "회의" };
 const day = (at: number) => new Date(at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric", timeZone: "Asia/Seoul" });
 /** 설치형 데모(스토어·TestFlight·APK)면 "받기", 아니면 "열기". */
@@ -48,12 +49,17 @@ export default async function Page({ params, searchParams }: Props) {
     const app = tenantHref("/", tq, { card: card.id });
     const demo = card.demo === "self" ? tenantHref("/", tq) : card.demo;
     const tabs: { id: Tab; label: string }[] = [
+      { id: "intro", label: "소개" },
       { id: "updates", label: "업데이트" },
       ...(extras.screens.length > 0 ? [{ id: "map" as const, label: "구조도" }] : []),
       { id: "chat", label: "채팅" },
     ];
     const asked = tabs.find((t) => t.id === search.tab)?.id;
-    const tab: Tab = asked ?? (extras.meeting ? "chat" : extras.round || extras.updates.length > 0 ? "updates" : "chat");
+    const tab: Tab = asked ?? (extras.meeting ? "chat" : extras.round ? "updates" : "intro");
+    const intro = extras.intro;
+    const shot = (image: string) => (image.startsWith("/api/") ? `${image}&t=${tenant}` : image);
+    const introDemo = intro.demo.edited ? (intro.demo.url === "self" ? tenantHref("/", tq) : intro.demo.url) : demo;
+    const features = intro.features;
     const tabHref = (next: Tab) => tenantHref(`/w/${card.id}`, tq, { tab: next });
     const tile = (
       <ProjectTile
@@ -115,6 +121,53 @@ export default async function Page({ params, searchParams }: Props) {
               </a>
             ))}
           </nav>
+
+          {tab === "intro" && (
+            <div className="space-y-9 pt-6">
+              {intro.overview.text && <p className="whitespace-pre-wrap text-[16px] leading-relaxed">{intro.overview.text}</p>}
+              {features.length > 0 && (
+                <section>
+                  <h2 className="mb-4 text-[18px] font-semibold">기능</h2>
+                  <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+                    {features.map((f) => (
+                      <li key={f.id}>
+                        <div className="overflow-hidden rounded-2xl border border-line bg-surface" style={{ aspectRatio: "390 / 844" }}>
+                          {f.image && (
+                            // eslint-disable-next-line @next/next/no-img-element -- API·저장소 원본 그림
+                            <img src={shot(f.image)} alt={f.title} loading="lazy" className="h-full w-full object-cover object-top" />
+                          )}
+                        </div>
+                        <p className="mt-2 truncate text-[15px] font-semibold">{f.title}</p>
+                        {f.text && <p className="mt-0.5 line-clamp-3 text-[13px] leading-snug text-muted">{f.text}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {introDemo && (
+                <section>
+                  <h2 className="mb-3 text-[18px] font-semibold">데모</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a href={introDemo} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-full bg-marigold px-5 text-[15px] font-semibold text-night">
+                      {demoAction(introDemo)}
+                    </a>
+                    {intro.demo.screens.map((s) => (
+                      <a key={s.id} href={demoAddress(introDemo, s.open)} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1.5 text-[13px]">
+                        {s.label} ↗
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {extras.screens.length > 0 && (
+                <section>
+                  <h2 className="mb-1 text-[18px] font-semibold">구조도</h2>
+                  {intro.structure.note && <p className="mb-3 whitespace-pre-wrap text-[14px] text-muted">{intro.structure.note}</p>}
+                  <StructureTree root={card.title} screens={extras.screens.map((s) => ({ ...s, image: shot(features.find((f) => f.screen === s.id)?.image ?? "") || s.image }))} />
+                </section>
+              )}
+            </div>
+          )}
 
           {tab === "updates" && (
             <section className="space-y-5 pt-5">
