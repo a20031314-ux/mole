@@ -43,6 +43,12 @@ export const APP_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
+    name: "MOLE_CASH_PAYOUT", kind: "setting", need: "optional", group: "mole(기여 지분)", service: "",
+    purpose: "프로젝트 mole 정산을 현금(사업소득 3.3% 원천징수 계산, 돈은 프로젝트 계좌에서 보냄)으로도 고를 수 있게 — 1이면 켬. 켜기 전에 약관 법률 검토·본인 확인·지급 정보 수집을 먼저",
+    without: "정산은 크레딧으로만",
+    storeIn: "vault",
+  },
+  {
     name: "GITHUB_TOKEN", kind: "secret", need: "optional", group: "GitHub", service: "GitHub",
     purpose: "아이디어 프로젝트 방 저장소 자동 준비(데모 주소 찾기·구조도 만들기)에서 비공개 저장소 읽기. 읽기 전용 토큰",
     without: "공개 저장소만 읽음(시간당 60번), 비공개 저장소는 \"저장소를 읽을 수 없음\"",

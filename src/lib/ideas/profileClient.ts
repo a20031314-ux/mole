@@ -8,12 +8,15 @@ const call = <T>(action: string, body: Record<string, unknown> = {}) => postActi
 
 export type PortfolioHead = { name: string; skills: string[]; own: boolean; handle: string; web: boolean; contact: boolean };
 export type PortfolioRecord = { rows: RecordRow[]; totals: RecordTotals };
+/** mole(기여 지분) — 켠 프로젝트만. 금액은 주인에게만(남에게는 0). */
+export type MoleCard = { units: number; lastWon: number; lastMonth: string; paidWon: number };
+export type PortfolioMoles = { total: number; projects: number; cards: Record<string, MoleCard> };
 export type VisitView = { id: string; name: string; at: number };
 export type ContactView = { id: string; from: string; name: string; text: string; reach: string; at: number };
 
 export const profileApi = {
   resolve: (handle: string) => call<{ account: string }>("resolve", { handle }),
-  view: (account: string) => call<{ head: PortfolioHead; record: PortfolioRecord }>("view", { account }),
+  view: (account: string) => call<{ head: PortfolioHead; record: PortfolioRecord; moles?: PortfolioMoles }>("view", { account }),
   mine: () => call<{ settings: ProfileSettings; visits: VisitView[]; web7: number; contacts: ContactView[] }>("mine"),
   settings: (next: Partial<ProfileSettings>) => call<{ settings: ProfileSettings }>("settings", next),
   contact: (account: string, text: string, reach: string) => call<{ ok: true }>("contact", { account, text, reach }),

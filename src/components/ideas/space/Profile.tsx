@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { profileRef, spaceApi } from "@/lib/ideas/spaceClient";
-import { profileApi, type PortfolioHead, type PortfolioRecord } from "@/lib/ideas/profileClient";
+import { profileApi, type PortfolioHead, type PortfolioMoles, type PortfolioRecord } from "@/lib/ideas/profileClient";
 import { Button, Icon } from "../../ui";
 import { PublicScreen } from "../PublicProject";
 import { SpacePane } from "./Space";
@@ -11,7 +11,7 @@ import { ContactSheet, InboxSheet, RecordList, ShareSheet } from "./Portfolio";
 /**
  * 프로필 — 머리(이름 · 기술 태그)는 고정, 그 아래는 프로젝트 공간과 같은 엔진으로 자유롭게(블록 편집·캔버스·직접 코드·✦ 만들기).
  * 주인은 편집, 다른 사람은 공개 공간의 "누구나" 블록만(방명록 채팅은 쓰고, 소개 메모는 읽기만).
- * 머리 아래 이력(기록에서 센 것 — 고칠 수 없음, 줄을 누르면 그 프로젝트 사용자 화면: 데모·구조도) · 주인은 공유(주소·QR·명함 카드)·방문/받은 연락, 방문자는 연락하기.
+ * 머리 아래 이력(기록에서 센 것 — 고칠 수 없음, 줄을 누르면 그 프로젝트 사용자 화면: 데모·구조도, 🐾 mole 칩을 누르면 그 프로젝트에서 받은 mole 기록) · 주인은 공유(주소·QR·명함 카드)·방문/받은 연락, 방문자는 연락하기.
  * 어디서나 openProfile(계정)으로 연다 — App이 ProfileHost를 한 번 띄워 둔다. 주소 ?profile=<계정|@주소 이름>(알림·웹 공개 프로필)도.
  */
 
@@ -48,6 +48,7 @@ function ProfileScreen({ account, onClose }: { account: string; onClose: () => v
   const ref = profileRef(account);
   const [head, setHead] = useState<PortfolioHead | null>(null);
   const [record, setRecord] = useState<PortfolioRecord | null>(null);
+  const [moles, setMoles] = useState<PortfolioMoles | null>(null);
   const [empty, setEmpty] = useState(false);
   const [sheet, setSheet] = useState<"share" | "inbox" | "contact" | null>(null);
   const [project, setProject] = useState<string | null>(null);
@@ -59,6 +60,7 @@ function ProfileScreen({ account, onClose }: { account: string; onClose: () => v
         if (!alive) return;
         setHead(r.head);
         setRecord(r.record);
+        setMoles(r.moles ?? null);
       },
       () => {},
     );
@@ -109,7 +111,7 @@ function ProfileScreen({ account, onClose }: { account: string; onClose: () => v
             </div>
           </div>
         )}
-        {record && <RecordList record={record} onOpen={setProject} />}
+        {record && <RecordList record={record} moles={moles} account={account} own={Boolean(head?.own)} onOpen={setProject} />}
         {head && (head.own || !empty) && <SpacePane cardId={ref} visitor={!head.own} profile />}
       </div>
       {head && sheet === "share" && <ShareSheet head={head} totals={record?.totals ?? null} onClose={() => setSheet(null)} onChanged={setHead} />}

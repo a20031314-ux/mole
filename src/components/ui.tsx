@@ -111,6 +111,19 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 }
 
 const MESSAGES: Record<string, string> = {
+  NOT_TEAM_MEMBER: "프로젝트 멤버만 할 수 있어요.",
+  NOT_CREATOR: "프로젝트를 만든 사람만 할 수 있어요.",
+  CASH_OFF: "현금 지급은 아직 열리지 않았어요.",
+  ALREADY_SETTLED: "이미 정산한 달이에요.",
+  OLD_MONTH: "지난 정산보다 앞선 달이에요.",
+  NO_MOLE: "아직 mole을 가진 사람이 없어요.",
+  MOLE_OFF: "mole이 꺼져 있어요.",
+  BAD_MOLE_SHARE: "기여자 몫은 0~50%예요.",
+  BAD_RATE: "기여마다 0~20 mole이에요.",
+  BAD_UNITS: "1~100 mole이에요.",
+  BAD_REVENUE: "매출을 원 단위 숫자로 적어 주세요.",
+  BAD_POLICY: "설정을 확인해 주세요.",
+  TRY_AGAIN: "잠시 뒤 다시 눌러 주세요.",
   NETWORK: "서버에 닿지 않아요. 연결을 확인하고 다시 눌러 주세요.",
   BAD_CLAUDE_KEY: "Claude 키 형식이 아니에요(sk-ant-api… 또는 sk-ant-oat…).",
   NEED_CLAUDE_KEY: "Claude 키를 넣어 주세요.",
