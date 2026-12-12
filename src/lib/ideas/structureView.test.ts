@@ -33,13 +33,7 @@ test("지도: 탭 있는 기능은 층 1(좌우), 탭 없는 기능·공용은 �
 test("동작 묶기: 앞마디로, 하나뿐인 묶음은 기본으로", async () => {
   const { groupActions } = await import("./structureView.ts");
   const groups = groupActions([{ name: "home" }, { name: "card.start" }, { name: "card.join" }, { name: "skill.save" }]);
-  assert.deepEqual(
-    groups.map((g) => [g.label, g.list.length]),
-    [
-      ["기본", 2],
-      ["프로젝트 카드", 2],
-    ],
-  );
+  assert.deepEqual(groups.map((g) => [g.label, g.list.length]), [["기본", 2], ["프로젝트 카드", 2]]);
 });
 
 test("기능 이름은 모듈 이름(화면 이름은 화면 구조도 몫)", async () => {
@@ -55,10 +49,7 @@ test("전체 구조도: 화면 → 기능 → 함께 쓰는 기능, 고르면 �
   const features = [f("club", "동호회(게시판)", ["홈"], ["notify"]), f("venture", "공동창업 프로젝트", ["프로젝트"], ["pay"]), f("pay", "회원 결제", [])];
   const screens = [screen("club", ["club.home", "club.post", "social.block"]), screen("venture", ["venture.home", "pay.confirm"])];
   assert.deepEqual(screenFeatures(screens[1], features), ["venture", "pay"], "구조도에 없는 social은 뺌");
-  assert.deepEqual(
-    screensUsing("pay.confirm", screens).map((x) => x.screen.id),
-    ["venture"],
-  );
+  assert.deepEqual(screensUsing("pay.confirm", screens).map((x) => x.screen.id), ["venture"]);
   const layout = layoutWhole(screens, features);
   const kinds = Object.fromEntries(layout.nodes.map((n) => [n.id, n.kind]));
   assert.deepEqual(kinds, { "screen:club": "screen", "screen:venture": "screen", "feature:club": "feature", "feature:venture": "feature", "shared:pay": "shared", "shared:notify": "shared" });

@@ -42,15 +42,7 @@ test("저장소에 넣을 글: 워크플로에 모델·키, AGENTS.md에 영역 
   assert.ok(yml.includes("anthropics/claude-code-action@v1"));
   assert.ok(yml.includes("--model claude-opus-5-5"));
   assert.ok(yml.includes("secrets.ANTHROPIC_API_KEY"));
-  const md = agentsMd({
-    title: "학식 혼잡도",
-    problem: "줄이 너무 길다",
-    roles: [
-      { id: "fe", name: "프론트" },
-      { id: "be", name: "서버" },
-    ],
-    paths: { fe: ["/src/app/"] },
-  });
+  const md = agentsMd({ title: "학식 혼잡도", problem: "줄이 너무 길다", roles: [{ id: "fe", name: "프론트" }, { id: "be", name: "서버" }], paths: { fe: ["/src/app/"] } });
   assert.ok(md.startsWith("# 학식 혼잡도"));
   assert.ok(md.includes("- 프론트: /src/app/"));
   assert.ok(md.includes("- 서버\n"));

@@ -125,11 +125,10 @@ export function groupActions<T extends { name: string }>(actions: T[]): { key: s
   }
   // 한 개뿐인 묶음은 기본으로 합친다.
   const base = groups.get("") ?? [];
-  for (const [key, list] of groups)
-    if (key && list.length === 1) {
-      base.push(...list);
-      groups.delete(key);
-    }
+  for (const [key, list] of groups) if (key && list.length === 1) {
+    base.push(...list);
+    groups.delete(key);
+  }
   const out = [...groups].filter(([key]) => key).map(([key, list]) => ({ key, label: GROUP_LABEL[key] ?? key, list }));
   return base.length > 0 ? [{ key: "", label: "기본", list: base }, ...out] : out;
 }
@@ -147,11 +146,10 @@ export function actionIndex(features: StructureFeatureView[]): Map<string, Actio
 export function screenFeatures(screen: StructureScreenView, features: StructureFeatureView[]): string[] {
   const ids = new Set(features.map((f) => f.id));
   const out: string[] = [];
-  for (const part of screen.parts)
-    for (const a of part.actions) {
-      const id = a.split(".")[0];
-      if (ids.has(id) && !out.includes(id)) out.push(id);
-    }
+  for (const part of screen.parts) for (const a of part.actions) {
+    const id = a.split(".")[0];
+    if (ids.has(id) && !out.includes(id)) out.push(id);
+  }
   return out;
 }
 
@@ -178,25 +176,18 @@ export function layoutWhole(screens: StructureScreenView[], features: StructureF
   const used = new Map(screens.map((s) => [s.id, screenFeatures(s, features)]));
   const middle: string[] = [];
   const right: string[] = [];
-  for (const s of screens)
-    for (const id of used.get(s.id) ?? []) {
-      const f = byId.get(id);
-      const list = f && f.tabs.length > 0 ? middle : right;
-      if (!middle.includes(id) && !right.includes(id)) list.push(id);
-    }
+  for (const s of screens) for (const id of used.get(s.id) ?? []) {
+    const f = byId.get(id);
+    const list = f && f.tabs.length > 0 ? middle : right;
+    if (!middle.includes(id) && !right.includes(id)) list.push(id);
+  }
   for (const id of middle) for (const l of byId.get(id)?.links ?? []) if (!middle.includes(l.to) && !right.includes(l.to)) right.push(l.to);
 
   const nodes: WholeNode[] = [];
   const place = (list: { id: string; kind: WholeNode["kind"]; ref: string; name: string }[], col: number) =>
     list.forEach((n, i) => nodes.push({ ...n, x: columns[col].x, y: top + i * (h + gap), w: colW, h }));
-  place(
-    screens.map((s) => ({ id: `screen:${s.id}`, kind: "screen", ref: s.id, name: s.label })),
-    0,
-  );
-  place(
-    middle.map((id) => ({ id: `feature:${id}`, kind: "feature", ref: id, name: splitLabel(byId.get(id)?.label ?? id).name })),
-    1,
-  );
+  place(screens.map((s) => ({ id: `screen:${s.id}`, kind: "screen", ref: s.id, name: s.label })), 0);
+  place(middle.map((id) => ({ id: `feature:${id}`, kind: "feature", ref: id, name: splitLabel(byId.get(id)?.label ?? id).name })), 1);
   place(
     right.map((id) => ({ id: `shared:${id}`, kind: "shared", ref: id, name: byId.get(id) ? splitLabel(byId.get(id)!.label).name : (SHARED_LABEL[id] ?? id) })),
     2,

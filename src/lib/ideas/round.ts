@@ -54,37 +54,16 @@ export type Round = {
   result: { winner: string; by: "vote" | "owner"; reason: string; at: number } | null;
 };
 
-export const ROUND_RULES = {
-  quorum: 5,
-  tryMs: 60_000,
-  tryStepMs: 20_000,
-  extendMs: 3 * 86_400_000,
-  minDays: 1,
-  maxDays: 14,
-  reason: 100,
-  title: 60,
-  task: 200,
-  label: 40,
-  candidates: 4,
-  past: 20,
-} as const;
+export const ROUND_RULES = { quorum: 5, tryMs: 60_000, tryStepMs: 20_000, extendMs: 3 * 86_400_000, minDays: 1, maxDays: 14, reason: 100, title: 60, task: 200, label: 40, candidates: 4, past: 20 } as const;
 const LETTERS = "ABCD";
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 export type CandidateInput = { label: unknown; url: unknown; prs?: unknown; makers?: string[] };
 
 /** 라운드 열기 입력 검사. 후보 2~4개(지금 그대로 포함). */
-export function buildRound(input: {
-  id: string;
-  title: unknown;
-  task: unknown;
-  days: unknown;
-  candidates: CandidateInput[];
-  keep: boolean;
-  opener: string;
-  now: number;
-  newId: () => string;
-}): Clean<Round> {
+export function buildRound(
+  input: { id: string; title: unknown; task: unknown; days: unknown; candidates: CandidateInput[]; keep: boolean; opener: string; now: number; newId: () => string },
+): Clean<Round> {
   const title = squash(input.title, ROUND_RULES.title);
   if (!title) return { ok: false, error: "EMPTY_TEXT" };
   const days = Math.min(ROUND_RULES.maxDays, Math.max(ROUND_RULES.minDays, Math.round(Number(input.days) || 7)));

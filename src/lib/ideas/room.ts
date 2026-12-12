@@ -102,24 +102,7 @@ export const ROOM_LIMITS = {
 export type Clean<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function emptyRoom(cardId: string, secret: string): Room {
-  return {
-    cardId,
-    paths: {},
-    github: {},
-    repo: "",
-    secret,
-    tasks: [],
-    decisions: [],
-    links: [],
-    prs: [],
-    timeline: [],
-    waitlist: [],
-    structureUrl: "",
-    owners: {},
-    demoUrl: "",
-    web: false,
-    setup: emptySetup(),
-  };
+  return { cardId, paths: {}, github: {}, repo: "", secret, tasks: [], decisions: [], links: [], prs: [], timeline: [], waitlist: [], structureUrl: "", owners: {}, demoUrl: "", web: false, setup: emptySetup() };
 }
 
 const squash = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -144,14 +127,7 @@ export function cleanLink(input: Record<string, unknown>): Clean<{ label: string
 
 /** "owner/name"만. GitHub 주소를 붙여 넣어도 받아 준다. */
 export function cleanRepo(value: unknown): Clean<string> {
-  const raw =
-    typeof value === "string"
-      ? value
-          .trim()
-          .replace(/^https?:\/\/github\.com\//i, "")
-          .replace(/\.git$/i, "")
-          .replace(/\/+$/, "")
-      : "";
+  const raw = typeof value === "string" ? value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "") : "";
   if (raw === "") return { ok: true, value: "" };
   return /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(raw) ? { ok: true, value: raw } : { ok: false, error: "BAD_REPO" };
 }
@@ -181,11 +157,7 @@ export function cleanPaths(value: unknown): Clean<string[]> {
 
 /** 할 일 브랜치 이름: t/<할 일 id 앞 6자>-<제목에서 영문·숫자>. 웹훅은 t/<id6>로 할 일을 찾는다. */
 export function branchFor(task: { id: string; title: string }): string {
-  const slug = task.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 30);
+  const slug = task.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
   return `t/${task.id.slice(0, 6)}${slug ? `-${slug}` : ""}`;
 }
 
@@ -198,7 +170,11 @@ export function taskForBranch(tasks: RoomTask[], branch: string): RoomTask | nul
  * CODEOWNERS 글: 영역마다 경로 × 그 역할 멤버의 GitHub 아이디. 아이디가 없는 영역은 주석으로 남긴다.
  * 맨 위 기본 줄(*)은 카드 만든 사람.
  */
-export function codeownersText(roles: { id: string; name: string; members: string[] }[], room: Pick<Room, "paths" | "github">, creator: string): string {
+export function codeownersText(
+  roles: { id: string; name: string; members: string[] }[],
+  room: Pick<Room, "paths" | "github">,
+  creator: string,
+): string {
   const at = (account: string) => (room.github[account] ? `@${room.github[account]}` : null);
   const lines = ["# 프로젝트 방에서 만든 CODEOWNERS — 영역 담당자의 승인이 있어야 합쳐진다"];
   const lead = at(creator);
@@ -300,16 +276,7 @@ export function cleanScreens(value: unknown): StructureScreenView[] {
       return [{ id: pid, label: s(q.label, 40) || pid, path: s(q.path, 200), actions }];
     });
     const open = s(r.open, 120);
-    return [
-      {
-        id,
-        label: s(r.label, 40) || id,
-        feature,
-        image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "",
-        open: /^(?:\/[\w.~\-/]*)?(?:\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*)?$/.test(open) ? open : "",
-        parts,
-      },
-    ];
+    return [{ id, label: s(r.label, 40) || id, feature, image: /^structure\/screens\/[\w-]+\.png$/.test(image) ? image : "", open: /^(?:\/[\w.~\-/]*)?(?:\?[\w.~-]+=[\w.~-]*(?:&[\w.~-]+=[\w.~-]*)*)?$/.test(open) ? open : "", parts }];
   });
 }
 

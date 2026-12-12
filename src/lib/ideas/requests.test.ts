@@ -44,15 +44,9 @@ test("순서: 열린 것 먼저 — 고정 → 오류 → 점수, 끝난 것은 
     req("orphan", { parent: "gone" }),
   ];
   const ranked = rankRequests(list, new Set(), NOW);
-  assert.deepEqual(
-    ranked.map((r) => r.request.id),
-    ["pin", "bug", "many", "orphan", "done"],
-  );
+  assert.deepEqual(ranked.map((r) => r.request.id), ["pin", "bug", "many", "orphan", "done"]);
   const many = ranked.find((r) => r.request.id === "many")!;
-  assert.deepEqual(
-    many.children.map((c) => c.id),
-    ["child"],
-  );
+  assert.deepEqual(many.children.map((c) => c.id), ["child"]);
   assert.equal(many.people, 5, "남긴 사람 2 + 공감 3");
 });
 
@@ -60,10 +54,7 @@ test("묶기: 대표 밑으로만, 대표를 묶으면 그 밑 의견도 같이,
   const list = [req("a"), req("b"), req("c", { parent: "b" })];
   const merged = mergeRequests(list, "b", "a");
   assert.ok(merged.ok);
-  assert.deepEqual(
-    merged.value.map((r) => r.parent),
-    [null, "a", "a"],
-  );
+  assert.deepEqual(merged.value.map((r) => r.parent), [null, "a", "a"]);
   assert.deepEqual(mergeRequests(merged.value, "a", "b"), { ok: false, error: "BAD_MERGE" }, "묶인 요청 밑으로는 안 됨");
   assert.deepEqual(mergeRequests(list, "a", "a"), { ok: false, error: "BAD_MERGE" });
   const freed = mergeRequests(merged.value, "c", "");
@@ -107,11 +98,7 @@ test("대상 → 볼 파일·동작", () => {
 });
 
 test("작업 요청서: 요청·근거·같은 의견·볼 곳·브랜치, 이름 없이", () => {
-  const ranked = rankRequests(
-    [req("a1b2c3d4", { ref: { kind: "action", id: "ideas.post", label: "글쓰기" }, likes: ["t"] }), req("e5", { parent: "a1b2c3d4", text: "위로 올려 주세요" })],
-    new Set(["t"]),
-    NOW,
-  )[0];
+  const ranked = rankRequests([req("a1b2c3d4", { ref: { kind: "action", id: "ideas.post", label: "글쓰기" }, likes: ["t"] }), req("e5", { parent: "a1b2c3d4", text: "위로 올려 주세요" })], new Set(["t"]), NOW)[0];
   const text = briefText({ project: "mole", repo: "gachi/mole", branch: "t/abcdef-x", ranked, context: refContext(ranked.request.ref, { features, screens }) });
   assert.match(text, /# 작업 요청 · mole/);
   assert.match(text, /요청 번호: a1b2c3/);

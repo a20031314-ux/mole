@@ -52,8 +52,5 @@ test("AI 초안: 이름 대신 번호, 숨긴 글·요청이 된 글 빼고, 답
   let n = 0;
   const drafts = parseDrafts('설명\n{"drafts":[{"text":"버튼을 키운다","from":[0,1,1,9]},{"text":"","from":[0]}]}', ids, () => `d${(n += 1)}`);
   assert.deepEqual(drafts, [{ id: "d1", text: "버튼을 키운다", from: ["a", "d"] }]);
-  assert.deepEqual(
-    parseDrafts("모름", ids, () => "x"),
-    [],
-  );
+  assert.deepEqual(parseDrafts("모름", ids, () => "x"), []);
 });

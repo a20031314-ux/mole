@@ -46,29 +46,7 @@ export type FileFacts = {
 
 const CODE = /\.(tsx?|jsx?|mjs|vue|svelte)$/;
 const SKIP = /(^|\/)(node_modules|\.git|\.next|dist|build|out|coverage|vendor|\.github|\.vscode|public|static|__tests__|\.claude|ios)(\/|$)|\.(test|spec|stories)\.|\.d\.ts$/;
-const SHARED = new Set([
-  "account",
-  "accounts",
-  "auth",
-  "login",
-  "user",
-  "users",
-  "me",
-  "profile",
-  "notifications",
-  "notification",
-  "push",
-  "billing",
-  "pay",
-  "payment",
-  "payments",
-  "entitlement",
-  "report",
-  "upload",
-  "media",
-  "config",
-  "settings",
-]);
+const SHARED = new Set(["account", "accounts", "auth", "login", "user", "users", "me", "profile", "notifications", "notification", "push", "billing", "pay", "payment", "payments", "entitlement", "report", "upload", "media", "config", "settings"]);
 const HIDDEN_ROUTE = /^\/(dev|debug|test|tests|playground|preview|sandbox|_)(\/|$)/;
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
@@ -119,13 +97,7 @@ export function pageRouteOf(path: string, pkg: string): string {
   }
   if (/@remix-run|react-router-dev|"@react-router\//.test(pkg)) {
     m = path.match(/^app\/routes\/(.+)\.(tsx|jsx)$/);
-    if (m)
-      return clean(
-        m[1]
-          .replace(/\._index$|^_index$/, "")
-          .replace(/\./g, "/")
-          .replace(/\$(\w+)/g, "[$1]"),
-      );
+    if (m) return clean(m[1].replace(/\._index$|^_index$/, "").replace(/\./g, "/").replace(/\$(\w+)/g, "[$1]"));
   }
   return "";
 }
@@ -171,12 +143,7 @@ export function parseFile(path: string, text: string, all: Set<string>): FileFac
     // 컴포넌트 이름(대문자로 시작)만 — 탭·라우터가 그리는 것을 파일로 찾을 때
     if (m[1] && /^[A-Z]/.test(m[1])) facts.names[m[1]] = file;
     for (const part of (m[2] ?? "").split(",")) {
-      const name = part
-        .trim()
-        .replace(/^type\s+/, "")
-        .split(/\s+as\s+/)
-        .pop()
-        ?.trim();
+      const name = part.trim().replace(/^type\s+/, "").split(/\s+as\s+/).pop()?.trim();
       if (name && /^[A-Z][\w$]*$/.test(name) && !/^type\s/.test(part.trim())) facts.names[name] = file;
     }
   }
@@ -282,15 +249,7 @@ function tagAround(text: string, at: number): string {
   const piece = before.slice(open);
   const m = piece.match(/^<([A-Z][\w.]*)[\s\n]/);
   if (!m) return "";
-  if (
-    /\/>|<\/|>\s*\n/.test(
-      piece
-        .slice(m[0].length)
-        .replace(/=>/g, "")
-        .replace(/\{[^{}]*\}/g, ""),
-    )
-  )
-    return "";
+  if (/\/>|<\/|>\s*\n/.test(piece.slice(m[0].length).replace(/=>/g, "").replace(/\{[^{}]*\}/g, ""))) return "";
   return m[1];
 }
 
@@ -407,10 +366,7 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   const featureOfAction = new Map<string, string>();
   const featureMap = new Map<string, Feature>();
   for (const r of routes.sort((a, b) => a.url.localeCompare(b.url))) {
-    const segs = r.url
-      .replace(/^\/api\/?/, "")
-      .split("/")
-      .filter(Boolean);
+    const segs = r.url.replace(/^\/api\/?/, "").split("/").filter(Boolean);
     const fid = slug(segs[0] ?? "api");
     const rest = segs.slice(1).map((s) => slug(s));
     const id = clip([fid, ...rest].join(".") || fid, 80);
@@ -422,15 +378,7 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
       feature.label = shortLabel(doc) || fid;
       feature.summary = clip(doc, 300);
     }
-    feature.actions.push({
-      id,
-      name: (f(r.path)?.methods ?? []).join(",") || "",
-      label: shortLabel(doc) || rest.join("/") || fid,
-      args: "",
-      result: "",
-      note: clip(doc, 200),
-      admin: /(^|\/)(ops|admin|internal|cron)(\/|$)/.test(r.url),
-    });
+    feature.actions.push({ id, name: (f(r.path)?.methods ?? []).join(",") || "", label: shortLabel(doc) || rest.join("/") || fid, args: "", result: "", note: clip(doc, 200), admin: /(^|\/)(ops|admin|internal|cron)(\/|$)/.test(r.url) });
     feature.files.push({ kind: "api", path: r.path });
     featureMap.set(fid, feature);
   }
@@ -530,8 +478,7 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   if (screens.length === 0) {
     const androidRows = [...facts].sort((a, b) => Number(/AndroidManifest/.test(a[0])) - Number(/AndroidManifest/.test(b[0])));
     const navFound = androidRows.some(([p, ff]) => !/AndroidManifest/.test(p) && ff.android.length > 0);
-    for (const [p, ff] of androidRows)
-      for (const a of navFound && /AndroidManifest/.test(p) ? [] : ff.android) pushScreen({ id: a.id.replace(/(Activity|Fragment|Screen)$/, "") || a.id, label: a.label, open: "", file: "" });
+    for (const [p, ff] of androidRows) for (const a of navFound && /AndroidManifest/.test(p) ? [] : ff.android) pushScreen({ id: a.id.replace(/(Activity|Fragment|Screen)$/, "") || a.id, label: a.label, open: "", file: "" });
   }
 
   if (screens.length === 0 && featureMap.size === 0) return null;
@@ -544,9 +491,7 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   const common = (p: string) => (used.get(p) ?? 0) >= Math.max(3, Math.ceil(screens.length / 3));
   for (const s of screens) {
     const ff = s.file ? f(s.file) : undefined;
-    const children = childrenOf(s)
-      .filter((p) => !common(p))
-      .slice(0, 8);
+    const children = childrenOf(s).filter((p) => !common(p)).slice(0, 8);
     const parts = children.map((p) => {
       const name = (p.split("/").pop() ?? p).replace(/\.\w+$/, "");
       return { id: clip(`${s.id}.${slug(name)}`, 80), label: clip(f(p)?.title || name, 40), path: p, actions: callsOf(p, 2).slice(0, 40) };
@@ -576,16 +521,7 @@ export function buildStructure(paths: string[], facts: Map<string, FileFacts>, p
   // API가 없는 앱: 화면마다 기능 하나
   if (featureMap.size === 0) {
     for (const s of screens) {
-      featureMap.set(s.id, {
-        id: s.id.replace(/\./g, "-"),
-        label: s.label,
-        summary: "",
-        description: "",
-        tabs: [{ id: s.id, label: s.label }],
-        actions: [],
-        links: [],
-        files: s.file ? [{ kind: "screen", path: s.file }] : [],
-      });
+      featureMap.set(s.id, { id: s.id.replace(/\./g, "-"), label: s.label, summary: "", description: "", tabs: [{ id: s.id, label: s.label }], actions: [], links: [], files: s.file ? [{ kind: "screen", path: s.file }] : [] });
       s.feature = s.id.replace(/\./g, "-");
     }
   }

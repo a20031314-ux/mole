@@ -73,23 +73,13 @@ test("알림 대상: 알림 켠 사람 중 태그 겹치는 사람, 여유 있�
     { account: "free", skill: skill(["기계설계"], { open: true }), weekCount: 0 },
     { account: "blocker", skill: skill(["기계설계"]), weekCount: 0 },
   ];
-  assert.deepEqual(
-    matchTargets(post(), rows, (a) => a === "blocker"),
-    ["free", "late"],
-  );
+  assert.deepEqual(matchTargets(post(), rows, (a) => a === "blocker"), ["free", "late"]);
 });
 
 test("카드: 역할 1~8개·정원 1~5, 같은 이름은 하나로", () => {
   assert.deepEqual(cleanCardInput({ title: "가", roles: [] }), { ok: false, error: "BAD_ROLES" });
   assert.deepEqual(cleanCardInput({ title: "가", roles: [{ name: "개발", need: 9 }] }), { ok: false, error: "BAD_NEED" });
-  const ok = cleanCardInput({
-    title: " PPT  대체 툴 ",
-    roles: [
-      { name: "개발", need: 2 },
-      { name: "개발", need: 1 },
-      { name: "디자인", need: 1 },
-    ],
-  });
+  const ok = cleanCardInput({ title: " PPT  대체 툴 ", roles: [{ name: "개발", need: 2 }, { name: "개발", need: 1 }, { name: "디자인", need: 1 }] });
   assert.ok(ok.ok);
   if (ok.ok) {
     assert.equal(ok.value.title, "PPT 대체 툴");

@@ -88,26 +88,16 @@ export function youtubeEmbed(streamUrl: string): string {
 }
 
 export function newMeeting(input: { id: string; title: string; streamUrl: string; host: string; now: number }): Meeting {
-  return {
-    id: input.id,
-    title: input.title,
-    streamUrl: input.streamUrl,
-    host: input.host,
-    startedAt: input.now,
-    endedAt: null,
-    demoUrl: "",
-    muted: [],
-    messages: [],
-    drafts: [],
-    requests: [],
-    summary: "",
-  };
+  return { id: input.id, title: input.title, streamUrl: input.streamUrl, host: input.host, startedAt: input.now, endedAt: null, demoUrl: "", muted: [], messages: [], drafts: [], requests: [], summary: "" };
 }
 
 export const isLive = (m: Meeting | null): m is Meeting => Boolean(m && m.endedAt === null);
 
 /** 글 남기기 검사 + 더하기. 진행자는 간격·건의 수 제한을 받지 않는다. */
-export function postMessage(meeting: Meeting, input: { id: string; author: string; text: unknown; kind: unknown; now: number; host: boolean }): Clean<{ meeting: Meeting; message: MeetingMessage }> {
+export function postMessage(
+  meeting: Meeting,
+  input: { id: string; author: string; text: unknown; kind: unknown; now: number; host: boolean },
+): Clean<{ meeting: Meeting; message: MeetingMessage }> {
   if (!isLive(meeting)) return { ok: false, error: "MEET_ENDED" };
   if (meeting.muted.includes(input.author)) return { ok: false, error: "MEET_MUTED" };
   const text = squash(input.text, MEETING_LIMITS.message);

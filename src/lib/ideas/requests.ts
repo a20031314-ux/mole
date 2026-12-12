@@ -38,13 +38,7 @@ const DAY = 86_400_000;
 const HALF_LIFE = 30 * DAY;
 
 export function cleanRequestText(value: unknown): Clean<string> {
-  const text =
-    typeof value === "string"
-      ? value
-          .trim()
-          .replace(/\n{3,}/g, "\n\n")
-          .slice(0, REQUEST_LIMITS.text)
-      : "";
+  const text = typeof value === "string" ? value.trim().replace(/\n{3,}/g, "\n\n").slice(0, REQUEST_LIMITS.text) : "";
   return text ? { ok: true, value: text } : { ok: false, error: "EMPTY_TEXT" };
 }
 
@@ -126,7 +120,10 @@ export function refContext(ref: RoomRef | undefined, structure: { features: Stru
     if (hit) featureFiles(hit.feature.id);
     for (const { part } of screensUsing(ref.id, structure.screens)) if (part.path) files.add(part.path);
   } else {
-    const parts = ref.kind === "screen" ? (structure.screens.find((s) => s.id === ref.id)?.parts ?? []) : structure.screens.flatMap((s) => s.parts.filter((p) => p.id === ref.id));
+    const parts =
+      ref.kind === "screen"
+        ? (structure.screens.find((s) => s.id === ref.id)?.parts ?? [])
+        : structure.screens.flatMap((s) => s.parts.filter((p) => p.id === ref.id));
     for (const part of parts) {
       if (part.path) files.add(part.path);
       part.actions.forEach((a) => actions.add(a));
@@ -183,7 +180,13 @@ const REF_KIND: Record<RoomRef["kind"], string> = { screen: "화면", part: "구
  * 작업 요청서(마크다운) — 만드는 사람이 복사해 자기 에이전트(Claude Code·Cursor 등)에 그대로 붙인다.
  * 사람 이름은 넣지 않는다(공감 수·써 본 사람 수만).
  */
-export function briefText(input: { project: string; repo: string; branch: string | null; ranked: RankedRequest; context: { files: string[]; actions: string[] } }): string {
+export function briefText(input: {
+  project: string;
+  repo: string;
+  branch: string | null;
+  ranked: RankedRequest;
+  context: { files: string[]; actions: string[] };
+}): string {
   const { request, children, people, triedPeople } = input.ranked;
   const lines = [`# 작업 요청 · ${input.project}`, "", `요청 번호: ${request.id.slice(0, 6)}${request.kind === "bug" ? " (오류)" : ""}`];
   if (input.repo) lines.push(`저장소: ${input.repo}`);
