@@ -120,12 +120,26 @@ export type PublicScreenView = { id: string; label: string; image: string; parts
 
 // ── 공개 채팅 ──
 export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };
-export type ChatState = { messages: ChatMessageView[]; hiddenIds: string[]; isHost: boolean; meeting: { title: string; startedAt: number } | null };
+export type ChatState = {
+  messages: ChatMessageView[];
+  hiddenIds: string[];
+  isHost: boolean;
+  meeting: { title: string; startedAt: number } | null;
+  /** 글 id → 공감 수(0이면 없음). */
+  likes: Record<string, number>;
+  liked: string[];
+  /** 공감 많은 글(위에 고정). */
+  top: (ChatMessageView & { likes: number })[];
+  /** 무대에 띄운 구조도 화면 id("" = 없음). */
+  stage: string;
+};
 export const chatApi = {
   get: (id: string, since: number) => call<ChatState>("chat.get", { id, since }),
   say: (id: string, text: string, kind: "chat" | "suggest", ref?: RoomRef | null) => call<{ ok: true }>("chat.say", { id, text, kind, ...(ref ? { ref } : {}) }),
   hide: (id: string, msgId: string, hidden: boolean) => call<{ ok: true }>("chat.hide", { id, msgId, hidden }),
   request: (id: string, msgId: string) => call<{ ok: true }>("chat.request", { id, msgId }),
+  like: (id: string, msgId: string) => call<{ on: boolean }>("chat.like", { id, msgId }),
+  stage: (id: string, screen: string) => call<{ ok: true }>("chat.stage", { id, screen }),
 };
 
 export type RequestView = {

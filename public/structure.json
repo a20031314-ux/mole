@@ -2143,8 +2143,26 @@
           "name": "chat.get",
           "label": "3초마다",
           "args": "{ id, since }",
-          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }",
+          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면), likes{글: 수}, liked[내가 공감한 글], top[공감 많은 글 3], stage(무대 화면 id) }",
           "note": "3초마다",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.like",
+          "name": "chat.like",
+          "label": "공감 넣기/빼기",
+          "args": "{ id, msgId }",
+          "result": "",
+          "note": "공감 넣기/빼기(가게 회원 누구나, 내 글 빼고) → { on }",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.stage",
+          "name": "chat.stage",
+          "label": "무대에 구조도 화면 띄우기",
+          "args": "{ id, screen }",
+          "result": "",
+          "note": "무대에 구조도 화면 띄우기(멤버, \"\" = 내리기)",
           "admin": false
         },
         {
@@ -2744,6 +2762,7 @@
           "actions": [
             "ideas.cards",
             "ideas.room.get",
+            "ideas.public",
             "ideas.room.messages",
             "ideas.room.say",
             "ideas.room.task.add",
@@ -2812,6 +2831,29 @@
           ]
         },
         {
+          "id": "ideas.publicproject",
+          "label": "PublicProject",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.stage",
+            "ideas.chat.get",
+            "ideas.chat.request",
+            "ideas.chat.say",
+            "ideas.chat.like",
+            "ideas.chat.hide"
+          ]
+        },
+        {
+          "id": "ideas.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": []
+        },
+        {
           "id": "ideas.round",
           "label": "후보",
           "path": "src/components/ideas/Round.tsx",
@@ -2825,12 +2867,6 @@
             "ideas.round.extend",
             "ideas.round.decide"
           ]
-        },
-        {
-          "id": "ideas.grouptabs",
-          "label": "위 큰 칸",
-          "path": "src/components/ideas/GroupTabs.tsx",
-          "actions": []
         },
         {
           "id": "ideas.setuppane",
@@ -2879,21 +2915,6 @@
           "label": "전체 구조도",
           "path": "src/components/ideas/structure/WholeMap.tsx",
           "actions": []
-        },
-        {
-          "id": "ideas.publicproject",
-          "label": "사용자 화면",
-          "path": "src/components/ideas/PublicProject.tsx",
-          "actions": [
-            "ideas.public",
-            "ideas.wait",
-            "ideas.card.join",
-            "ideas.tried",
-            "ideas.chat.get",
-            "ideas.chat.say",
-            "ideas.chat.request",
-            "ideas.chat.hide"
-          ]
         }
       ]
     },

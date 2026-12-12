@@ -64,7 +64,8 @@ import { draftPrompt, isLive, parseDrafts, summaryPrompt, transcriptOf, youtubeE
 import { askText, ideasAiReady } from "@/lib/server/ideasAi";
 import { labelAgents, onHumanChat, onHumanComment, onHumanPost } from "@/lib/server/agents";
 import { runAgentsLater } from "@/lib/server/agentsLater";
-import { hideChat, linkChatRequest, readChat, sayInChat } from "@/lib/server/publicChatStore";
+import { hideChat, likeChat, linkChatRequest, readChat, readStage, sayInChat, setStage } from "@/lib/server/publicChatStore";
+import { topAgreed } from "@/lib/ideas/publicChat";
 import { ROUND_RULES, countVotes, orderFor, untried, type Round } from "@/lib/ideas/round";
 import { closeRoundNow, decide, extendRound, listPastRounds, openRound, readRound, tryCandidate, voteRound } from "@/lib/server/roundStore";
 import {
@@ -133,7 +134,9 @@ export const dynamic = "force-dynamic";
  *   req.suggest { id }             → { groups[{ into{id,text}, items[{id,text}] }] }  AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge
  * 데모 가상 사용자(agents 모듈 + 데모 가게, lib/server/agents.ts): 이름 뒤 (가상), 사람 글·댓글·회의 채팅에 1~10분 뒤 반응. 설정은 /api/agents
  * 공개 채팅(사용자 화면 "채팅" 칸 — 회의가 없어도 늘 열림, 가게 회원 누구나)
- *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }  3초마다
+ *   chat.get { id, since }         → { messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면), likes{글: 수}, liked[내가 공감한 글], top[공감 많은 글 3], stage(무대 화면 id) }  3초마다
+ *   chat.like { id, msgId }       공감 넣기/빼기(가게 회원 누구나, 내 글 빼고) → { on }
+ *   chat.stage { id, screen }     무대에 구조도 화면 띄우기(멤버, "" = 내리기)
  *   chat.say { id, text, kind: chat|suggest, ref? }   한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 "고치자" 대상(건의가 됨)
  *   chat.hide { id, msgId, hidden } / chat.request { id, msgId }   멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)
  * 공개회의실(가게 회원 누구나 보고 글, 진행자 = 카드 멤버)
@@ -577,19 +580,33 @@ async function handlePOST(request: NextRequest) {
       const since = Number(body.since) || 0;
       const all = await readChat(card.id);
       const shown = all.filter((m) => m.at > since && (isHost || !m.hidden));
-      const names = await namesOf(shown.map((m) => m.author));
+      const top = topAgreed(all);
+      const names = await namesOf([...shown, ...top].map((m) => m.author));
+      const viewOf = (m: (typeof all)[number]) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId });
       return jsonWithCors(request, {
-        messages: shown.map((m) => ({ id: m.id, text: m.text, at: m.at, kind: m.kind, ref: m.ref ?? null, name: names.get(m.author) ?? "알 수 없음", own: m.author === me, host: members.includes(m.author), hidden: m.hidden, requestId: m.requestId })),
+        messages: shown.map(viewOf),
         hiddenIds: all.filter((m) => m.hidden).map((m) => m.id),
         isHost,
         meeting: await liveMeetingOf(card.id),
+        likes: Object.fromEntries(all.filter((m) => (m.likes?.length ?? 0) > 0).map((m) => [m.id, m.likes!.length])),
+        liked: all.filter((m) => m.likes?.includes(me)).map((m) => m.id),
+        top: top.map((m) => ({ ...viewOf(m), likes: m.likes?.length ?? 0 })),
+        stage: await readStage(card.id),
       });
     }
     if (action === "chat.say") {
       const result = await sayInChat(card.id, me, { text: body.text, kind: body.kind, ref: body.ref }, isHost, now);
       return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
     }
+    if (action === "chat.like") {
+      const result = await likeChat(card.id, str(body.msgId), me);
+      return result.ok ? jsonWithCors(request, { on: result.value }) : bad(request, result.error, statusOf(result.error));
+    }
     if (!isHost) return bad(request, "NOT_MEMBER", 403);
+    if (action === "chat.stage") {
+      const result = await setStage(card.id, body.screen);
+      return result.ok ? jsonWithCors(request, { ok: true }) : bad(request, result.error, statusOf(result.error));
+    }
     const msg = (await readChat(card.id)).find((m) => m.id === str(body.msgId));
     if (!msg) return bad(request, "NOT_FOUND", 404);
     if (action === "chat.hide") {
