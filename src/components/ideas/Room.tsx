@@ -12,6 +12,7 @@ import { REF_KIND, RequestForm, RequestList } from "./Requests";
 import { MeetPane, MeetingScreen } from "./Meeting";
 import { RoundPane } from "./Round";
 import { GroupTabs } from "./GroupTabs";
+import { KeysPane } from "./KeysPane";
 import { LaunchPane } from "./LaunchPane";
 import { SetupPane } from "./SetupPane";
 import { SETUP_STEPS, setupState, showSetup } from "@/lib/ideas/setup";
@@ -27,6 +28,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   써보기: 데모 · 후보(써 보고 고르기)          — 소프트웨어 프로젝트만(구조도나 데모 주소를 연결한 방)
  *   의견:   요청 · 회의 · 대화
  *   만들기: 할 일 · 화면 · 기능 · 전체(구조도) · 출시   — 구조도는 소프트웨어만, 앱(네이티브)에서는 "작업실 ↗"(웹에서 같은 방)
+ *           키(KeysPane — 코드가 읽는 API 키 → Vercel·GitHub Secrets에 넣고 다시 배포)도 저장소를 적은 방만
  *           출시(LaunchPane)는 저장소를 적은 방만 — 진단(구상·제작 중·웹만·앱) → 길 → 출시 체크리스트
  *   기록:   결정·기여·타임라인
  * 설정(링크·구조도·GitHub·영역·CODEOWNERS·웹 공개·카드 꾸미기)은 머리 오른쪽 버튼.
@@ -39,7 +41,7 @@ import { RAIL_W, useWide } from "@/lib/wide";
  *   데모·구조도를 쓰면서 옆에서 바로 말한다. 휴대폰·앱은 위 구조 그대로.
  */
 
-type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "launch" | "log" | "setup";
+type Section = "start" | "demo" | "round" | MapSection | "chat" | "requests" | "meet" | "tasks" | "launch" | "keys" | "log" | "setup";
 type Group = "try" | "talk" | "make" | "log";
 const SOFTWARE_ONLY: Section[] = ["demo", "round", "screens", "features", "whole"];
 /** 웹 작업실에서만(앱에서는 웹 링크로). */
@@ -47,7 +49,7 @@ const WEB_ONLY: Section[] = ["screens", "features", "whole"];
 const GROUPS: { id: Group; label: string; subs: Section[] }[] = [
   { id: "try", label: "써보기", subs: ["demo", "round"] },
   { id: "talk", label: "의견", subs: ["requests", "meet", "chat"] },
-  { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole", "launch"] },
+  { id: "make", label: "만들기", subs: ["tasks", "screens", "features", "whole", "launch", "keys"] },
   { id: "log", label: "기록", subs: ["log"] },
 ];
 const SUB_LABEL: Record<Section, string> = {
@@ -58,6 +60,7 @@ const SUB_LABEL: Record<Section, string> = {
   chat: "대화",
   tasks: "할 일",
   launch: "출시",
+  keys: "키",
   screens: "화면",
   features: "기능",
   whole: "전체",
@@ -181,7 +184,7 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
   const software = Boolean(view && (view.room.structureUrl || view.room.demoUrl));
   const native = Capacitor.isNativePlatform();
   // 넓은 화면에서는 의견(대화·요청·회의)이 옆 칸에 늘 있으니 가운데에서 뺀다.
-  const allowed = (s: Section) => (s !== "launch" || Boolean(view?.room.repo)) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && TALK.includes(s));
+  const allowed = (s: Section) => ((s !== "launch" && s !== "keys") || Boolean(view?.room.repo)) && (software || !SOFTWARE_ONLY.includes(s)) && !(native && WEB_ONLY.includes(s)) && !(wide && TALK.includes(s));
   const setupInput = view ? { ...view.room, hasStructure: Boolean(view.structure) } : null;
   const starting = Boolean(setupInput && showSetup(setupInput));
   const setupDone = setupInput ? SETUP_STEPS.filter((s) => setupState(setupInput)[s]).length : 0;
@@ -364,7 +367,8 @@ export function RoomScreen({ id, onClose, onSwitch }: { id: string; onClose: () 
         </div>
       )}
       {view && section === "tasks" && <Tasks view={view} busy={busy} run={run} />}
-      {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} />}
+      {view && section === "launch" && <LaunchPane view={view} busy={busy} run={run} reload={reload} onDemo={() => go("demo", null)} onStart={() => go(starting ? "start" : "setup", null)} onKeys={() => go("keys", null)} />}
+      {view && section === "keys" && <KeysPane view={view} />}
       {view && section === "log" && <Log view={view} busy={busy} run={run} />}
       {view && section === "setup" && <Setup view={view} busy={busy} run={run} onLeft={onClose} />}
       {view && section === "meet" && <MeetPane key={String(meeting)} cardId={id} onOpen={() => setMeeting(true)} />}
