@@ -12,10 +12,12 @@ import { Button, Chip, ErrorLine, Field, inputClass } from "../ui";
 import { BillingSummary, BrandForm, MemberList, ReportList, Section, Tabs, UsageTable, type MemberRow, type PublicBilling, type UsageMonth } from "./parts";
 import { INDUSTRIES, industryOf, type IndustryId } from "@/lib/industry";
 import { KeySheet } from "./KeySheet";
+import { AgentChat } from "../navi/AgentChat";
+import { DepositsAdmin } from "./DepositsAdmin";
 import { keyStore, ops } from "./opsClient";
 
 /**
- * 운영자 화면(/ops): 키 시트(켠 모듈에 필요한 키), 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
+ * 운영자 화면(/ops): 키 시트(켠 모듈에 필요한 키), 무통장입금 확인, 가게 만들기·고치기·멈추기, 모듈 켜기, 가게별 회원·신고, 서비스 전체 정지.
  * 운영자 키는 이 탭(sessionStorage)에만 기억한다.
  */
 type TenantRow = TenantRecord & { resolved: Record<string, boolean>; members: number; billing: PublicBilling };
@@ -116,8 +118,15 @@ export function OpsScreen() {
       </header>
       <ErrorLine error={error} />
 
-      <KeySheet call={callOps} />
+      <div data-navi="ops.keys">
+        <KeySheet call={callOps} />
+      </div>
 
+      <div data-navi="ops.deposits">
+        <DepositsAdmin call={callOps} />
+      </div>
+
+      <div data-navi="ops.tenants">
       <Section title="가게">
         {tenants === null ? (
           <p className="text-muted">…</p>
@@ -146,11 +155,15 @@ export function OpsScreen() {
           </ul>
         )}
       </Section>
+      </div>
 
       {selected === "main" && key && <TenantPeople opsKey={key} tenant="main" busy={busy} run={run} />}
       {current && key && <TenantPanel key={current.id + current.updatedAt} opsKey={key} tenant={current} modules={modules} busy={busy} run={run} />}
 
-      <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+      <div data-navi="ops.create">
+        <CreateTenant modules={modules} templates={templates} busy={busy} onCreate={(input) => run(() => ops(key, { action: "create", ...input }))} />
+      </div>
+      <AgentChat where="ops" opsKey={key} />
     </main>
   );
 }

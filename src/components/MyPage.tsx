@@ -12,6 +12,7 @@ import { readPushState, turnPushOff, turnPushOn, type PushState } from "@/lib/pu
 import { installPath } from "@/lib/install";
 import { clientTenant } from "@community/core/tenantClient.ts";
 import { NameEditor } from "./NameEditor";
+import { LoginManage } from "./account/LoginManage";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon, Sheet } from "./ui";
 
@@ -81,6 +82,8 @@ export function MyPage({
           </ul>
         </section>
       )}
+
+      <LoginManage account={account} />
 
       <section className="flex flex-col gap-3 border-t border-line pt-6">
         <Button tone="quiet" onClick={() => void turnPushOff().catch(() => undefined).then(() => logout())}>

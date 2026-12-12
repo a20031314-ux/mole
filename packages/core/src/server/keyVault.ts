@@ -153,6 +153,20 @@ export async function removeVaultKey(name: string, env: Record<string, string | 
   await applyVault({ force: true, env });
 }
 
+/**
+ * 금고 밖에서 쓰는 봉인 — 같은 열쇠(KEYS_SECRET)로 값 하나를 암호화해 다른 저장 키에 둘 때(프로젝트 방 키 패널의 연결 토큰 등).
+ * 열쇠가 없으면 null(받지 않는다).
+ */
+export function sealValue(value: string, env: Record<string, string | undefined> = process.env): string | null {
+  const key = cipherKey(env);
+  return key ? seal(value, key) : null;
+}
+
+export function openValue(sealed: string, env: Record<string, string | undefined> = process.env): string | null {
+  const key = cipherKey(env);
+  return key ? open(sealed, key) : null;
+}
+
 /** 테스트용: 이 인스턴스의 얹은 기록을 비운다. */
 export function resetVaultCacheForTest() {
   fromVault.clear();

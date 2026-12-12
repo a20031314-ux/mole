@@ -130,6 +130,53 @@ export const CORE_KEYS: readonly KeySpec[] = [
     storeIn: "vault",
   },
   {
+    name: "PASSKEY_RP_ID", kind: "setting", need: "optional", group: "로그인",
+    purpose: "패스키가 묶일 도메인(예: mole.app). 하위 도메인(가게 주소)끼리 패스키를 나누려면 뿌리 도메인",
+    without: "요청이 들어온 호스트 — 도메인을 바꾸면 그전 패스키는 못 씀",
+    note: "한 번 정하면 바꾸지 않는다(바꾸면 등록된 패스키가 모두 안 맞음)", storeIn: "vault",
+  },
+  {
+    name: "PASSKEY_ORIGINS", kind: "setting", need: "optional", group: "로그인",
+    purpose: "패스키를 받을 다른 웹 주소(쉼표로 여러 개, https://…)", without: "RP ID 안의 https 주소만", storeIn: "vault",
+  },
+  {
+    name: "ANDROID_CERT_SHA256", kind: "public", need: "optional", group: "로그인", service: "Google Play",
+    purpose: "안드로이드 앱 서명 인증서 SHA-256 지문(쉼표로 여러 개) — 앱에서 패스키, /.well-known/assetlinks.json",
+    without: "안드로이드 앱 안에서 패스키가 안 됨(웹은 됨)",
+    issue: { how: "Play Console → 앱 → 테스트 및 출시 → 앱 무결성 → 앱 서명 키 인증서의 SHA-256(업로드 키 것도 넣으면 직접 설치한 APK도 됨)", url: "https://play.google.com/console" },
+    format: "AB:CD:…(32바이트)", pattern: "^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}(,\\s*([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2})*$",
+    storeIn: "vault", cost: "무료",
+  },
+  {
+    name: "APPLE_CLIENT_ID", kind: "public", need: "feature", group: "로그인", service: "Apple Developer",
+    purpose: "Apple로 로그인(웹) — Services ID(예: com.회사.앱.web)", without: "Apple 버튼이 안 보임",
+    issue: { how: "Apple Developer → Certificates, Identifiers & Profiles → Identifiers → + → Services IDs → Sign in with Apple 켜고 Configure에 도메인·Return URL(<사이트>/api/account/oauth/apple)", url: "https://developer.apple.com/account/resources/identifiers/list/serviceId" },
+    format: "com.….web", storeIn: "vault", cost: "Apple Developer 멤버십(연 99달러)에 포함",
+    note: "id_token만 확인하므로 비밀 키(.p8)는 필요 없다",
+  },
+  {
+    name: "KAKAO_REST_API_KEY", kind: "public", need: "feature", group: "로그인", service: "Kakao Developers",
+    purpose: "카카오 로그인(웹) — 앱 키의 REST API 키", without: "카카오 버튼이 안 보임",
+    issue: { how: "카카오 디벨로퍼스 → 내 애플리케이션 → 앱 추가 → 앱 키의 REST API 키. 카카오 로그인 켜기 + Redirect URI(<사이트>/api/account/oauth/kakao) + 플랫폼 Web 사이트 도메인", url: "https://developers.kakao.com/console/app" },
+    format: "32자 영숫자", pattern: "^[0-9a-f]{32}$", storeIn: "vault", cost: "무료",
+  },
+  {
+    name: "KAKAO_CLIENT_SECRET", kind: "secret", need: "optional", group: "로그인", service: "Kakao Developers",
+    purpose: "카카오 로그인 Client Secret(콘솔에서 켰을 때만)", without: "Client Secret을 켜지 않았으면 필요 없음",
+    issue: { how: "카카오 디벨로퍼스 → 앱 → 카카오 로그인 → 보안 → Client Secret 코드 생성·활성화" }, storeIn: "vault",
+  },
+  {
+    name: "GITHUB_CLIENT_ID", kind: "public", need: "optional", group: "로그인", service: "GitHub",
+    purpose: "GitHub 연결(예비 로그인) — OAuth App Client ID", without: "GitHub 연결이 안 보임",
+    issue: { how: "GitHub → Settings → Developer settings → OAuth Apps → New OAuth App. Authorization callback URL = <사이트>/api/account/oauth/github", url: "https://github.com/settings/developers" },
+    format: "Ov23…", storeIn: "vault", cost: "무료",
+  },
+  {
+    name: "GITHUB_CLIENT_SECRET", kind: "secret", need: "optional", group: "로그인", service: "GitHub",
+    purpose: "위 OAuth App의 Client Secret", without: "GitHub 연결이 안 보임",
+    issue: { how: "같은 OAuth App → Generate a new client secret" }, storeIn: "vault",
+  },
+  {
     name: "AUTH_EMAIL_LOG_ONLY", kind: "dev", need: "optional", group: "로그인",
     purpose: "1이면 메일을 보내지 않고 서버 로그에 코드 출력", without: "메일로 보냄",
   },
@@ -245,6 +292,19 @@ export const CORE_KEYS: readonly KeySpec[] = [
   {
     name: "VAPID_SUBJECT", kind: "setting", need: "feature", group: "알림",
     purpose: "푸시 보낸 쪽 연락처", without: "알림 꺼짐", format: "mailto:…", pattern: "^(mailto:|https://)",
+  },
+
+  // ── 무통장입금 충전 ─────────────────────────────
+  {
+    name: "DEPOSIT_ACCOUNT", kind: "setting", need: "feature", group: "무통장입금",
+    purpose: "크레딧 충전 이체를 받을 통장(은행·계좌번호·예금주, 화면에 그대로 보임)", without: "충전 신청이 꺼짐",
+    format: "국민은행 123456-01-234567 (주)회사", storeIn: "vault", cost: "무료",
+  },
+  {
+    name: "DEPOSIT_HOOK_KEY", kind: "generated", need: "optional", group: "무통장입금",
+    purpose: "입금 알림(알림 서비스 웹훅·휴대폰 알림 전달)이 /api/deposit에 붙여 보낼 열쇠", without: "입금 자동 확인이 꺼짐(운영자 화면에서 손으로 확인)",
+    generateBytes: 24, storeIn: "vault",
+    note: "헤더 x-deposit-key 또는 주소 ?key= 로 보낸다",
   },
 
   // ── 서버 · 운영 ─────────────────────────────

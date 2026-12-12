@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { roomApi, type RoomView } from "@/lib/ideas/client";
 import {
+  AGENT_SECRET,
   AGENT_WORKFLOW_PATH,
+  SETUP_AUTHS,
   SETUP_MODELS,
   SETUP_STEPS,
   agentWorkflow,
@@ -27,6 +29,7 @@ import { Button, Chip, inputClass } from "../ui";
 
 const STEP_LABEL: Record<SetupStep, string> = { agent: "편집 환경", repo: "저장소", demo: "데모", structure: "구조도" };
 const MODEL_LABEL: Record<(typeof SETUP_MODELS)[number], string> = { "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5" };
+const AUTH_LABEL: Record<(typeof SETUP_AUTHS)[number], string> = { oauth: "구독 토큰", api: "API 키" };
 
 type Props = { view: RoomView; busy: boolean; run: (work: () => Promise<unknown>) => void; reload: () => void };
 
@@ -155,7 +158,7 @@ type StepProps = { view: RoomView; busy: boolean; run: (work: () => Promise<unkn
 
 function AgentStep({ view, busy, run }: StepProps) {
   const id = view.card.id;
-  const { agent, model } = view.room.setup;
+  const { agent, model, auth } = view.room.setup;
   return (
     <>
       <div className="grid gap-2">
@@ -173,6 +176,21 @@ function AgentStep({ view, busy, run }: StepProps) {
                 </Chip>
               ))}
             </div>
+          </div>
+          <div className="space-y-2">
+            <span className="block text-[13px] text-muted">인증</span>
+            <div className="flex gap-2">
+              {SETUP_AUTHS.map((a) => (
+                <Chip key={a} on={auth === a} onClick={() => run(() => roomApi.setup(id, { auth: a }))}>
+                  {AUTH_LABEL[a]}
+                </Chip>
+              ))}
+            </div>
+            {auth === "oauth" && (
+              <div className="rounded-xl border border-line p-3 text-[13px]">
+                <Row label="터미널" value="claude setup-token" />
+              </div>
+            )}
           </div>
           <FileBox path="AGENTS.md" text={agentsMdOf(view)} repo={view.room.repo} />
         </>
@@ -207,7 +225,7 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
             <Row label="비밀 값" value={room.secret} />
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">이벤트</span>
-              <span className="flex-1">Pushes · Pull requests · Deployment statuses</span>
+              <span className="flex-1">{room.setup.agent === "claude" ? "Pushes · Pull requests · Deployment statuses · Issues · Issue comments" : "Pushes · Pull requests · Deployment statuses"}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-16 shrink-0 text-muted">형식</span>
@@ -230,10 +248,10 @@ function RepoStep({ view, busy, run, reload }: StepProps & { reload: () => void 
             <div className="space-y-3">
               <span className="block text-[13px] text-muted">에이전트</span>
               <FileBox path="AGENTS.md" text={agentsMdOf(view)} repo={room.repo} />
-              <FileBox path={AGENT_WORKFLOW_PATH} text={agentWorkflow(room.setup.model)} repo={room.repo} />
+              <FileBox path={AGENT_WORKFLOW_PATH} text={agentWorkflow(room.setup.model, room.setup.auth)} repo={room.repo} />
               <div className="flex flex-wrap gap-2 text-[13px]">
                 <a className="inline-flex h-10 items-center rounded-full border border-line px-4" href={links.secrets} target="_blank" rel="noreferrer">
-                  Secrets · ANTHROPIC_API_KEY
+                  Secrets · {AGENT_SECRET[room.setup.auth]}
                 </a>
                 <a className="inline-flex h-10 items-center rounded-full border border-line px-4" href="https://github.com/apps/claude" target="_blank" rel="noreferrer">
                   Claude GitHub App
