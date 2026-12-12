@@ -9,21 +9,34 @@ import { fetchVerifyStatus, submitVerification, takeReturnedVerification, type V
 import { ChatList, ChatRoom } from "./Chats";
 import { Discover } from "./Discover";
 import { LoginScreen } from "./LoginScreen";
+import { guestSignIn } from "@/lib/account/guest";
 import { Meetups } from "./Meetups";
 import { Club } from "./Club";
 import { Book } from "./Book";
+import { Venture } from "./Venture";
+import { Ideas } from "./Ideas";
 import { PENDING_CHECKIN } from "./CheckinScreen";
+import { clearCardFromUrl, rememberCardFromUrl } from "@/lib/ideas/pending";
+import { Capacitor } from "@capacitor/core";
 import { MyPage } from "./MyPage";
 import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
-import { ErrorLine, Icon } from "./ui";
+import { Button, ErrorLine, Icon } from "./ui";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
-import { needsDatingProfile, type ModuleId } from "@/lib/modules";
+import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
+import { isWebOnly } from "@community/core/modules.ts";
 import { INDUSTRIES, orderBy, type IndustryId } from "@/lib/industry";
+import { RAIL_W, useWide } from "@/lib/wide";
+import { logoFor } from "@/lib/brandLogo";
+import { BrandMark } from "./BrandMark";
 
-type Tab = "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
+type Tab = "ideas" | "venture" | "club" | "book" | "discover" | "likes" | "meet" | "chats" | "me";
+/** PC 넓은 화면에서 웹 페이지처럼 가로를 다 쓰는 탭(머리줄은 그 화면이 그림). */
+const PAGE_TABS: Tab[] = ["ideas"];
 
 const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode; feature?: ModuleId }[] = [
+  { id: "ideas", label: "아이디어", icon: () => <Icon.bulb />, feature: "ideas" },
+  { id: "venture", label: "프로젝트", icon: () => <Icon.growth />, feature: "venture" },
   { id: "club", label: "홈", icon: () => <Icon.home />, feature: "club" },
   { id: "book", label: "예약", icon: () => <Icon.calendar />, feature: "book" },
   { id: "discover", label: "추천", icon: () => <Icon.cards />, feature: "dating" },
@@ -35,11 +48,13 @@ const ALL_TABS: { id: Tab; label: string; icon: (on: boolean) => React.ReactNode
 ];
 
 /**
- * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant).
+ * 이 가게에서 켠 모듈의 탭만(lib/modules.ts, /api/tenant). 앱에서는 웹 전용 모듈 탭 빼고.
  * 동호회가 켜져 있으면 홈 탭 제목은 가게 이름, 모임 탭은 "일정"(동호회의 정기 모임).
  */
 function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryId) {
-  const shown = ALL_TABS.filter((t) => !t.feature || modules[t.feature]);
+  // 앱(네이티브)에서는 웹 전용 모듈(자금 등) 탭을 숨긴다 — lib/modules.ts webOnly.
+  const native = Capacitor.isNativePlatform();
+  const shown = ALL_TABS.filter((t) => !t.feature || (modules[t.feature] && !(native && isWebOnly(MODULES, t.feature))));
   return orderBy(shown, (t) => t.id, INDUSTRIES[kind].appTabs).map((t) => {
     if (!modules.club) return t;
     if (t.id === "club") return { ...t, label: name };
@@ -49,9 +64,9 @@ function tabsFor(modules: Record<string, boolean>, name: string, kind: IndustryI
 }
 
 /**
- * 앱 틀: 로그인 → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
+ * 앱 틀: 로그인(손님 모드면 로그인 화면 없이 손님 계정을 바로 만듦) → (처음이면) 프로필 만들기 → 하단 탭(켠 기능만, 아이콘만, 이름은 aria-label).
  * 프로필: 데이팅·모임이 켜진 가게는 성별·나이·지역·사진, 아니면 이름만(lib/modules.ts needsDatingProfile).
- * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다.
+ * 정적 내보내기(Capacitor)라 주소 대신 화면 상태로 옮겨 다닌다. 처음 탭만 주소 `?tab=`로 고를 수 있다.
  */
 export function App() {
   const account = useSyncExternalStore(subscribeSession, readCachedAccount, () => null);
@@ -62,11 +77,20 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [profile, setProfile] = useState<DatingProfile | null | undefined>(undefined);
   const [verify, setVerify] = useState<VerifyStatus | null>(null);
-  const [picked, setTab] = useState<Tab | null>(null);
-  const tab: Tab = picked && TABS.some((t) => t.id === picked) ? picked : TABS[0].id;
+  // `/?tab=<탭 id>`로 열면 그 탭부터(구조도에서 화면을 눌러 데모를 그 탭으로 열 때). 없는 탭이면 무시.
+  const [picked, setTab] = useState<Tab | null>(() => (typeof window === "undefined" ? null : (new URLSearchParams(window.location.search).get("tab") as Tab | null)));
+  // 웹 공개 페이지에서 "자리 잡기"로 왔으면(`/?card=`) 아이디어 탭부터 — 카드는 아이디어 탭이 연다.
+  const [cardLink] = useState(() => (typeof window === "undefined" ? null : rememberCardFromUrl()));
+  useEffect(() => clearCardFromUrl(), []);
+  const first: Tab = cardLink && TABS.some((t) => t.id === "ideas") ? "ideas" : TABS[0].id;
+  const tab: Tab = picked && TABS.some((t) => t.id === picked) ? picked : first;
   const [chat, setChat] = useState<DatingCard | null>(null);
   const [chatsKey, setChatsKey] = useState(0);
   const [error, setError] = useState<unknown>(null);
+  const wide = useWide();
+  const logo = logoFor(tenant.config.name);
+  // 넓은 화면에서 머리줄·여러 열을 스스로 그리는 탭(가로를 다 씀).
+  const page = wide && PAGE_TABS.includes(tab);
 
   useEffect(() => {
     void loadTenantConfig();
@@ -115,7 +139,7 @@ export function App() {
 
   if (tenant.state === "missing") return <Splash text="없는 주소예요" />;
   if (!ready || tenant.state === "loading") return <Splash />;
-  if (!account) return <LoginScreen headline={tenant.config.headline} />;
+  if (!account) return tenant.config.guest ? <GuestStart headline={tenant.config.headline} /> : <LoginScreen headline={tenant.config.headline} />;
   if (profile === undefined) return <Splash />;
 
   // 처음(이름만 받는 가게): 이름을 적으면 시작.
@@ -144,11 +168,49 @@ export function App() {
   // 본인인증은 데이팅(추천·좋아요)에만 건다.
   const locked = dating && verify?.required && verify.state !== "verified";
 
+  // 하단 탭(휴대폰·앱, 아이콘만) / 왼쪽 메뉴(PC 넓은 화면, 아이콘 + 이름). 같은 탭, 같은 순서.
+  const nav = (
+    <nav
+      style={wide ? { width: RAIL_W } : { gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+      className={wide ? "flex shrink-0 flex-col gap-1 border-r border-line px-3 py-6" : "grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2"}
+      aria-label="탭"
+    >
+      {wide && (
+        <p className="flex items-center gap-2.5 px-3 pb-5 font-serif text-[24px] text-marigold">
+          {logo && <BrandMark src={logo.mark} size={30} />}
+          {tenant.config.name}
+        </p>
+      )}
+      {TABS.map((t) => {
+        const on = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            aria-label={wide ? undefined : t.label}
+            title={wide ? undefined : t.label}
+            aria-current={on ? "page" : undefined}
+            onClick={() => setTab(t.id)}
+            className={`flex ${wide ? `h-11 items-center gap-3 rounded-xl px-3 text-[15px] ${on ? "bg-surface font-semibold" : "hover:bg-surface/60"}` : "justify-center py-2"} ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
+          >
+            {t.icon(on)}
+            {wide && <span className={on ? "text-ink" : ""}>{t.label}</span>}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-md flex-col">
-      <header className="flex items-baseline justify-between px-5 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
-        <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
-      </header>
+    <div className={wide ? "flex h-dvh w-full" : "mx-auto flex h-dvh w-full max-w-md flex-col"}>
+      {wide && nav}
+      {/* 넓은 화면: 아이디어는 가로를 다 쓰는 웹 페이지(머리줄·여러 열·옆 칸을 스스로 그림), 나머지 탭은 가운데 읽기 좋은 폭. */}
+      <div className={wide ? `mx-auto flex h-dvh min-w-0 flex-1 flex-col ${page ? "" : "max-w-3xl"}` : "contents"}>
+      {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
+      {!page && (
+        <header className={`flex items-baseline justify-between px-5 pb-3 ${tenant.config.demo ? "pt-3" : wide ? "pt-8" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
+          <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
+        </header>
+      )}
 
       {locked && tab !== "me" ? (
         <div className="flex flex-1 flex-col items-start justify-center gap-4 px-6">
@@ -162,6 +224,8 @@ export function App() {
         <>
           {tab === "club" && <Club description={tenant.config.description} kind={tenant.config.kind} learn={Boolean(tenant.config.modules.learn)} />}
           {tab === "book" && <Book />}
+          {tab === "ideas" && <Ideas />}
+          {tab === "venture" && <Venture />}
           {tab === "discover" && <Discover myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "likes" && <Discover source="likedMe" myPhoto={myPhoto} onMatch={() => setChatsKey((k) => k + 1)} onOpenChat={(m) => setChat(m.card)} />}
           {tab === "meet" && profile && <Meetups me={account.id} myGender={profile.gender} myRegion={profile.region} />}
@@ -170,23 +234,9 @@ export function App() {
         </>
       )}
 
-      <nav style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="grid border-t border-line pb-[max(env(safe-area-inset-bottom),8px)] pt-2" aria-label="탭">
-        {TABS.map((t) => {
-          const on = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              aria-label={t.label}
-              title={t.label}
-              aria-current={on ? "page" : undefined}
-              onClick={() => setTab(t.id)}
-              className={`flex justify-center py-2 ${on ? (t.id === "likes" ? "text-rose" : "text-marigold") : "text-muted"}`}
-            >
-              {t.icon(on)}
-            </button>
-          );
-        })}
-      </nav>
+      </div>
+
+      {!wide && nav}
 
       {chat && (
         <ChatRoom
@@ -205,4 +255,33 @@ export function App() {
 
 function Splash({ text = "…" }: { text?: string }) {
   return <div className="flex min-h-dvh items-center justify-center font-serif text-[22px] text-muted">{text}</div>;
+}
+
+/** 손님 모드: 로그인 화면 대신 손님 계정을 만들고 바로 들어간다. 실패하면 다시 해 보기 · 로그인. */
+function GuestStart({ headline }: { headline: string[] }) {
+  const [failed, setFailed] = useState(false);
+  const [login, setLogin] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    guestSignIn().catch(() => setFailed(true));
+  }, [tries]);
+  if (login) return <LoginScreen headline={headline} />;
+  if (!failed) return <Splash />;
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6">
+      <p className="text-[15px] text-muted">들어가지 못했어요</p>
+      <Button
+        className="h-12 px-8"
+        onClick={() => {
+          setFailed(false);
+          setTries((t) => t + 1);
+        }}
+      >
+        다시 해 보기
+      </Button>
+      <button className="text-[14px] text-muted" onClick={() => setLogin(true)}>
+        로그인
+      </button>
+    </div>
+  );
 }

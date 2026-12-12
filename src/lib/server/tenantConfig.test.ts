@@ -35,7 +35,21 @@ test("가게 설정이 없으면 brand.config 그대로, 있으면 그 칸만 �
   assert.equal(club.description, brand.description);
   assert.deepEqual(club.colors, { marigold: "#22aa66" });
   assert.equal(club.modules.dating, false);
-  assert.equal(club.modules.meet, true);
+  assert.equal(club.modules.meet, (brand.features as Record<string, boolean>).meet ?? false, "가게가 안 건드린 모듈은 brand.config 값");
   // 관리자 목록은 화면으로 나가지 않는다.
   assert.ok(!JSON.stringify(club).includes("secret-owner"));
+});
+
+test("웹 전용 모듈: 자금(venture)만 앱에서 숨김 — 가게 설정의 켜짐은 그대로", async () => {
+  const { isWebOnly } = await import("@community/core/modules.ts");
+  const { MODULES } = await import("../modules.ts");
+  assert.deepEqual(MODULES.filter((m) => isWebOnly(MODULES, m.id)).map((m) => m.id), ["venture"]);
+  assert.equal(isWebOnly(MODULES, "없는 모듈"), false);
+});
+
+test("아이디어 분류 칩은 기본 끔, 가게 설정으로 켬", async () => {
+  const { publicConfigOf } = await import("./tenantConfig.ts");
+  assert.equal(publicConfigOf("main", null).ideasCategories, false);
+  const on = publicConfigOf("x", { id: "x", brand: {}, modules: {}, settings: { ideas: { categories: true } }, owners: [], createdAt: 1, updatedAt: 1 });
+  assert.equal(on.ideasCategories, true);
 });

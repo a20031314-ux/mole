@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { copyText } from "@/lib/copy";
+import { useWide } from "@/lib/wide";
 import { ApiError } from "@community/core/api.ts";
 import { AccountRequestError } from "@community/core/account/client.ts";
 
@@ -93,12 +94,14 @@ export function Chip({ on, children, onClick }: { on: boolean; children: ReactNo
 
 /** 아래에서 올라오는 시트(신고·메뉴). */
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  // 넓은 화면(PC 웹)에서는 아래에서 올라오는 대신 오른쪽 옆 칸으로(lib/wide.ts).
+  const wide = useWide();
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex bg-black/60 ${wide ? "justify-end" : "items-end justify-center"}`} onClick={onClose}>
       <div
         role="dialog"
-        className="w-full max-w-md rounded-t-3xl border-t border-line bg-surface px-5 pb-8 pt-5"
+        className={wide ? "h-dvh w-full max-w-[440px] overflow-y-auto border-l border-line bg-surface px-6 pb-8 pt-6" : "w-full max-w-md rounded-t-3xl border-t border-line bg-surface px-5 pb-8 pt-5"}
         onClick={(event) => event.stopPropagation()}
       >
         {children}
@@ -222,6 +225,51 @@ const MESSAGES: Record<string, string> = {
   BAD_PRODUCT: "이름·횟수·기간을 확인해 주세요.",
   PAY_NOT_READY: "결제 준비 중이에요.",
   NOT_OPEN: "이미 결제됐거나 취소된 청구예요.",
+  BAD_KIND: "글 종류를 골라 주세요.",
+  EMPTY_TEXT: "내용을 적어 주세요.",
+  NEED_TAG: "사람 찾기 글에는 기술 태그를 하나 이상 적어 주세요.",
+  TOO_MANY_POSTS: "오늘은 글을 더 쓸 수 없어요. 내일 다시 써 주세요.",
+  OWN_POST: "내 글에는 할 수 없어요.",
+  NOT_CALL: "사람 찾기 글에만 할 수 있어요.",
+  ALREADY_ANSWERED: "이미 가능해요를 보냈어요.",
+  BAD_NEED: "역할 정원은 1~5명이에요.",
+  BAD_ROLES: "역할 자리를 1~8개 적어 주세요.",
+  TOO_MANY_CARDS: "모집 중인 프로젝트에는 3개까지 들어갈 수 있어요.",
+  CARD_CLOSED: "모집이 끝난 프로젝트예요.",
+  SEAT_FULL: "이 자리는 다 찼어요.",
+  NO_STRUCTURE: "구조도 주소를 먼저 넣어 주세요.",
+  STRUCTURE_FETCH: "구조도를 가져오지 못했어요. 주소와 파일 모양을 확인해 주세요.",
+  BAD_URL: "주소가 올바르지 않아요.",
+  BAD_MERGE: "다른 대표 요청 밑으로만 묶을 수 있어요.",
+  REQ_TAKEN: "이미 맡았거나 끝난 요청이에요.",
+  MEET_LIVE: "이미 회의 중이에요.",
+  MEET_ENDED: "끝난 회의예요.",
+  MEET_MUTED: "이 회의에서는 글을 쓸 수 없어요.",
+  MEET_SLOW: "조금 천천히 써 주세요.",
+  CHAT_SUGGESTS: "건의는 하루 10개까지 남길 수 있어요.",
+  MEET_SUGGESTS: "이 회의에서는 건의를 5개까지 남길 수 있어요.",
+  ROUND_LIVE: "이미 고르는 중인 후보가 있어요.",
+  ROUND_CLOSED: "마감된 후보 고르기예요.",
+  ROUND_NOT_DECIDE: "아직 정할 차례가 아니에요.",
+  BAD_CANDIDATE: "후보를 2~4개, 이름과 https 주소로 넣어 주세요.",
+  NOT_TESTER: "프로젝트 멤버나 써보고 싶어요를 누른 사람만 고를 수 있어요.",
+  OWN_CANDIDATE: "내가 만든 후보는 고를 수 없어요.",
+  TRY_ALL: "모든 후보를 1분 이상 써 본 뒤 고를 수 있어요.",
+  NEED_REASON: "고른 이유를 한 줄 적어 주세요.",
+  BAD_COUNT: "1~100명 사이로 넣어 주세요.",
+  BAD_PERSONAS: "페르소나를 한 명 이상, 이름을 넣어 주세요.",
+  BAD_SCRIPT: "대본의 사람·참조(on·to)·시간 순서를 확인해 주세요.",
+  IDEAS_AI_OFF: "AI 정리가 꺼져 있어요.",
+  IDEAS_AI_FAILED: "AI 정리에 실패했어요. 다시 눌러 주세요.",
+  VENTURE_CLOSED: "지금은 주문을 받지 않아요.",
+  SOLD_OUT: "다 팔렸어요.",
+  BAD_GOAL: "목표 금액을 확인해 주세요.",
+  BAD_PEOPLE: "최소 인원을 확인해 주세요.",
+  BAD_LIMIT: "개수를 확인해 주세요.",
+  BAD_MONTH: "달을 확인해 주세요.",
+  BAD_SHARE: "지분은 0%보다 크고 100% 이하로 적어 주세요.",
+  SHARE_OVER: "지분 합이 100%를 넘어요.",
+  BAD_OUTCOME: "성사 또는 취소를 골라 주세요.",
   NOT_PAID: "결제가 아직 확인되지 않았어요.",
   AMOUNT_MISMATCH: "결제 금액이 청구와 달라요. 가게에 문의해 주세요.",
   BAD_TITLE: "항목 이름을 적어 주세요.",
@@ -331,6 +379,30 @@ export const Icon = {
   home: ({ className }: IconProps) => (
     <svg {...base(className)}>
       <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+    </svg>
+  ),
+  refresh: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  ),
+  bulb: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z" />
+    </svg>
+  ),
+  growth: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <path d="M4 19h16M6 15l4-4 3 3 5-6" />
+      <path d="M15 8h3v3" />
+    </svg>
+  ),
+  search: ({ className }: IconProps) => (
+    <svg {...base(className)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
     </svg>
   ),
   plus: ({ className }: IconProps) => (

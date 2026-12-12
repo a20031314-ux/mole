@@ -12,6 +12,8 @@ import { brand } from "../../brand.config.ts";
  * - learn:  학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.
  * - record: 기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.
  * - comp:   대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.
+ * - ideas:  아이디어·사람 찾기 — 아이디어 글·사람 찾기 글(기술 태그가 겹치는 사람에게 바로 알림), 반응·댓글·가능해요 응답, 신고·차단, 글에서 프로젝트 카드(역할 자리·합류) 시작.
+ * - venture: 공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요. 웹에서만(webOnly — 앱 빌드에서는 탭이 없다).
  *
  * keys: 그 모듈이 쓰는 환경 변수(키 명세 core/keys.ts·keys/appKeys.ts). 모듈에 안 묶인 키는 모든 앱의 기본.
  *
@@ -80,10 +82,33 @@ export const MODULES: readonly ModuleDef[] = [
     summary: "토너먼트·리그 대진, 결과 입력, 공개 순위표",
     billing: "monthly",
   },
+  {
+    id: "ideas",
+    label: "아이디어·사람 찾기",
+    summary: "아이디어 글·사람 찾기(태그 맞는 사람에게 바로 알림), 역할 자리로 팀 모으기",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
+  },
+  {
+    id: "venture",
+    label: "공동창업 프로젝트(선구매·지분·실적)",
+    summary: "목표·마감, 선구매 결제, 출자·실적·배당 기록, 내 지분 가치·수익률",
+    requires: ["pay"],
+    billing: "monthly",
+    // 자금 조달은 웹에서 — 앱은 사람을 잇는 데 집중(스토어 심사 3.2.1(viii)·결제 규칙).
+    webOnly: true,
+  },
+  {
+    id: "agents",
+    label: "데모 AI 사용자",
+    summary: "데모 앱에 AI 사용자 N명 — 사람의 글·댓글에 반응·댓글(이름 뒤 (AI)). 데모 가게에서만 돈다",
+    billing: "monthly",
+    keys: ["ANTHROPIC_API_KEY", "IDEAS_AI_MODEL", "ANTHROPIC_API_BASE"],
+  },
 ] as const;
 
 export type ModuleId =
-  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp";
+  "dating" | "meet" | "club" | "learn" | "record" | "book" | "pay" | "comp" | "venture" | "ideas" | "agents";
 
 /**
  * 성별·나이·지역·사진 프로필이 필요한 가게인가 — 데이팅(추천·매칭)·지역 모임(성별 자리)만.
@@ -94,12 +119,16 @@ export function needsDatingProfile(modules: Record<string, boolean>): boolean {
 }
 
 /** 기본 가게(main)는 brand.config 그대로, 동호회·학습·기록·예약은 새 가게에서만 켠다. */
-export const MODULE_DEFAULTS: Record<string, boolean> = {
+const OFF_BY_DEFAULT: Record<string, boolean> = {
   club: false,
   learn: false,
   record: false,
   book: false,
   pay: false,
   comp: false,
-  ...brand.features,
+  venture: false,
+  ideas: false,
+  agents: false,
 };
+// 따로 둔 까닭: 앱 저장소(예: mole)가 brand.features에 같은 모듈을 켜도 객체 리터럴 키 중복 오류가 나지 않게.
+export const MODULE_DEFAULTS: Record<string, boolean> = { ...OFF_BY_DEFAULT, ...brand.features };

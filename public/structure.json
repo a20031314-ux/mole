@@ -1,0 +1,3108 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "dating",
+      "label": "데이팅(추천·좋아요·매칭·대화)",
+      "summary": "서로 좋아요하면 대화가 열리는 추천·매칭",
+      "description": "추천·받은 좋아요·매칭·1:1 대화(매칭된 사람끼리). 끄면 그 탭과 API 동작이 막힌다.",
+      "tabs": [
+        {
+          "id": "discover",
+          "label": "추천"
+        },
+        {
+          "id": "likes",
+          "label": "받은 좋아요"
+        },
+        {
+          "id": "chats",
+          "label": "대화"
+        }
+      ],
+      "actions": [
+        {
+          "id": "dating.me",
+          "name": "me",
+          "label": "me",
+          "args": "",
+          "result": "{ profile | null, likesLeft, verified, verifyRequired }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.save",
+          "name": "save",
+          "label": "저장",
+          "args": "{ gender, birthYear, region, want, visible }",
+          "result": "{ profile }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.photoAdd",
+          "name": "photoAdd",
+          "label": "photoAdd",
+          "args": "{ image }",
+          "result": "{ profile }",
+          "note": "data URL, 앱이 줄여서 보냄",
+          "admin": false
+        },
+        {
+          "id": "dating.photoRemove",
+          "name": "photoRemove",
+          "label": "photoRemove",
+          "args": "{ version }",
+          "result": "{ profile }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.photoOrder",
+          "name": "photoOrder",
+          "label": "photoOrder",
+          "args": "{ order }",
+          "result": "{ profile }",
+          "note": "앞이 대표 사진",
+          "admin": false
+        },
+        {
+          "id": "dating.discover",
+          "name": "discover",
+          "label": "추천",
+          "args": "",
+          "result": "{ cards }",
+          "note": "서로 조건이 맞는 사람, 이미 본 사람 제외",
+          "admin": false
+        },
+        {
+          "id": "dating.like",
+          "name": "like",
+          "label": "좋아요",
+          "args": "{ target }",
+          "result": "{ matched, threadId? }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.pass",
+          "name": "pass",
+          "label": "넘기기",
+          "args": "{ target }",
+          "result": "{ ok }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.likedMe",
+          "name": "likedMe",
+          "label": "likedMe",
+          "args": "",
+          "result": "{ cards }",
+          "note": "나에게 좋아요, 내가 아직 답 안 함",
+          "admin": false
+        },
+        {
+          "id": "dating.matches",
+          "name": "matches",
+          "label": "매칭 목록",
+          "args": "",
+          "result": "{ matches: MatchRow[] }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "dating.unmatch",
+          "name": "unmatch",
+          "label": "unmatch",
+          "args": "{ target }",
+          "result": "{ ok }",
+          "note": "",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/dating/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/dating/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/datingStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/dating/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/datingStore.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "label": "지역 모임",
+      "summary": "지역 모임 모집·신청·승인, 참가자 단체방",
+      "description": "지역 모임(모집글·신청·승인·단체방).",
+      "tabs": [
+        {
+          "id": "meet",
+          "label": "모임"
+        }
+      ],
+      "actions": [
+        {
+          "id": "meet.list",
+          "name": "list",
+          "label": "그 지역",
+          "args": "{ region }",
+          "result": "{ meets: MeetView[], appliesLeft }",
+          "note": "그 지역, 가까운 시각 순",
+          "admin": false
+        },
+        {
+          "id": "meet.mine",
+          "name": "mine",
+          "label": "내가 열었거나 신청한 것",
+          "args": "",
+          "result": "{ meets: MeetView[] }",
+          "note": "내가 열었거나 신청한 것",
+          "admin": false
+        },
+        {
+          "id": "meet.get",
+          "name": "get",
+          "label": "보기",
+          "args": "{ id }",
+          "result": "{ meet, members, applicants? }",
+          "note": "applicants는 방장만",
+          "admin": false
+        },
+        {
+          "id": "meet.create",
+          "name": "create",
+          "label": "만들기",
+          "args": "{ region, area, place, at, seats, cost, note }",
+          "result": "{ meet }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "meet.apply",
+          "name": "apply",
+          "label": "신청",
+          "args": "",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "meet.cancel",
+          "name": "cancel",
+          "label": "취소",
+          "args": "",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "meet.leave",
+          "name": "leave",
+          "label": "빠지기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "meet.approve",
+          "name": "approve",
+          "label": "승인",
+          "args": "",
+          "result": "",
+          "note": "방장",
+          "admin": false
+        },
+        {
+          "id": "meet.reject",
+          "name": "reject",
+          "label": "거절",
+          "args": "",
+          "result": "",
+          "note": "방장",
+          "admin": false
+        },
+        {
+          "id": "meet.kick",
+          "name": "kick",
+          "label": "내보내기",
+          "args": "{ id, target }",
+          "result": "",
+          "note": "방장",
+          "admin": false
+        },
+        {
+          "id": "meet.close",
+          "name": "close",
+          "label": "마감",
+          "args": "{ id }",
+          "result": "",
+          "note": "방장",
+          "admin": false
+        },
+        {
+          "id": "meet.chat",
+          "name": "chat",
+          "label": "대화",
+          "args": "{ id, since }",
+          "result": "{ messages, gone }",
+          "note": "들어온 사람만, 읽음 표시",
+          "admin": false
+        },
+        {
+          "id": "meet.send",
+          "name": "send",
+          "label": "보내기",
+          "args": "{ id, text }",
+          "result": "{ message }",
+          "note": "",
+          "admin": false
+        }
+      ],
+      "links": [
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        },
+        {
+          "to": "account",
+          "kind": "shared",
+          "label": "계정·프로필"
+        }
+      ],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/meet/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/meet/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/meetStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/meet/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/meetStore.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "club",
+      "label": "동호회(가입·공지·게시판)",
+      "summary": "가입 승인, 공지·게시판, 회원 목록",
+      "description": "동호회(가입·승인, 공지, 게시판, 회원 목록). 가게 하나 = 동호회 하나.",
+      "tabs": [
+        {
+          "id": "club",
+          "label": "홈"
+        }
+      ],
+      "actions": [
+        {
+          "id": "club.home",
+          "name": "home",
+          "label": "첫 화면",
+          "args": "",
+          "result": "ClubHome",
+          "note": "공지는 누구나, 글·가입 신청은 회원·관리자에게만",
+          "admin": false
+        },
+        {
+          "id": "club.join",
+          "name": "join",
+          "label": "합류",
+          "args": "",
+          "result": "{ role }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "club.leave",
+          "name": "leave",
+          "label": "빠지기",
+          "args": "",
+          "result": "{ role }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "club.post",
+          "name": "post",
+          "label": "글쓰기",
+          "args": "{ text, notice? }",
+          "result": "{ post }",
+          "note": "공지는 관리자만, 공지는 회원에게 알림. 업종이 board=false면 글쓰기도 관리자만",
+          "admin": false
+        },
+        {
+          "id": "club.remove",
+          "name": "remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "쓴 사람·관리자",
+          "admin": false
+        },
+        {
+          "id": "club.members",
+          "name": "members",
+          "label": "회원 목록",
+          "args": "",
+          "result": "{ members: ClubPerson[] }",
+          "note": "회원·관리자",
+          "admin": false
+        },
+        {
+          "id": "club.approve",
+          "name": "approve",
+          "label": "승인",
+          "args": "",
+          "result": "",
+          "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
+          "admin": true
+        },
+        {
+          "id": "club.reject",
+          "name": "reject",
+          "label": "거절",
+          "args": "",
+          "result": "",
+          "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
+          "admin": true
+        },
+        {
+          "id": "club.kick",
+          "name": "kick",
+          "label": "내보내기",
+          "args": "{ target }",
+          "result": "",
+          "note": "관리자, 승인하면 그 사람에게 알림. 가입 신청은 관리자에게 알림",
+          "admin": true
+        },
+        {
+          "id": "club.mode",
+          "name": "mode",
+          "label": "가입 방식",
+          "args": "{ joinMode }",
+          "result": "",
+          "note": "(관리자) 바로 가입 open / 승인제 approval",
+          "admin": true
+        }
+      ],
+      "links": [
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        }
+      ],
+      "files": [
+        {
+          "kind": "screen",
+          "path": "src/components/Club.tsx"
+        },
+        {
+          "kind": "api",
+          "path": "src/app/api/club/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/club/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/clubStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/clubStore.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "learn",
+      "label": "학습(문제은행·반·학생)",
+      "summary": "문제은행·반·학생, 사진으로 묻고 단계별 힌트",
+      "description": "학습(학원) — 단원·개념 문제은행, 반·학생 명단. 진단·자동 출제·힌트 단계가 여기에 붙는다.",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "learn.outline",
+          "name": "outline",
+          "label": "단원·개념",
+          "args": "",
+          "result": "LearnOutline",
+          "note": "단원·개념(개념별 문제 수)·반·학생",
+          "admin": true
+        },
+        {
+          "id": "learn.unit.add",
+          "name": "unit.add",
+          "label": "더하기",
+          "args": "{ name }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.unit.rename",
+          "name": "unit.rename",
+          "label": "unit.rename",
+          "args": "{ id, name }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.unit.move",
+          "name": "unit.move",
+          "label": "unit.move",
+          "args": "{ id, by: -1|1 }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.unit.remove",
+          "name": "unit.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.concept.add",
+          "name": "concept.add",
+          "label": "더하기",
+          "args": "{ unit, name }",
+          "result": "",
+          "note": "문제가 남으면 HAS_PROBLEMS",
+          "admin": true
+        },
+        {
+          "id": "learn.concept.rename",
+          "name": "concept.rename",
+          "label": "concept.rename",
+          "args": "{ id, name }",
+          "result": "",
+          "note": "문제가 남으면 HAS_PROBLEMS",
+          "admin": true
+        },
+        {
+          "id": "learn.concept.remove",
+          "name": "concept.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "문제가 남으면 HAS_PROBLEMS",
+          "admin": true
+        },
+        {
+          "id": "learn.problems",
+          "name": "problems",
+          "label": "새것부터",
+          "args": "{ concept }",
+          "result": "{ problems }",
+          "note": "새것부터",
+          "admin": true
+        },
+        {
+          "id": "learn.problem.save",
+          "name": "problem.save",
+          "label": "저장",
+          "args": "{ problem }",
+          "result": "{ problem }",
+          "note": "id 있으면 고치기",
+          "admin": true
+        },
+        {
+          "id": "learn.problem.remove",
+          "name": "problem.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.import",
+          "name": "import",
+          "label": "붙여넣기·CSV",
+          "args": "{ text, dryRun }",
+          "result": "ImportReport",
+          "note": "붙여넣기·CSV. 오류 줄은 건너뜀",
+          "admin": true
+        },
+        {
+          "id": "learn.class.add",
+          "name": "class.add",
+          "label": "더하기",
+          "args": "{ name }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.class.remove",
+          "name": "class.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.students.add",
+          "name": "students.add",
+          "label": "줄마다 \"이름\" 또는 \"이름",
+          "args": "{ text, classId }",
+          "result": "{ students }",
+          "note": "줄마다 \"이름\" 또는 \"이름, 반\"",
+          "admin": true
+        },
+        {
+          "id": "learn.student.update",
+          "name": "student.update",
+          "label": "고치기",
+          "args": "{ id, name?, classId? }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.student.code",
+          "name": "student.code",
+          "label": "student.code",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.student.remove",
+          "name": "student.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.attend.",
+          "name": "attend.",
+          "label": "attend.",
+          "args": "",
+          "result": "",
+          "note": "* — 출석부·수업 출결 번호(src/lib/server/attendRoute.ts, 기록 모듈과 같이 씀)",
+          "admin": true
+        },
+        {
+          "id": "learn.grade.sheet",
+          "name": "grade.sheet",
+          "label": "채점표",
+          "args": "{ classId | \"all\" | \"none\", concept, session? }",
+          "result": "{ session, students, problems, marks }",
+          "note": "채점표(학생 × 문제, 그 회차에 넣은 칸)",
+          "admin": true
+        },
+        {
+          "id": "learn.grade.save",
+          "name": "grade.save",
+          "label": "같은 회차·문제는 바꿔 씀",
+          "args": "{ session?, marks: [{ student, problem, correct: true|false|null, hint?, ms? }] }",
+          "result": "{ saved, session }",
+          "note": "같은 회차·문제는 바꿔 씀",
+          "admin": true
+        },
+        {
+          "id": "learn.report.student",
+          "name": "report.student",
+          "label": "개념 × 회차 숙달도",
+          "args": "{ id }",
+          "result": "{ student, concepts, report }",
+          "note": "개념 × 회차 숙달도, 추이, 약점(반 평균), 문장",
+          "admin": true
+        },
+        {
+          "id": "learn.report.class",
+          "name": "report.class",
+          "label": "학생 × 개념 숙달도",
+          "args": "{ classId | \"all\" | \"none\" }",
+          "result": "{ students, concepts, report, summaries }",
+          "note": "학생 × 개념 숙달도, 개념별 반 평균, 학생 카드 요약",
+          "admin": true
+        },
+        {
+          "id": "learn.classes",
+          "name": "classes",
+          "label": "반 카드",
+          "args": "",
+          "result": "{ classes, concepts }",
+          "note": "반 카드(학생 수·채점한 학생·반 평균·가장 낮은 개념), 반 없는 학생은 id \"none\"",
+          "admin": true
+        },
+        {
+          "id": "learn.sheet.make",
+          "name": "sheet.make",
+          "label": "sheet.make",
+          "args": "{ mode: \"student\"|\"each\"|\"common\", student?, classId?, title?, ratio?, count?, now?, seed? }",
+          "result": "{ sheets }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.sheets",
+          "name": "sheets",
+          "label": "새것부터 30장",
+          "args": "{ student? , classId? }",
+          "result": "{ sheets }",
+          "note": "새것부터 30장(문항 목록만)",
+          "admin": true
+        },
+        {
+          "id": "learn.sheet.get",
+          "name": "sheet.get",
+          "label": "문제 내용·학생 이름 붙여서",
+          "args": "{ ids?: [], batch? }",
+          "result": "{ academy, sheets }",
+          "note": "문제 내용·학생 이름 붙여서(인쇄·채점), academy = 가게 이름(시험지 머리말)",
+          "admin": true
+        },
+        {
+          "id": "learn.sheet.remove",
+          "name": "sheet.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "learn.sheet.hints",
+          "name": "sheet.hints",
+          "label": "sheet.hints",
+          "args": "{ id, open }",
+          "result": "{ sheet }",
+          "note": "공개 설정이 \"강사 허용\"일 때 이 시험지 힌트 열기/닫기",
+          "admin": true
+        },
+        {
+          "id": "learn.reveal",
+          "name": "reveal",
+          "label": "힌트",
+          "args": "",
+          "result": "{ settings }",
+          "note": "힌트·해설 공개 설정(solve.ts RevealSettings)",
+          "admin": true
+        },
+        {
+          "id": "learn.reveal.save",
+          "name": "reveal.save",
+          "label": "해설 공개 설정",
+          "args": "{ settings }",
+          "result": "{ settings }",
+          "note": "힌트·해설 공개 설정(solve.ts RevealSettings)",
+          "admin": true
+        },
+        {
+          "id": "learn.asks",
+          "name": "asks",
+          "label": "학생 질문을 문제별로",
+          "args": "{ classId | \"all\" | \"none\" }",
+          "result": "AskBoard",
+          "note": "학생 질문을 문제별로(문제 번호·본문·해설·학생 이름, 처리 안 한 수)",
+          "admin": true
+        },
+        {
+          "id": "learn.asks.settle",
+          "name": "asks.settle",
+          "label": "수업에서 다룸",
+          "args": "{ ids, status: \"class\"|\"answered\"|\"open\", reply? }",
+          "result": "{ changed }",
+          "note": "수업에서 다룸 / 답장(글 필수) / 되돌림",
+          "admin": true
+        },
+        {
+          "id": "learn.snaps",
+          "name": "snaps",
+          "label": "📷 사진 질문",
+          "args": "{ classId | \"all\" | \"none\" }",
+          "result": "SnapBoard",
+          "note": "📷 사진 질문(선생님께 물은 것 먼저, 사진·읽은 문제·힌트·풀이·정답·학생 이름, 개념별 수)",
+          "admin": true
+        },
+        {
+          "id": "learn.snaps.settle",
+          "name": "snaps.settle",
+          "label": "답장",
+          "args": "{ id, status: \"answered\"|\"class\"|\"new\", reply?, ink? }",
+          "result": "{ ok }",
+          "note": "답장(글이나 사진 위 필기) / 수업에서 다룸 / 되돌림",
+          "admin": true
+        },
+        {
+          "id": "learn.photo.read",
+          "name": "photo.read",
+          "label": "사진으로 문제 넣기 초안",
+          "args": "{ image }",
+          "result": "{ read }",
+          "note": "사진으로 문제 넣기 초안(저장 안 함). AI 키 없으면 503 AI_NOT_SET",
+          "admin": true
+        },
+        {
+          "id": "learn.graph.read",
+          "name": "graph.read",
+          "label": "✏️ 손그림",
+          "args": "{ image }",
+          "result": "{ graph, dropped }",
+          "note": "✏️ 손그림(필기·종이 사진) → 문제 그래프 글(저장 안 함)",
+          "admin": true
+        },
+        {
+          "id": "learn.ai",
+          "name": "ai",
+          "label": "사진 읽기를 쓸 수 있는지",
+          "args": "",
+          "result": "{ enabled }",
+          "note": "사진 읽기를 쓸 수 있는지(ANTHROPIC_API_KEY)",
+          "admin": true
+        },
+        {
+          "id": "learn.books",
+          "name": "books",
+          "label": "📘 교재",
+          "args": "",
+          "result": "{ books }",
+          "note": "📘 교재(이름·쓰는 반·묶음 번호 범위·개념·정답표)",
+          "admin": true
+        },
+        {
+          "id": "learn.book.save",
+          "name": "book.save",
+          "label": "저장",
+          "args": "{ book }",
+          "result": "{ book }",
+          "note": "id 있으면 고치기. 묶음 { id?, name, from, to, concept }, 정답 { \"<묶음>:<번호>\": 답 }",
+          "admin": true
+        },
+        {
+          "id": "learn.book.remove",
+          "name": "book.remove",
+          "label": "학생 회독 기록도 지움",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "학생 회독 기록도 지움",
+          "admin": true
+        },
+        {
+          "id": "learn.book.board",
+          "name": "book.board",
+          "label": "학생마다 회독",
+          "args": "{ id, classId | \"all\" | \"none\" }",
+          "result": "BookBoard",
+          "note": "학생마다 회독·진행·다시 볼 번호, 많이 틀린 번호",
+          "admin": true
+        },
+        {
+          "id": "learn.book.answers",
+          "name": "book.answers",
+          "label": "빠른 정답 사진 → 번호·답",
+          "args": "{ parts, image }",
+          "result": "{ read: { answers, newParts, count } }",
+          "note": "빠른 정답 사진 → 번호·답(저장 안 함)",
+          "admin": true
+        },
+        {
+          "id": "learn.share.get",
+          "name": "share.get",
+          "label": "학부모 링크",
+          "args": "{ student }",
+          "result": "{ share: { key, at } | null }",
+          "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
+          "admin": true
+        },
+        {
+          "id": "learn.share.make",
+          "name": "share.make",
+          "label": "학부모 링크",
+          "args": "{ student }",
+          "result": "{ share: { key, at } | null }",
+          "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
+          "admin": true
+        },
+        {
+          "id": "learn.share.remove",
+          "name": "share.remove",
+          "label": "학부모 링크",
+          "args": "{ student }",
+          "result": "{ share: { key, at } | null }",
+          "note": "학부모 링크(다시 만들면 옛 링크는 끊김)",
+          "admin": true
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/learn/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/learn/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/learnStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/learn/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/learnStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/BookParts.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/GraphTool.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/GraphView.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/InkPad.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/ParentReport.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/PrintSheets.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/SnapParts.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/StudentApp.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/learn/Trend.tsx"
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "label": "기록(종목·회차·목표 점수)",
+      "summary": "종목별 회차 기록, 추이·목표 점수, 학부모 링크",
+      "description": "기록(측정) — 종목 × 회차 기록, 추이, 목표 기준표 점수, 학부모 링크(체대입시·유소년 스포츠·태권도). 명단은 학습과 같은 것.",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "record.outline",
+          "name": "outline",
+          "label": "outline",
+          "args": "",
+          "result": "{ events, standards, classes, students }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.event.save",
+          "name": "event.save",
+          "label": "저장",
+          "args": "{ event: { id?, name, unit, better: \"up\"|\"down\", digits: 0|1|2 } }",
+          "result": "{ event }",
+          "note": "id 있으면 고치기",
+          "admin": true
+        },
+        {
+          "id": "record.event.move",
+          "name": "event.move",
+          "label": "event.move",
+          "args": "{ id, by: -1|1 }",
+          "result": "{ events }",
+          "note": "/ event.remove { id }   (기록은 남음)",
+          "admin": true
+        },
+        {
+          "id": "record.standard.save",
+          "name": "standard.save",
+          "label": "저장",
+          "args": "{ standard: { id?, name, rows: { 종목: \"값 점수\\n…\" } } }",
+          "result": "{ standard }",
+          "note": "/ standard.remove { id }",
+          "admin": true
+        },
+        {
+          "id": "record.class.add",
+          "name": "class.add",
+          "label": "더하기",
+          "args": "{ name }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.class.remove",
+          "name": "class.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.students.add",
+          "name": "students.add",
+          "label": "더하기",
+          "args": "{ text, classId }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.student.update",
+          "name": "student.update",
+          "label": "고치기",
+          "args": "{ id, name?, classId? }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.student.code",
+          "name": "student.code",
+          "label": "student.code",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.student.remove",
+          "name": "student.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.entry.sheet",
+          "name": "entry.sheet",
+          "label": "입력표",
+          "args": "{ classId | \"all\" | \"none\", session? }",
+          "result": "EntrySheet",
+          "note": "입력표(반 학생 × 종목, 그 회차 값). 회차를 비우면 오늘 \"11/15\"",
+          "admin": true
+        },
+        {
+          "id": "record.entry.save",
+          "name": "entry.save",
+          "label": "저장",
+          "args": "{ session?, rows: [{ student, event, value: \"245\" | null }] }",
+          "result": "{ saved, session }",
+          "note": "숫자가 아니면 BAD_VALUE(하나도 안 저장)",
+          "admin": true
+        },
+        {
+          "id": "record.classes",
+          "name": "classes",
+          "label": "반 카드",
+          "args": "",
+          "result": "{ classes, events }",
+          "note": "반 카드(학생 수·잰 학생·마지막 회차·종목별 평균)",
+          "admin": true
+        },
+        {
+          "id": "record.class",
+          "name": "class",
+          "label": "학생 카드",
+          "args": "{ classId }",
+          "result": "RecordClassDetail",
+          "note": "학생 카드(최근 회차·가장 좋아진 종목·목표 점수) + 학생 × 종목 최근 값 + 반 평균",
+          "admin": true
+        },
+        {
+          "id": "record.student",
+          "name": "student",
+          "label": "종목별 회차 값",
+          "args": "{ id }",
+          "result": "RecordStudentDetail",
+          "note": "종목별 회차 값·첫/최근/최고·변화, 반 평균, 목표 점수·다음 줄까지·집중 종목, 문장, 코치 한 줄",
+          "admin": true
+        },
+        {
+          "id": "record.target.set",
+          "name": "target.set",
+          "label": "target.set",
+          "args": "{ student, standard | null }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.note.set",
+          "name": "note.set",
+          "label": "note.set",
+          "args": "{ student, text }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.share.get",
+          "name": "share.get",
+          "label": "보기",
+          "args": "",
+          "result": "{ share: { key, at } | null }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.share.make",
+          "name": "share.make",
+          "label": "share.make",
+          "args": "",
+          "result": "{ share: { key, at } | null }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.share.remove",
+          "name": "share.remove",
+          "label": "지우기",
+          "args": "{ student }",
+          "result": "{ share: { key, at } | null }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "record.attend.",
+          "name": "attend.",
+          "label": "attend.",
+          "args": "",
+          "result": "",
+          "note": "* — 출석부·수업 출결 번호(src/lib/server/attendRoute.ts, 학습 모듈과 같이 씀)",
+          "admin": true
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/record/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/record/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/recordStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/record/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/recordStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/record/AttendCard.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/record/EventChart.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/record/ParentPushRow.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/record/RecordParent.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/record/RecordReport.tsx"
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "label": "예약·이용권·출석",
+      "summary": "주간 시간표·정원·대기, 이용권, QR 출석",
+      "description": "예약·이용권·출석(헬스장·PT·필라테스·클래스) — 이용권 종류·발급, 주간 시간표·정원·대기, 매장 QR 출석.",
+      "tabs": [
+        {
+          "id": "book",
+          "label": "예약"
+        }
+      ],
+      "actions": [
+        {
+          "id": "book.home",
+          "name": "home",
+          "label": "내 이용권·열린 회차",
+          "args": "",
+          "result": "{ passes, ended, sessions, settings, products }",
+          "note": "내 이용권·열린 회차(내 상태)·판매 중인 이용권",
+          "admin": false
+        },
+        {
+          "id": "book.book",
+          "name": "book",
+          "label": "회차 id = <시간표>",
+          "args": "{ id }",
+          "result": "{ status: booked | waiting }",
+          "note": "회차 id = <시간표>.<YYYYMMDD>. 이용권 1회 차감(대기는 안 함)",
+          "admin": false
+        },
+        {
+          "id": "book.cancel",
+          "name": "cancel",
+          "label": "마감 전이면 1회 돌려줌",
+          "args": "{ id }",
+          "result": "{ refunded }",
+          "note": "마감 전이면 1회 돌려줌. 빈자리는 대기 앞 사람이 자동 예약(알림)",
+          "admin": false
+        },
+        {
+          "id": "book.checkin",
+          "name": "checkin",
+          "label": "매장 QR",
+          "args": "{ key }",
+          "result": "{ already, session, pass }",
+          "note": "매장 QR(/checkin?t=&k=). 하루 한 번",
+          "admin": false
+        },
+        {
+          "id": "book.visits",
+          "name": "visits",
+          "label": "내 이번 달·지난 달 출석",
+          "args": "",
+          "result": "{ visits }",
+          "note": "내 이번 달·지난 달 출석",
+          "admin": false
+        },
+        {
+          "id": "book.board",
+          "name": "board",
+          "label": "board",
+          "args": "{ ymd }",
+          "result": "{ sessions: [{ session, booked:[사람], waiting:[사람] }] }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.slots",
+          "name": "slots",
+          "label": "시간표",
+          "args": "",
+          "result": "",
+          "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
+          "admin": true
+        },
+        {
+          "id": "book.slot.save",
+          "name": "slot.save",
+          "label": "시간표",
+          "args": "{ slot }",
+          "result": "",
+          "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
+          "admin": true
+        },
+        {
+          "id": "book.slot.remove",
+          "name": "slot.remove",
+          "label": "시간표",
+          "args": "{ id }",
+          "result": "",
+          "note": "시간표(예약 있는 시간표는 못 지움 → 끄기)",
+          "admin": true
+        },
+        {
+          "id": "book.products",
+          "name": "products",
+          "label": "products",
+          "args": "",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.product.save",
+          "name": "product.save",
+          "label": "저장",
+          "args": "{ product }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.product.remove",
+          "name": "product.remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.people",
+          "name": "people",
+          "label": "people",
+          "args": "",
+          "result": "{ people }",
+          "note": "가게 회원 + 이용권 가진 사람, 살아 있는 이용권 한 줄",
+          "admin": true
+        },
+        {
+          "id": "book.passes",
+          "name": "passes",
+          "label": "passes",
+          "args": "{ target }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.pass.issue",
+          "name": "pass.issue",
+          "label": "pass.issue",
+          "args": "{ target, productId, start?, note? }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.pass.adjust",
+          "name": "pass.adjust",
+          "label": "pass.adjust",
+          "args": "{ target, passId, left?, end?, note? }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.pass.remove",
+          "name": "pass.remove",
+          "label": "지우기",
+          "args": "",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.attend",
+          "name": "attend",
+          "label": "명단에서 출석 표시",
+          "args": "{ id, target, on }",
+          "result": "",
+          "note": "명단에서 출석 표시",
+          "admin": true
+        },
+        {
+          "id": "book.kick",
+          "name": "kick",
+          "label": "관리자 취소",
+          "args": "{ id, target }",
+          "result": "",
+          "note": "관리자 취소(늘 1회 돌려줌, 그 사람에게 알림)",
+          "admin": true
+        },
+        {
+          "id": "book.settings",
+          "name": "settings",
+          "label": "settings",
+          "args": "",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.settings.save",
+          "name": "settings.save",
+          "label": "저장",
+          "args": "{ settings }",
+          "result": "",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "book.desk",
+          "name": "desk",
+          "label": "매장 QR 키",
+          "args": "",
+          "result": "{ key }",
+          "note": "매장 QR 키(바꾸면 옛 QR은 안 됨)",
+          "admin": true
+        },
+        {
+          "id": "book.desk.rotate",
+          "name": "desk.rotate",
+          "label": "매장 QR 키",
+          "args": "",
+          "result": "{ key }",
+          "note": "매장 QR 키(바꾸면 옛 QR은 안 됨)",
+          "admin": true
+        },
+        {
+          "id": "book.visits.all",
+          "name": "visits.all",
+          "label": "visits.all",
+          "args": "{ yyyymm }",
+          "result": "{ visits }",
+          "note": "",
+          "admin": true
+        }
+      ],
+      "links": [
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        },
+        {
+          "to": "account",
+          "kind": "shared",
+          "label": "계정·프로필"
+        }
+      ],
+      "files": [
+        {
+          "kind": "screen",
+          "path": "src/components/Book.tsx"
+        },
+        {
+          "kind": "api",
+          "path": "src/app/api/book/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/book/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/bookStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/bookStore.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "pay",
+      "label": "회원 결제(청구·이용권 구매)",
+      "summary": "회비·이용권 청구, 결제되면 이용권 자동 발급, 환불",
+      "description": "회원 결제 — 가게 명의 PG로 회비·이용권·수강료 청구, 이용권 직접 구매(결제되면 자동 발급), 환불. PG 키는 운영자가(/ops).",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "pay.home",
+          "name": "home",
+          "label": "내 청구",
+          "args": "",
+          "result": "{ invoices, ready, provider, currency, products, today }",
+          "note": "내 청구(새것부터)·결제 준비(가게 PG 키)·결제사·통화·직접 살 수 있는 이용권(예약 모듈, 가격 있는 것)",
+          "admin": false
+        },
+        {
+          "id": "pay.buy",
+          "name": "buy",
+          "label": "판매 중인 이용권 사기",
+          "args": "{ productId }",
+          "result": "{ invoice }",
+          "note": "판매 중인 이용권 사기(결제 전 청구를 만들거나 다시 씀)",
+          "admin": false
+        },
+        {
+          "id": "pay.start",
+          "name": "start",
+          "label": "시작",
+          "args": "{ id, returnUrl? }",
+          "result": "",
+          "note": "포트원 { provider: \"portone\", paymentId, storeId, channelKey, orderName, amount }   결제 창 열기 전",
+          "admin": false
+        },
+        {
+          "id": "pay.confirm",
+          "name": "confirm",
+          "label": "서버가 결제사에서 확인",
+          "args": "{ id, paymentId? }",
+          "result": "{ invoice, issued }",
+          "note": "서버가 결제사에서 확인(PAID·금액·통화) → 결제됨·이용권 발급",
+          "admin": false
+        },
+        {
+          "id": "pay.cancel",
+          "name": "cancel",
+          "label": "취소",
+          "args": "{ id }",
+          "result": "{ invoice }",
+          "note": "내가 직접 산 결제 전 청구 취소",
+          "admin": false
+        },
+        {
+          "id": "pay.list",
+          "name": "list",
+          "label": "목록",
+          "args": "",
+          "result": "{ invoices(이름·미납 포함), totals }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "pay.create",
+          "name": "create",
+          "label": "청구 + 알림",
+          "args": "{ targets: [아이디·이메일·계정 id] | \"all\", title?, amount?, productId?, due?, note? }",
+          "result": "{ created, missing }",
+          "note": "청구 + 알림. \"all\" = 이 가게 앱을 쓴 회원(관리자·직원 빼고, 최대 500)",
+          "admin": true
+        },
+        {
+          "id": "pay.cancel.any",
+          "name": "cancel.any",
+          "label": "cancel.any",
+          "args": "{ id }",
+          "result": "",
+          "note": "결제사에서 다시 확인",
+          "admin": true
+        },
+        {
+          "id": "pay.refund",
+          "name": "refund",
+          "label": "refund",
+          "args": "{ id, reason }",
+          "result": "",
+          "note": "결제사에서 다시 확인",
+          "admin": true
+        },
+        {
+          "id": "pay.remind",
+          "name": "remind",
+          "label": "remind",
+          "args": "{ id }",
+          "result": "",
+          "note": "결제사에서 다시 확인",
+          "admin": true
+        },
+        {
+          "id": "pay.check",
+          "name": "check",
+          "label": "check",
+          "args": "{ id }",
+          "result": "",
+          "note": "결제사에서 다시 확인",
+          "admin": true
+        }
+      ],
+      "links": [
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        },
+        {
+          "to": "pay",
+          "kind": "shared",
+          "label": "결제"
+        },
+        {
+          "to": "account",
+          "kind": "shared",
+          "label": "계정·프로필"
+        }
+      ],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/pay/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/pay/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/payStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/payStore.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "comp",
+      "label": "대회(대진표·순위표)",
+      "summary": "토너먼트·리그 대진, 결과 입력, 공개 순위표",
+      "description": "대회 운영 — 참가자(직접 적기·명단에서), 조 편성, 토너먼트·리그·조별+본선 대진, 결과 입력, 순위표, 공개 링크.",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "comp.list",
+          "name": "list",
+          "label": "명단 반",
+          "args": "",
+          "result": "{ comps: CompSummary[], roster: { classes, counts } }",
+          "note": "명단 반(학습·기록 모듈 명단, 반마다 학생 수)",
+          "admin": true
+        },
+        {
+          "id": "comp.get",
+          "name": "get",
+          "label": "보기",
+          "args": "{ id }",
+          "result": "{ comp }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "comp.create",
+          "name": "create",
+          "label": "만들기",
+          "args": "{ name, day?, format, groupCount?, advance? }",
+          "result": "{ comp }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "comp.update",
+          "name": "update",
+          "label": "방식",
+          "args": "{ id, rev, name?, day?, format?, groupCount?, advance? }",
+          "result": "{ comp }",
+          "note": "방식·조 수·본선 순위는 편성 전에만",
+          "admin": true
+        },
+        {
+          "id": "comp.players.set",
+          "name": "players.set",
+          "label": "\"이름",
+          "args": "{ id, rev, text }",
+          "result": "{ comp }",
+          "note": "\"이름, 소속\" 줄마다, 순서 = 시드(편성 전에만)",
+          "admin": true
+        },
+        {
+          "id": "comp.players.roster",
+          "name": "players.roster",
+          "label": "명단 반 학생을 뒤에 붙임",
+          "args": "{ id, rev, classIds }",
+          "result": "{ comp }",
+          "note": "명단 반 학생을 뒤에 붙임(소속 = 반 이름, \"none\" = 반 없음)",
+          "admin": true
+        },
+        {
+          "id": "comp.draw",
+          "name": "draw",
+          "label": "조·대진 만들기",
+          "args": "{ id, rev, mode: \"order\"|\"shuffle\" }",
+          "result": "{ comp }",
+          "note": "조·대진 만들기(결과가 있으면 DRAW_LOCKED)",
+          "admin": true
+        },
+        {
+          "id": "comp.reset",
+          "name": "reset",
+          "label": "편성·결과 모두 지우기",
+          "args": "{ id, rev }",
+          "result": "{ comp }",
+          "note": "편성·결과 모두 지우기(참가자는 그대로)",
+          "admin": true
+        },
+        {
+          "id": "comp.result",
+          "name": "result",
+          "label": "결과 입력",
+          "args": "{ id, rev, match, sa, sb, winner? }",
+          "result": "{ comp }",
+          "note": "점수 둘 다 null이면 지우기. 토너먼트 동점은 winner 필요(NEED_WINNER)",
+          "admin": true
+        },
+        {
+          "id": "comp.knockout.start",
+          "name": "knockout.start",
+          "label": "조별이 다 끝나면 본선",
+          "args": "",
+          "result": "{ comp }",
+          "note": "조별이 다 끝나면 본선, 본선 결과가 없으면 되돌리기",
+          "admin": true
+        },
+        {
+          "id": "comp.knockout.undo",
+          "name": "knockout.undo",
+          "label": "조별이 다 끝나면 본선",
+          "args": "{ id, rev }",
+          "result": "{ comp }",
+          "note": "조별이 다 끝나면 본선, 본선 결과가 없으면 되돌리기",
+          "admin": true
+        },
+        {
+          "id": "comp.share",
+          "name": "share",
+          "label": "공개 링크 새로 만들기",
+          "args": "{ id, on: boolean }",
+          "result": "{ comp }",
+          "note": "공개 링크 새로 만들기(옛 링크 끊김)·끊기",
+          "admin": true
+        },
+        {
+          "id": "comp.remove",
+          "name": "remove",
+          "label": "지우기",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": true
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/comp/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/comp/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/compStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/comp/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/compStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/comp/CompBoard.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/comp/CompPublicView.tsx"
+        }
+      ]
+    },
+    {
+      "id": "ideas",
+      "label": "아이디어·사람 찾기",
+      "summary": "아이디어 글·사람 찾기(태그 맞는 사람에게 바로 알림), 역할 자리로 팀 모으기",
+      "description": "아이디어·사람 찾기 — 아이디어 글·사람 찾기 글(기술 태그가 겹치는 사람에게 바로 알림), 반응·댓글·가능해요 응답, 신고·차단, 글에서 프로젝트 카드(역할 자리·합류) 시작.",
+      "tabs": [
+        {
+          "id": "ideas",
+          "label": "아이디어"
+        }
+      ],
+      "actions": [
+        {
+          "id": "ideas.home",
+          "name": "home",
+          "label": "최근 글",
+          "args": "{ kind?, tag? }",
+          "result": "{ posts(보기용), skill, canModerate, now }",
+          "note": "최근 글(차단한 사람 글 빼고)",
+          "admin": false
+        },
+        {
+          "id": "ideas.post",
+          "name": "post",
+          "label": "글쓰기",
+          "args": "{ kind, text, tags }",
+          "result": "{ post }",
+          "note": "글쓰기(하루 5개). 사람 찾기 글이면 태그가 겹치는 사람에게 바로 알림",
+          "admin": false
+        },
+        {
+          "id": "ideas.react",
+          "name": "react",
+          "label": "반응 켜고 끄기",
+          "args": "{ id, react }",
+          "result": "{ post }",
+          "note": "반응 켜고 끄기(want·can·have)",
+          "admin": false
+        },
+        {
+          "id": "ideas.thread",
+          "name": "thread",
+          "label": "글과 댓글",
+          "args": "{ id }",
+          "result": "{ post, comments(이름) }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.comment",
+          "name": "comment",
+          "label": "댓글",
+          "args": "{ id, text, can }",
+          "result": "{ post }",
+          "note": "댓글, 또는 사람 찾기 글에 \"가능해요\" 응답(글쓴이에게 알림)",
+          "admin": false
+        },
+        {
+          "id": "ideas.report",
+          "name": "report",
+          "label": "신고",
+          "args": "{ id }",
+          "result": "",
+          "note": "신고(3명이면 숨김) / 차단",
+          "admin": false
+        },
+        {
+          "id": "ideas.block",
+          "name": "block",
+          "label": "차단",
+          "args": "{ account, on }",
+          "result": "",
+          "note": "신고(3명이면 숨김) / 차단",
+          "admin": false
+        },
+        {
+          "id": "ideas.remove",
+          "name": "remove",
+          "label": "내 글 지우기",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "내 글 지우기(관리자는 아무 글)",
+          "admin": false
+        },
+        {
+          "id": "ideas.skill.save",
+          "name": "skill.save",
+          "label": "기술 태그",
+          "args": "{ tags, open, notify }",
+          "result": "{ skill }",
+          "note": "기술 태그·여유 있음·알림 받기",
+          "admin": false
+        },
+        {
+          "id": "ideas.cards",
+          "name": "cards",
+          "label": "카드 목록",
+          "args": "",
+          "result": "{ cards(보기용) }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.card.start",
+          "name": "card.start",
+          "label": "프로젝트 만들어볼게요",
+          "args": "{ postId?, title, problem, roles[{name,need}], joinAs? }",
+          "result": "{ card }",
+          "note": "프로젝트 만들어볼게요. 글쓴이·가능해요 응답자에게 알림",
+          "admin": false
+        },
+        {
+          "id": "ideas.card.join",
+          "name": "card.join",
+          "label": "역할 자리에 합류",
+          "args": "{ id, roleId }",
+          "result": "{ card }",
+          "note": "역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림",
+          "admin": false
+        },
+        {
+          "id": "ideas.card.leave",
+          "name": "card.leave",
+          "label": "빠지기",
+          "args": "{ id }",
+          "result": "{ card }",
+          "note": "역할 자리에 합류·빠지기. 다 차면 시작, 멤버에게 알림",
+          "admin": false
+        },
+        {
+          "id": "ideas.card.look",
+          "name": "card.look",
+          "label": "카드 모양",
+          "args": "{ id, kind: icon|image|card, line, category, image? }",
+          "result": "{ card }",
+          "note": "카드 모양(만든 사람만). image: data URL = 새 그림, \"\" = 지움, 없음 = 그대로",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.get",
+          "name": "room.get",
+          "label": "보기",
+          "args": "{ id }",
+          "result": "{ card, room(비밀 값·웹훅 주소 포함), members(이름·GitHub), messages, codeowners, contributions }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.messages",
+          "name": "room.messages",
+          "label": "새 메시지",
+          "args": "{ id, since }",
+          "result": "{ messages }",
+          "note": "since(ms) 뒤 대화만(앱이 몇 초마다 부름)",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.say",
+          "name": "room.say",
+          "label": "보내기",
+          "args": "{ id, text, ref? }",
+          "result": "{ message }",
+          "note": "ref = 구조도 대상 { kind: screen|part|feature|action, id, label }",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.task.add",
+          "name": "room.task.add",
+          "label": "할 일 더하기",
+          "args": "{ id, title, area, assignee }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.task.update",
+          "name": "room.task.update",
+          "label": "할 일 고치기",
+          "args": "{ id, taskId, status?, assignee?, area? }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.task.remove",
+          "name": "room.task.remove",
+          "label": "할 일 지우기",
+          "args": "{ id, taskId }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.decide",
+          "name": "room.decide",
+          "label": "결정 기록",
+          "args": "{ id, text }",
+          "result": "",
+          "note": "결정 기록(공개 타임라인에도)",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.link.add",
+          "name": "room.link.add",
+          "label": "링크 더하기",
+          "args": "{ id, label, url }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.link.remove",
+          "name": "room.link.remove",
+          "label": "링크 지우기",
+          "args": "{ id, linkId }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.paths",
+          "name": "room.paths",
+          "label": "영역",
+          "args": "{ id, roleId, paths }",
+          "result": "",
+          "note": "영역(역할) 저장소 경로 → CODEOWNERS",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.github",
+          "name": "room.github",
+          "label": "내 GitHub 아이디",
+          "args": "{ id, login }",
+          "result": "",
+          "note": "내 GitHub 아이디 / room.repo { id, repo } / room.rotate { id }  웹훅 비밀 값 새로",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.structure.url",
+          "name": "room.structure.url",
+          "label": "구조도 원본",
+          "args": "{ id, url }",
+          "result": "",
+          "note": "구조도 원본(\"self\" 또는 raw.githubusercontent.com의 structure.json) — 바꾸면 바로 가져옴",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.structure.refresh",
+          "name": "room.structure.refresh",
+          "label": "구조도 다시 가져오기",
+          "args": "{ id }",
+          "result": "{ structure }",
+          "note": "구조도 다시 가져오기",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.demo",
+          "name": "room.demo",
+          "label": "데모 주소",
+          "args": "{ id, url }",
+          "result": "",
+          "note": "데모 주소(\"self\" 또는 https, \"\"면 지움) — 방 안 창으로 연다",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.setup",
+          "name": "room.setup",
+          "label": "시작 단계: 에이전트",
+          "args": "{ id, agent?, model?, skip? }",
+          "result": "",
+          "note": "시작 단계: 에이전트(\"claude\"·\"none\")·모델·코드 없는 프로젝트로 접기",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.web",
+          "name": "room.web",
+          "label": "웹 둘러보기",
+          "args": "{ id, on }",
+          "result": "",
+          "note": "웹 둘러보기(/w)에 공개·내리기(카드 만든 사람만). 공개 페이지는 이름 없이 자리·진행만",
+          "admin": false
+        },
+        {
+          "id": "ideas.room.owner",
+          "name": "room.owner",
+          "label": "블록 맡기",
+          "args": "{ id, nodeId, on }",
+          "result": "",
+          "note": "블록 맡기(나)·놓기(내 것, 또는 카드 만든 사람이 아무 블록)",
+          "admin": false
+        },
+        {
+          "id": "ideas.public",
+          "name": "public",
+          "label": "공개 페이지",
+          "args": "{ id }",
+          "result": "",
+          "note": "{ card, timeline(이름), waitlist(수), waiting, contributions, demoUrl, meeting(회의 중), round(지금 후보 고르기),",
+          "admin": false
+        },
+        {
+          "id": "ideas.screens",
+          "name": "screens",
+          "label": "screens",
+          "args": "",
+          "result": "",
+          "note": "(구조도 화면 — 캡처 주소를 풀어서, 보기 전용), updates(반영·결정·회의 최근 10개) }",
+          "admin": false
+        },
+        {
+          "id": "ideas.wait",
+          "name": "wait",
+          "label": "써보고 싶어요 대기 명단 넣기",
+          "args": "{ id }",
+          "result": "",
+          "note": "써보고 싶어요 대기 명단 넣기·빼기",
+          "admin": false
+        },
+        {
+          "id": "ideas.tried",
+          "name": "tried",
+          "label": "데모를 열었음",
+          "args": "{ id }",
+          "result": "{ ok }",
+          "note": "데모를 열었음(그 사람의 공감은 2로 센다)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.list",
+          "name": "req.list",
+          "label": "목록",
+          "args": "{ id }",
+          "result": "",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.add",
+          "name": "req.add",
+          "label": "하루 10개",
+          "args": "{ id, text, kind: change|bug, ref? }",
+          "result": "",
+          "note": "하루 10개",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.like",
+          "name": "req.like",
+          "label": "공감 켜고 끄기",
+          "args": "{ id, reqId }",
+          "result": "",
+          "note": "공감 켜고 끄기(내 요청 빼고)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.merge",
+          "name": "req.merge",
+          "label": "대표 요청 밑으로 묶기",
+          "args": "{ id, reqId, into }",
+          "result": "",
+          "note": "대표 요청 밑으로 묶기(into \"\" = 풀기) — 카드 만든 사람",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.pin",
+          "name": "req.pin",
+          "label": "req.pin",
+          "args": "{ id, reqId, on }",
+          "result": "",
+          "note": "— 카드 만든 사람(맡은 사람은 done)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.status",
+          "name": "req.status",
+          "label": "req.status",
+          "args": "{ id, reqId, status: open|taken|done|closed }",
+          "result": "",
+          "note": "— 카드 만든 사람(맡은 사람은 done)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.take",
+          "name": "req.take",
+          "label": "맡기",
+          "args": "{ id, reqId }",
+          "result": "",
+          "note": "맡기(멤버) — 방 할 일이 생김(브랜치 t/<id6>)",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.brief",
+          "name": "req.brief",
+          "label": "작업 요청서",
+          "args": "{ id, reqId }",
+          "result": "{ text }",
+          "note": "작업 요청서(마크다운, 멤버) — 자기 에이전트에 붙인다",
+          "admin": false
+        },
+        {
+          "id": "ideas.req.suggest",
+          "name": "req.suggest",
+          "label": "req.suggest",
+          "args": "{ id }",
+          "result": "{ groups[{ into{id,text}, items[{id,text}] }] }",
+          "note": "AI 묶음 제안(카드 만든 사람, 키 있을 때) — 누르면 req.merge",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.get",
+          "name": "chat.get",
+          "label": "3초마다",
+          "args": "{ id, since }",
+          "result": "{ messages(since 뒤), hiddenIds, isHost, meeting(회의 중이면) }",
+          "note": "3초마다",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.say",
+          "name": "chat.say",
+          "label": "한 사람 3초에 한 글",
+          "args": "{ id, text, kind: chat|suggest, ref? }",
+          "result": "",
+          "note": "한 사람 3초에 한 글, 건의 하루 10개(멤버는 제한 없음). ref = 구조도 \"고치자\" 대상(건의가 됨)",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.hide",
+          "name": "chat.hide",
+          "label": "멤버: 숨기기",
+          "args": "{ id, msgId, hidden }",
+          "result": "",
+          "note": "멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)",
+          "admin": false
+        },
+        {
+          "id": "ideas.chat.request",
+          "name": "chat.request",
+          "label": "글 → 요청",
+          "args": "{ id, msgId }",
+          "result": "",
+          "note": "멤버: 숨기기·글 → 요청(쓴 사람 이름으로, 대상 그대로)",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.get",
+          "name": "meet.get",
+          "label": "3초마다",
+          "args": "{ id, since, records? }",
+          "result": "{ meeting(없으면 null), messages(since 뒤), hiddenIds, isHost, aiReady, records(since 0이거나 records일 때), previews(진행자) }",
+          "note": "3초마다",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.open",
+          "name": "meet.open",
+          "label": "회의 열기",
+          "args": "{ id, title, streamUrl? }",
+          "result": "",
+          "note": "회의 열기(멤버) — 멤버·써보고 싶어요 명단에 알림",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.say",
+          "name": "meet.say",
+          "label": "한 사람 3초에 한 글",
+          "args": "{ id, text, kind: chat|suggest }",
+          "result": "",
+          "note": "한 사람 3초에 한 글, 건의는 회의당 5개(진행자는 제한 없음), 막힌 사람은 못 씀",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.hide",
+          "name": "meet.hide",
+          "label": "meet.hide",
+          "args": "{ id, msgId, hidden }",
+          "result": "",
+          "note": "그 글 쓴 사람을 이 회의에서 막기) / meet.demo { id, url }(\"self\"·https·\"\"",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.mute",
+          "name": "meet.mute",
+          "label": "meet.mute",
+          "args": "{ id, msgId, on }",
+          "result": "",
+          "note": "그 글 쓴 사람을 이 회의에서 막기) / meet.demo { id, url }(\"self\"·https·\"\"",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.request",
+          "name": "meet.request",
+          "label": "글 → 요청",
+          "args": "{ id, msgId }",
+          "result": "",
+          "note": "글 → 요청(쓴 사람 이름으로)",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.draft",
+          "name": "meet.draft",
+          "label": "meet.draft",
+          "args": "{ id }",
+          "result": "",
+          "note": "AI가 채팅·건의에서 요청 초안(진행자, 키 있을 때) / meet.draft.accept { id, draftId, text } / meet.draft.drop { id, draftId }",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.close",
+          "name": "meet.close",
+          "label": "끝내기",
+          "args": "{ id, summary? }",
+          "result": "",
+          "note": "끝내기 — 요약이 비면 AI 초안(키 있을 때), 방 타임라인에 남김",
+          "admin": false
+        },
+        {
+          "id": "ideas.meet.summary",
+          "name": "meet.summary",
+          "label": "끝난 회의 요약 고치기",
+          "args": "{ id, meetingId, summary }",
+          "result": "",
+          "note": "끝난 회의 요약 고치기(진행자)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.get",
+          "name": "round.get",
+          "label": "보기",
+          "args": "{ id }",
+          "result": "{ round(나에게 맞춘 순서·A·B·C), past, canOpen, canManage, eligible, prs(멤버: 미리보기 있는 열린 PR) }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.open",
+          "name": "round.open",
+          "label": "후보 2~4개",
+          "args": "{ id, title, task, days, candidates[{ label, url, prs?, mine? }], keep }",
+          "result": "",
+          "note": "후보 2~4개(지금 그대로 포함), 한 번에 하나(멤버)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.try",
+          "name": "round.try",
+          "label": "써 본 시간",
+          "args": "{ id, cand, ms }",
+          "result": "",
+          "note": "써 본 시간(한 번에 20초까지 — 앱이 10초마다)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.vote",
+          "name": "round.vote",
+          "label": "round.vote",
+          "args": "{ id, cand, reason }",
+          "result": "",
+          "note": "모든 후보를 60초 이상 써 본 뒤, 내 후보는 못 고름, 이유 필수, 다시 고르면 마지막 것만",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.close",
+          "name": "round.close",
+          "label": "손으로 마감",
+          "args": "",
+          "result": "",
+          "note": "손으로 마감·한 번 3일 연장(연 사람·카드 만든 사람)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.extend",
+          "name": "round.extend",
+          "label": "한 번 3일 연장",
+          "args": "{ id }",
+          "result": "",
+          "note": "손으로 마감·한 번 3일 연장(연 사람·카드 만든 사람)",
+          "admin": false
+        },
+        {
+          "id": "ideas.round.decide",
+          "name": "round.decide",
+          "label": "round.decide",
+          "args": "{ id, cand, reason }",
+          "result": "",
+          "note": "표가 모자라거나 같을 때 카드 만든 사람이 정함",
+          "admin": false
+        }
+      ],
+      "links": [
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        },
+        {
+          "to": "safety",
+          "kind": "shared",
+          "label": "신고·차단"
+        },
+        {
+          "to": "account",
+          "kind": "shared",
+          "label": "계정·프로필"
+        }
+      ],
+      "files": [
+        {
+          "kind": "screen",
+          "path": "src/components/Ideas.tsx"
+        },
+        {
+          "kind": "api",
+          "path": "src/app/api/ideas/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/ideas/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/ideasStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/ideas/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/ideasStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/CardLookEditor.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/GroupTabs.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Meeting.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/ProjectTile.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/PublicProject.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Requests.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Room.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/Round.tsx"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/ideas/SetupPane.tsx"
+        }
+      ]
+    },
+    {
+      "id": "venture",
+      "label": "공동창업 프로젝트(선구매·지분·실적)",
+      "summary": "목표·마감, 선구매 결제, 출자·실적·배당 기록, 내 지분 가치·수익률",
+      "description": "공동창업 프로젝트 — 목표·마감, 선구매(회원 결제 청구서로 가게 계좌에 바로), 출자·지분 기록, 달마다 실적, 배당 기록, 내 결제·지분 가치·수익률. 회원 결제(pay)가 필요. 웹에서만(webOnly — 앱 빌드에서는 탭이 없다).",
+      "tabs": [
+        {
+          "id": "venture",
+          "label": "프로젝트"
+        }
+      ],
+      "actions": [
+        {
+          "id": "venture.home",
+          "name": "home",
+          "label": "첫 화면",
+          "args": "",
+          "result": "{ project, progress, rewards(+left), orders(내 주문), ready, holding(내 출자 현황 | null), series(성사 뒤 달마다 순이익·순자산), nav(지금 순자산 — 마지막 실적 달 뒤 배당까지 뺀 값), today }",
+          "note": "",
+          "admin": false
+        },
+        {
+          "id": "venture.order",
+          "name": "order",
+          "label": "선구매 주문",
+          "args": "{ rewardId }",
+          "result": "{ order, invoiceId }",
+          "note": "선구매 주문(청구서 하나). 같은 상품 결제 전 주문이 있으면 그것을 돌려줌 → 앱이 /api/pay start로 결제 창",
+          "admin": false
+        },
+        {
+          "id": "venture.cancel",
+          "name": "cancel",
+          "label": "내 결제 전 주문 취소",
+          "args": "{ id }",
+          "result": "{ order }",
+          "note": "내 결제 전 주문 취소(청구도 취소)",
+          "admin": false
+        },
+        {
+          "id": "venture.admin",
+          "name": "admin",
+          "label": "관리 화면",
+          "args": "",
+          "result": "{ project, progress, orders(이름), holdings(이름·현황), perf, dividends(이름), capital, nav }",
+          "note": "",
+          "admin": true
+        },
+        {
+          "id": "venture.save",
+          "name": "save",
+          "label": "기본 정보",
+          "args": "{ title, summary, goal, minPeople, deadline, capital }",
+          "result": "",
+          "note": "기본 정보(goal·capital 원, deadline YYYYMMDD | null)",
+          "admin": true
+        },
+        {
+          "id": "venture.open",
+          "name": "open",
+          "label": "준비 중 ↔ 모집 중",
+          "args": "{ open }",
+          "result": "",
+          "note": "준비 중 ↔ 모집 중",
+          "admin": true
+        },
+        {
+          "id": "venture.reward.save",
+          "name": "reward.save",
+          "label": "선구매 상품",
+          "args": "{ reward }",
+          "result": "",
+          "note": "선구매 상품(주문이 있으면 지우지 않고 판매만 멈춤)",
+          "admin": true
+        },
+        {
+          "id": "venture.reward.remove",
+          "name": "reward.remove",
+          "label": "선구매 상품",
+          "args": "{ id }",
+          "result": "",
+          "note": "선구매 상품(주문이 있으면 지우지 않고 판매만 멈춤)",
+          "admin": true
+        },
+        {
+          "id": "venture.close",
+          "name": "close",
+          "label": "마감",
+          "args": "{ outcome: \"launch\" | \"cancel\" }",
+          "result": "",
+          "note": "마감. cancel = 결제된 선구매 모두 환불 → { refunded, failed }. 주문한 사람에게 알림",
+          "admin": true
+        },
+        {
+          "id": "venture.hold.save",
+          "name": "hold.save",
+          "label": "출자 기록",
+          "args": "{ target(아이디·이메일·계정 id), paid, sharePct, note }",
+          "result": "",
+          "note": "출자 기록(지분 합 100% 이하)",
+          "admin": true
+        },
+        {
+          "id": "venture.hold.remove",
+          "name": "hold.remove",
+          "label": "출자 기록",
+          "args": "{ account }",
+          "result": "",
+          "note": "출자 기록(지분 합 100% 이하)",
+          "admin": true
+        },
+        {
+          "id": "venture.perf.save",
+          "name": "perf.save",
+          "label": "달마다 실적",
+          "args": "{ month(YYYYMM), revenue, cost, note }",
+          "result": "",
+          "note": "달마다 실적",
+          "admin": true
+        },
+        {
+          "id": "venture.perf.remove",
+          "name": "perf.remove",
+          "label": "달마다 실적",
+          "args": "{ month }",
+          "result": "",
+          "note": "달마다 실적",
+          "admin": true
+        },
+        {
+          "id": "venture.dividend",
+          "name": "dividend",
+          "label": "배당 지급 기록",
+          "args": "{ total }",
+          "result": "",
+          "note": "배당 지급 기록(세전 총액을 지분대로, 원천징수 15.4%). 출자자에게 알림",
+          "admin": true
+        }
+      ],
+      "links": [
+        {
+          "to": "pay",
+          "kind": "requires",
+          "label": "필요"
+        },
+        {
+          "to": "notify",
+          "kind": "shared",
+          "label": "알림"
+        },
+        {
+          "to": "account",
+          "kind": "shared",
+          "label": "계정·프로필"
+        }
+      ],
+      "files": [
+        {
+          "kind": "screen",
+          "path": "src/components/Venture.tsx"
+        },
+        {
+          "kind": "api",
+          "path": "src/app/api/venture/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/venture/rules.ts"
+        },
+        {
+          "kind": "store",
+          "path": "src/lib/server/ventureStore.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/venture/rules.test.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/server/ventureStore.test.ts"
+        },
+        {
+          "kind": "screen",
+          "path": "src/components/venture/VentureChart.tsx"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "label": "데모 AI 사용자",
+      "summary": "데모 앱에 AI 사용자 N명 — 사람의 글·댓글에 반응·댓글(이름 뒤 (AI)). 데모 가게에서만 돈다",
+      "description": "",
+      "tabs": [],
+      "actions": [
+        {
+          "id": "agents.enable",
+          "name": "enable",
+          "label": "enable",
+          "args": "{ count }",
+          "result": "{ status }",
+          "note": "N명으로 맞추고 켬(글당 반응 인원도 N에 맞춤)",
+          "admin": false
+        },
+        {
+          "id": "agents.disable",
+          "name": "disable",
+          "label": "끔",
+          "args": "",
+          "result": "{ status }",
+          "note": "끔(사람·계정·쓴 글은 그대로)",
+          "admin": false
+        },
+        {
+          "id": "agents.status",
+          "name": "status",
+          "label": "켜짐 여부",
+          "args": "",
+          "result": "{ status }",
+          "note": "켜짐 여부·키·게시판·페르소나·대본·진행·줄·오늘 쓴 수",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.save",
+          "name": "personas.save",
+          "label": "최대 100명 { key",
+          "args": "{ personas }",
+          "result": "{ status }",
+          "note": "최대 100명 { key, nickname, tags, tone } — 만든 계정은 이름도 고침",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.generate",
+          "name": "personas.generate",
+          "label": "personas.generate",
+          "args": "{ count, interests[] }",
+          "result": "{ status }",
+          "note": "N명 바로 만들어 뒤에 붙임(AI 없음 — 이름·소개·관심·말투 조합, 기본 50)",
+          "admin": false
+        },
+        {
+          "id": "agents.personas.draft",
+          "name": "personas.draft",
+          "label": "personas.draft",
+          "args": "{ count }",
+          "result": "{ personas }",
+          "note": "AI 초안(앱 이름·설명으로 10명씩, 저장 안 함)",
+          "admin": false
+        },
+        {
+          "id": "agents.ambient.save",
+          "name": "ambient.save",
+          "label": "저장",
+          "args": "{ ambient }",
+          "result": "{ status }",
+          "note": "평소 활동 { postsPerDay ≤60, reactsPerPost ≤12, commentsPerPost ≤4 }",
+          "admin": false
+        },
+        {
+          "id": "agents.script.save",
+          "name": "script.save",
+          "label": "대본 줄[]",
+          "args": "{ script }",
+          "result": "{ status }",
+          "note": "대본 줄[](after 분·persona·kind post/comment/reply/react·ref·on·to·text·board)",
+          "admin": false
+        },
+        {
+          "id": "agents.script.draft",
+          "name": "script.draft",
+          "label": "script.draft",
+          "args": "",
+          "result": "{ script }",
+          "note": "AI 초안(저장한 페르소나로, 저장 안 함)",
+          "admin": false
+        },
+        {
+          "id": "agents.start",
+          "name": "start",
+          "label": "대본을 처음부터",
+          "args": "",
+          "result": "{ status }",
+          "note": "대본을 처음부터(가상 계정도 이때 만듦)",
+          "admin": false
+        },
+        {
+          "id": "agents.stop",
+          "name": "stop",
+          "label": "대본 진행·반응 줄 비움",
+          "args": "",
+          "result": "{ status }",
+          "note": "대본 진행·반응 줄 비움(설정·계정·쓴 글은 그대로)",
+          "admin": false
+        }
+      ],
+      "links": [],
+      "files": [
+        {
+          "kind": "api",
+          "path": "src/app/api/agents/route.ts"
+        },
+        {
+          "kind": "rules",
+          "path": "src/lib/agents/rules.ts"
+        },
+        {
+          "kind": "test",
+          "path": "src/lib/agents/rules.test.ts"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "ideas",
+      "label": "아이디어",
+      "feature": "ideas",
+      "image": "structure/screens/ideas.png",
+      "open": "?tab=ideas",
+      "parts": [
+        {
+          "id": "ideas.ideas",
+          "label": "아이디어",
+          "path": "src/components/Ideas.tsx",
+          "actions": [
+            "ideas.cards",
+            "ideas.home",
+            "ideas.skill.save",
+            "ideas.react",
+            "ideas.post",
+            "ideas.thread",
+            "ideas.comment",
+            "ideas.report",
+            "ideas.block",
+            "ideas.hide",
+            "ideas.remove",
+            "ideas.card.start"
+          ]
+        },
+        {
+          "id": "ideas.room",
+          "label": "프로젝트 방",
+          "path": "src/components/ideas/Room.tsx",
+          "actions": [
+            "ideas.cards",
+            "ideas.room.get",
+            "ideas.room.messages",
+            "ideas.room.say",
+            "ideas.room.task.add",
+            "ideas.room.task.remove",
+            "ideas.room.task.update",
+            "ideas.room.decide",
+            "ideas.room.setup",
+            "ideas.room.web",
+            "ideas.room.structure.url",
+            "ideas.room.link.remove",
+            "ideas.room.link.add",
+            "ideas.room.github",
+            "ideas.room.repo",
+            "ideas.room.rotate",
+            "ideas.room.paths"
+          ]
+        },
+        {
+          "id": "ideas.cardlookeditor",
+          "label": "카드 꾸미기",
+          "path": "src/components/ideas/CardLookEditor.tsx",
+          "actions": [
+            "ideas.card.look"
+          ]
+        },
+        {
+          "id": "ideas.projecttile",
+          "label": "카드 그림 타일",
+          "path": "src/components/ideas/ProjectTile.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.requests",
+          "label": "프로젝트 요청",
+          "path": "src/components/ideas/Requests.tsx",
+          "actions": [
+            "ideas.req.add",
+            "ideas.req.list",
+            "ideas.req.suggest",
+            "ideas.req.merge",
+            "ideas.req.brief",
+            "ideas.req.like",
+            "ideas.req.take",
+            "ideas.req.status",
+            "ideas.req.pin"
+          ]
+        },
+        {
+          "id": "ideas.meeting",
+          "label": "공개회의실",
+          "path": "src/components/ideas/Meeting.tsx",
+          "actions": [
+            "meet.get",
+            "ideas.tried",
+            "ideas.meet.draft",
+            "ideas.meet.request",
+            "ideas.meet.hide",
+            "ideas.meet.mute",
+            "ideas.meet.demo",
+            "ideas.meet.close",
+            "ideas.meet.say",
+            "ideas.meet.draft.drop",
+            "ideas.meet.draft.accept",
+            "ideas.meet.summary",
+            "ideas.meet.open"
+          ]
+        },
+        {
+          "id": "ideas.round",
+          "label": "후보",
+          "path": "src/components/ideas/Round.tsx",
+          "actions": [
+            "ideas.round.get",
+            "ideas.round.open",
+            "ideas.round.try",
+            "ideas.round.vote",
+            "ideas.wait",
+            "ideas.round.close",
+            "ideas.round.extend",
+            "ideas.round.decide"
+          ]
+        },
+        {
+          "id": "ideas.grouptabs",
+          "label": "위 큰 칸",
+          "path": "src/components/ideas/GroupTabs.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.setuppane",
+          "label": "방 시작 단계",
+          "path": "src/components/ideas/SetupPane.tsx",
+          "actions": [
+            "ideas.room.setup",
+            "ideas.room.repo",
+            "ideas.room.demo",
+            "ideas.room.structure.url"
+          ]
+        },
+        {
+          "id": "ideas.demopane",
+          "label": "데모",
+          "path": "src/components/ideas/structure/DemoPane.tsx",
+          "actions": [
+            "ideas.tried",
+            "ideas.room.demo"
+          ]
+        },
+        {
+          "id": "ideas.featuremap",
+          "label": "기능 구조도",
+          "path": "src/components/ideas/structure/FeatureMap.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.common",
+          "label": "구조도 세 장",
+          "path": "src/components/ideas/structure/common.tsx",
+          "actions": [
+            "ideas.room.owner",
+            "ideas.room.structure.refresh",
+            "ideas.room.structure.url"
+          ]
+        },
+        {
+          "id": "ideas.screenmap",
+          "label": "화면 구조도",
+          "path": "src/components/ideas/structure/ScreenMap.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.wholemap",
+          "label": "전체 구조도",
+          "path": "src/components/ideas/structure/WholeMap.tsx",
+          "actions": []
+        },
+        {
+          "id": "ideas.publicproject",
+          "label": "사용자 화면",
+          "path": "src/components/ideas/PublicProject.tsx",
+          "actions": [
+            "ideas.public",
+            "ideas.wait",
+            "ideas.card.join",
+            "ideas.tried",
+            "ideas.chat.get",
+            "ideas.chat.say",
+            "ideas.chat.request",
+            "ideas.chat.hide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "venture",
+      "label": "프로젝트",
+      "feature": "venture",
+      "image": "structure/screens/venture.png",
+      "open": "?tab=venture",
+      "parts": [
+        {
+          "id": "venture.venture",
+          "label": "프로젝트",
+          "path": "src/components/Venture.tsx",
+          "actions": [
+            "venture.home",
+            "pay.confirm",
+            "venture.order",
+            "venture.cancel"
+          ]
+        },
+        {
+          "id": "venture.venturechart",
+          "label": "달마다 꺾은선 둘",
+          "path": "src/components/venture/VentureChart.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "club",
+      "label": "홈",
+      "feature": "club",
+      "image": "structure/screens/club.png",
+      "open": "?tab=club",
+      "parts": [
+        {
+          "id": "club.club",
+          "label": "홈",
+          "path": "src/components/Club.tsx",
+          "actions": [
+            "club.home",
+            "club.approve",
+            "club.reject",
+            "club.kick",
+            "club.remove",
+            "club.post",
+            "club.members",
+            "club.mode"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "book",
+      "label": "예약",
+      "feature": "book",
+      "image": "",
+      "open": "?tab=book",
+      "parts": [
+        {
+          "id": "book.book",
+          "label": "예약",
+          "path": "src/components/Book.tsx",
+          "actions": [
+            "book.home",
+            "book.book",
+            "book.cancel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "discover",
+      "label": "추천",
+      "feature": "dating",
+      "image": "",
+      "open": "?tab=discover",
+      "parts": [
+        {
+          "id": "discover.discover",
+          "label": "추천",
+          "path": "src/components/Discover.tsx",
+          "actions": [
+            "dating.discover",
+            "dating.likedMe",
+            "dating.pass",
+            "dating.like"
+          ]
+        },
+        {
+          "id": "discover.personcard",
+          "label": "한 사람",
+          "path": "src/components/PersonCard.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "likes",
+      "label": "받은 좋아요",
+      "feature": "dating",
+      "image": "",
+      "open": "?tab=likes",
+      "parts": [
+        {
+          "id": "likes.discover",
+          "label": "받은 좋아요",
+          "path": "src/components/Discover.tsx",
+          "actions": [
+            "dating.discover",
+            "dating.likedMe",
+            "dating.pass",
+            "dating.like"
+          ]
+        },
+        {
+          "id": "likes.personcard",
+          "label": "한 사람",
+          "path": "src/components/PersonCard.tsx",
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "label": "모임",
+      "feature": "meet",
+      "image": "",
+      "open": "?tab=meet",
+      "parts": [
+        {
+          "id": "meet.meetups",
+          "label": "모임",
+          "path": "src/components/Meetups.tsx",
+          "actions": [
+            "meet.list",
+            "meet.mine",
+            "meet.create",
+            "meet.get",
+            "meet.approve",
+            "meet.reject",
+            "meet.kick",
+            "meet.apply",
+            "meet.cancel",
+            "meet.leave",
+            "meet.close",
+            "meet.chat",
+            "meet.send"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chats",
+      "label": "대화",
+      "feature": "dating",
+      "image": "",
+      "open": "?tab=chats",
+      "parts": [
+        {
+          "id": "chats.chats",
+          "label": "대화",
+          "path": "src/components/Chats.tsx",
+          "actions": [
+            "dating.matches",
+            "dm.inbox",
+            "dm.send",
+            "dating.unmatch",
+            "social.block",
+            "social.report"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "me",
+      "label": "내 정보",
+      "feature": null,
+      "image": "structure/screens/me.png",
+      "open": "?tab=me",
+      "parts": [
+        {
+          "id": "me.mypage",
+          "label": "내 정보",
+          "path": "src/components/MyPage.tsx",
+          "actions": [
+            "social.blocked",
+            "social.unblock"
+          ]
+        },
+        {
+          "id": "me.nameeditor",
+          "label": "이름만 받는 프로필",
+          "path": "src/components/NameEditor.tsx",
+          "actions": []
+        },
+        {
+          "id": "me.profileeditor",
+          "label": "ProfileEditor",
+          "path": "src/components/ProfileEditor.tsx",
+          "actions": [
+            "dating.save",
+            "dating.photoAdd",
+            "dating.photoOrder",
+            "dating.photoRemove"
+          ]
+        }
+      ]
+    }
+  ]
+}

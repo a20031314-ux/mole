@@ -20,7 +20,17 @@ export type ModuleDef = {
    * 모듈에 안 묶인 키는 모든 앱의 기본. 이름이 명세에 없으면 테스트가 실패한다(src/lib/keys/keys.test.ts).
    */
   keys?: readonly string[];
+  /**
+   * 웹에서만 — 앱(Capacitor) 빌드에서는 탭을 숨기고 웹 주소로 쓴다(자금·결제처럼 스토어 심사·결제 규칙에 걸리는 것).
+   * 가게 설정에서 켜져 있는 건 그대로(서버·API는 같다). 앱 화면이 isWebOnly로 거른다.
+   */
+  webOnly?: boolean;
 };
+
+/** 앱(네이티브)에서 숨길 모듈인가. */
+export function isWebOnly(modules: readonly ModuleDef[], id: string): boolean {
+  return modules.some((m) => m.id === id && m.webOnly === true);
+}
 
 /**
  * 앱 기본값 위에 가게 설정을 덮고, 필요한 모듈이 꺼져 있으면 같이 끈다.

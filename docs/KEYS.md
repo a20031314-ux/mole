@@ -26,6 +26,7 @@
 | `AUTH_EMAIL_FROM` | 설정값 | 기능 | 기본 | 키 시트·환경 변수 | 로그인 메일 보내는 주소(Resend에서 인증한 도메인) | 이메일 로그인 불가 | Resend → Domains에서 도메인 인증 후 그 도메인 주소 · `이름 <no-reply@도메인>` |
 | `AUTH_EMAIL_LOG_ONLY` | 로컬 확인 전용 | 선택 | 기본 | 환경 변수 | 1이면 메일을 보내지 않고 서버 로그에 코드 출력 | 메일로 보냄 |  |
 | `APP_NAME` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 메일 제목의 앱 이름(brand.config.ts의 name과 같게) | 기본 이름으로 나감 |  |
+| `GUEST_LOGIN` | 설정값 | 선택 | 기본 | 키 시트·환경 변수 | 로그인 끄기(손님 모드): 1이면 로그인 화면 없이 기기마다 손님 계정을 자동으로, 0이면 로그인 — 비우면 brand.config.ts guestLogin | brand.config.ts의 guestLogin 값 |  |
 
 ## 본인인증
 
@@ -73,7 +74,7 @@
 | `ALLOWED_ORIGINS` | 설정값 | 선택 | 기본 | 환경 변수 | CORS 허용 웹 주소(쉼표로 여러 개) | 기본 주소만 |  |
 | `NEXT_PUBLIC_API_BASE` | 설정값 | 핵심 | 기본 | 환경 변수 | 앱(Capacitor) 빌드가 부를 서버 주소 | 앱이 서버를 못 찾음 | `https://…` |
 | `TENANT_ROOT_DOMAIN` | 설정값 | 선택 | 기본 | 환경 변수 | 가게별 주소(club.example.com → 가게 club)의 뿌리 도메인 | 주소 ?t= 또는 헤더로 가게를 정함 |  |
-| `NEXT_PUBLIC_TENANT` | 설정값 | 선택 | 기본 | 환경 변수 | 가게 전용 앱 빌드의 가게 id | 주소 ?t= 또는 서버가 정함 |  |
+| `NEXT_PUBLIC_TENANT` | 설정값 | 선택 | 기본 | 환경 변수 | 가게 하나만 쓰는 배포·앱 빌드의 가게 id(그 배포의 /·/w가 이 가게) | 주소 ?t= 또는 서버가 정함 |  |
 | `KEYS_SECRET` | 자동 생성 | 기능 | 기본 | 환경 변수 | 키 시트에서 넣은 키를 저장소에 암호화해 두는 열쇠(32자 이상) | 키 시트에서 키를 넣을 수 없음(환경 변수로만) | 무작위 32바이트 · 바꾸면 키 시트로 넣은 키를 다시 넣어야 한다 |
 | `OPS_KEY` | 자동 생성 | 기능 | 기본 | 환경 변수 | 운영자 화면(/ops) 열쇠 | 운영자 기능이 닫힘 | 무작위 24바이트 |
 | `CRON_SECRET` | 자동 생성 | 핵심 | 기본 | 환경 변수 | 예약 작업(지운 계정 정리·월 요금 결제)을 Vercel만 부르게 | 예약 작업이 돌지 않음 | 무작위 32바이트 · Vercel이 예약 호출에 Authorization: Bearer 값으로 붙여 보낸다 |
@@ -83,6 +84,7 @@
 
 | 키 | 종류 | 필요 | 모듈 | 넣는 곳 | 용도 | 없으면 | 발급 · 형식 · 권한 · 비용 |
 |---|---|---|---|---|---|---|---|
-| `ANTHROPIC_API_KEY` | 직접 발급(비밀) | 기능 | 모듈 learn | 키 시트·환경 변수 | 학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기). 구매자 키, 사용료 구매자 부담 | 그 버튼들이 숨음(교재 회독 자체는 키 없이 됨) | [Claude Console → API Keys](https://console.anthropic.com) · `sk-ant-…` · 비용: 사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준) · 넣을 때 확인(anthropic) |
+| `ANTHROPIC_API_KEY` | 직접 발급(비밀) | 기능 | 모듈 learn·ideas·agents | 키 시트·환경 변수 | 학습 📷 사진 질문·📘 사진으로 문제·정답 넣기(사진 읽기), 아이디어 요청 묶음 제안·회의 요청 초안·회의 요약(글 정리). 구매자 키, 사용료 구매자 부담 | 그 버튼들이 숨음(교재 회독·요청 묶기·회의 요약은 손으로 됨) | [Claude Console → API Keys](https://console.anthropic.com) · `sk-ant-…` · 비용: 사용한 만큼(토큰) — 사진 한 장에 입력 약 2~3천 토큰, 출력 수백~2천 토큰(learnAi.ts 기준) · 넣을 때 확인(anthropic) |
 | `LEARN_AI_MODEL` | 설정값 | 선택 | 모듈 learn | 키 시트·환경 변수 | 사진 읽기에 쓰는 모델 | claude-sonnet-5-5 |  |
-| `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn | 환경 변수 | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
+| `IDEAS_AI_MODEL` | 설정값 | 선택 | 모듈 ideas·agents | 키 시트·환경 변수 | 아이디어 모듈 글 정리(요청 묶음·회의 초안·요약)에 쓰는 모델 | claude-haiku-5-5 |  |
+| `ANTHROPIC_API_BASE` | 로컬 확인 전용 | 선택 | 모듈 learn·ideas·agents | 환경 변수 | 가짜 Anthropic 서버 주소(scripts/fake-anthropic.py) | 실제 API |  |
