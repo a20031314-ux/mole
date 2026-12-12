@@ -119,7 +119,7 @@ export type PublicView = {
   screens: PublicScreenView[];
   updates: { kind: string; text: string; at: number }[];
 };
-export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string }[] };
+export type PublicScreenView = { id: string; label: string; image: string; parts: { id: string; label: string; parent: string | null; kind: "screen" | "part" }[] };
 
 // ── 공개 채팅 ──
 export type ChatMessageView = { id: string; text: string; at: number; kind: "chat" | "suggest"; ref: RoomRef | null; name: string; own: boolean; host: boolean; hidden: boolean; requestId: string | null };

@@ -101,7 +101,7 @@ export type WebCardExtras = {
   /** 업데이트: 반영·결정·회의 최근 8개. */
   updates: { kind: string; text: string; at: number }[];
   /** 구조도 화면(보기 전용, 캡처 주소를 풀어서). */
-  screens: { id: string; label: string; image: string }[];
+  screens: { id: string; label: string; image: string; parts: { id: string; label: string; parent: string | null; kind: "screen" | "part" }[] }[];
   /** 공개 채팅 최근 5개(이름 없이, 숨긴 글 빼고) · 전체 수. */
   chat: { text: string; suggest: boolean; at: number }[];
   chatCount: number;
@@ -131,7 +131,7 @@ export async function webCardExtras(id: string, now = Date.now()): Promise<WebCa
       .slice(-8)
       .reverse()
       .map((e) => ({ kind: e.kind, text: e.text, at: e.at })),
-    screens: source && structure?.screens ? structure.screens.map((sc) => ({ id: sc.id, label: sc.label, image: img(sc.image) })) : [],
+    screens: source && structure?.screens ? structure.screens.map((sc) => ({ id: sc.id, label: sc.label, image: img(sc.image), parts: (sc.parts ?? []).map((p) => ({ id: p.id, label: p.label, parent: p.parent ?? null, kind: p.kind ?? "part" })) })) : [],
     chat: shown.slice(-5).map((m) => ({ text: m.text, suggest: m.kind === "suggest", at: m.at })),
     chatCount: shown.length,
   };

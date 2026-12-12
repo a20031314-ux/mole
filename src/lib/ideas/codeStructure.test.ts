@@ -109,3 +109,20 @@ test("파일 사실: import 이름, /api 주소, 메서드, 제목", () => {
   assert.deepEqual(f.api, ["/api/x/y"]);
   assert.equal(f.title, "설정");
 });
+
+test("구역 트리: 화면 → 컴포넌트 → 그 안 컴포넌트(parent), 하위가 부르는 것은 하위에만", async () => {
+  const texts: Record<string, string> = {
+    "src/app/page.tsx": `import { Feed } from "@/components/Feed";\nexport default function P() { return <Feed/>; }`,
+    "src/components/Feed.tsx": `import { Item } from "./Item";\nexport function Feed() { fetch("/api/posts"); return <Item/>; }`,
+    "src/components/Item.tsx": `export function Item() { fetch("/api/likes"); }`,
+    "src/app/api/posts/route.ts": `export async function GET() {}`,
+    "src/app/api/likes/route.ts": `export async function POST() {}`,
+  };
+  const blobs = Object.keys(texts).map((path) => ({ path }));
+  const got = await collectFacts(blobs, async (paths) => new Map(paths.map((p) => [p, texts[p] ?? ""])));
+  const home = buildStructure(Object.keys(texts), got.facts, got.pkg)!.screens[0];
+  assert.deepEqual(home.parts.map((p) => [p.id, p.parent, p.actions]), [
+    ["home.feed", null, ["posts"]],
+    ["home.item", "home.feed", ["likes"]],
+  ]);
+});

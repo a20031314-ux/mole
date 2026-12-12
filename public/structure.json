@@ -3265,6 +3265,14 @@
           "kind": "part"
         },
         {
+          "id": "ideas.tree",
+          "label": "앱 지도 나무",
+          "path": "src/components/ideas/structure/Tree.tsx",
+          "actions": [],
+          "parent": "ideas.publicproject",
+          "kind": "part"
+        },
+        {
           "id": "ideas.credits",
           "label": "AI 크레딧 표시",
           "path": "src/components/ideas/Credits.tsx",

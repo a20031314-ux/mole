@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectTile } from "@/components/ideas/ProjectTile";
+import { StructureTree } from "@/components/ideas/structure/Tree";
 import { WebShell } from "@/components/web/WebShell";
 import { webCard, webCardExtras } from "@/lib/server/ideasWeb";
 import { inWebTenant, tenantHref } from "@/lib/server/webPage";
@@ -141,19 +142,9 @@ export default async function Page({ params, searchParams }: Props) {
           )}
 
           {tab === "map" && (
-            <ul className="grid grid-cols-2 gap-3 pt-5 sm:grid-cols-3">
-              {extras.screens.map((sc) => (
-                <li key={sc.id} className="space-y-1.5">
-                  <span className="block aspect-[9/16] overflow-hidden rounded-2xl border border-line bg-surface">
-                    {sc.image && (
-                      // eslint-disable-next-line @next/next/no-img-element -- 구조도 원본(이 서비스·GitHub) 캡처
-                      <img src={sc.image} alt="" className="h-full w-full object-cover object-top" />
-                    )}
-                  </span>
-                  <span className="block truncate text-[14px]">{sc.label}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="pt-5">
+              <StructureTree root={card.title} screens={extras.screens} />
+            </div>
           )}
 
           {tab === "chat" && (

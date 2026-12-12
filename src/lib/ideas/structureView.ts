@@ -255,7 +255,12 @@ type Part = StructureScreenView["parts"][number];
 /** 구역 트리를 위→아래로 편 순서(부모 바로 밑에 자식, 깊이 우선). depth 0 = 화면 맨 위. */
 export function partTree(parts: Part[]): { part: Part; depth: number }[] {
   const kids = new Map<string | null, Part[]>();
-  for (const p of parts) kids.set(p.parent, [...(kids.get(p.parent) ?? []), p]);
+  // 예전에 저장한 구조도(parent 없음)·부모를 못 찾는 구역은 맨 위로
+  const ids = new Set(parts.map((p) => p.id));
+  for (const p of parts) {
+    const key = p.parent && ids.has(p.parent) ? p.parent : null;
+    kids.set(key, [...(kids.get(key) ?? []), p]);
+  }
   const out: { part: Part; depth: number }[] = [];
   const walk = (parent: string | null, depth: number) => {
     for (const p of kids.get(parent) ?? []) {
