@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpButton } from "./Help";
 import { useCallback, useEffect, useState } from "react";
 import { ideasApi, lookSrc, type CardView, type CommentView, type IdeasHome, type PostView } from "@/lib/ideas/client";
 import { IDEAS_LIMITS, cleanTags, durationLabel, type PostKind, type ReactKind } from "@/lib/ideas/rules";
@@ -157,6 +158,7 @@ export function Ideas() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
+            <HelpButton screen="ideas" />
             {view !== "skill" && (
               <label className="flex h-11 w-72 items-center gap-2 rounded-full border border-line bg-surface px-4 text-muted focus-within:border-marigold">
                 <Icon.search className="h-5 w-5 shrink-0" />

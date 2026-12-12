@@ -22,6 +22,7 @@ import { MyPage } from "./MyPage";
 import { NameEditor } from "./NameEditor";
 import { ProfileEditor } from "./ProfileEditor";
 import { Button, ErrorLine, Icon } from "./ui";
+import { HelpButton } from "./Help";
 import { loadTenantConfig, readTenantState, serverTenantState, subscribeTenant } from "@/lib/tenant/client";
 import { MODULES, needsDatingProfile, type ModuleId } from "@/lib/modules";
 import { isWebOnly } from "@community/core/modules.ts";
@@ -207,8 +208,9 @@ export function App() {
       <div className={wide ? `mx-auto flex h-dvh min-w-0 flex-1 flex-col ${page ? "" : "max-w-3xl"}` : "contents"}>
       {tenant.config.demo && <p className="shrink-0 bg-surface pb-1 pt-[max(env(safe-area-inset-top),4px)] text-center text-[12px] text-muted">데모 · 가상 데이터</p>}
       {!page && (
-        <header className={`flex items-baseline justify-between px-5 pb-3 ${tenant.config.demo ? "pt-3" : wide ? "pt-8" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
+        <header className={`flex items-center justify-between gap-3 px-5 pb-3 ${tenant.config.demo ? "pt-3" : wide ? "pt-8" : "pt-[max(env(safe-area-inset-top),16px)]"}`}>
           <h1 className="font-serif text-[26px]">{TABS.find((t) => t.id === tab)!.label}</h1>
+          <HelpButton screen={tab} />
         </header>
       )}
 
