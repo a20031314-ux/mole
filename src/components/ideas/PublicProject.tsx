@@ -9,6 +9,7 @@ import { GroupTabs } from "./GroupTabs";
 import { MeetingScreen } from "./Meeting";
 import { ProjectTile } from "./ProjectTile";
 import { RoundPane } from "./Round";
+import { RAIL_W, useWide } from "@/lib/wide";
 
 /**
  * 사용자 화면 = 멤버가 아닌 사람이 보는 공개회의실 — 두 층:
@@ -18,6 +19,7 @@ import { RoundPane } from "./Round";
  *       · 업데이트(후보 투표 · 최근 반영·결정·회의) · 구조도(보기 전용, 화면·구역마다 "고치자" → 채팅에 건의)
  * 멤버는 같은 공개회의실을 방 안 "공개회의실" 공간에서 본다(Updates·PublicChat을 같이 쓰고 회의 열기·요청이 더해짐).
  * 자리 목록·요청·기록은 멤버 방에서만. 처음 칸: 고르는 중인 후보가 있고 회의가 없으면 업데이트, 그 밖 → 무대.
+ * 넓은 화면(PC 웹, lib/wide.ts): 왼쪽 메뉴는 남기고 머리 한 줄 · 가운데 무대(구조도 화면)/업데이트/구조도(여러 열) · 오른쪽 채팅 칸이 늘 열림.
  */
 
 type Tab = "updates" | "map" | "chat";
@@ -38,6 +40,7 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const [tab, setTab] = useState<Tab | null>(null);
   const [fixing, setFixing] = useState<RoomRef | null>(null);
   const [joining, setJoining] = useState(false);
+  const wide = useWide();
 
   useEffect(() => {
     let alive = true;
@@ -77,19 +80,23 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
   const seats = card && card.status === "forming" && !card.joined ? card.roles.filter((r) => r.members.length < r.need) : [];
   const demo = !view?.demoUrl ? "" : view.demoUrl === "self" ? (typeof window === "undefined" ? "" : withTenantQuery(`${window.location.origin}/`)) : view.demoUrl;
   const openDemo = () => void requestApi.tried(id).catch(() => {});
+  // 캡처가 있는 화면이 하나라도 있으면 캡처 있는 화면만(이 앱에서 켜지 않은 탭은 캡처가 없어 빈 칸으로 보이므로).
+  const screens = view ? (view.screens.some((s) => s.image) ? view.screens.filter((s) => s.image) : view.screens) : [];
+  const hasMap = screens.length > 0;
+  // 넓은 화면에서는 채팅이 오른쪽 칸에 늘 있고 가운데 무대는 구조도 화면만.
   const tabs: { id: Tab; label: string }[] = [
     { id: "chat", label: "무대" },
     { id: "updates", label: "업데이트" },
-    ...(view && view.screens.length > 0 ? [{ id: "map" as const, label: "구조도" }] : []),
+    ...(hasMap ? [{ id: "map" as const, label: "구조도" }] : []),
   ];
   // 무대(구조도 화면 + 실시간 채팅)부터. 고르는 중인 후보가 있고 회의가 없으면 업데이트부터.
   const first: Tab = !view?.meeting && view?.round?.status === "open" ? "updates" : "chat";
-  const current = tab ?? first;
+  const current = tab && tabs.some((t) => t.id === tab) ? tab : first;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-center bg-night">
-      <div className="flex h-dvh w-full max-w-md flex-col">
-        <header className="flex shrink-0 items-center px-4 pb-2 pt-[max(env(safe-area-inset-top),16px)]">
+    <div style={wide ? { left: RAIL_W } : undefined} className={`fixed inset-y-0 right-0 z-40 flex bg-night ${wide ? "" : "left-0 justify-center"}`}>
+      <div className={`flex h-dvh w-full flex-col ${wide ? "min-w-0 flex-1" : "max-w-md"}`}>
+        <header className={`flex shrink-0 items-center pb-2 ${wide ? "px-8 pt-6" : "px-4 pt-[max(env(safe-area-inset-top),16px)]"}`}>
           <button aria-label="뒤로" onClick={onClose}>
             <Icon.back className="h-6 w-6" />
           </button>
@@ -100,16 +107,17 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
         {card && view && (
           <>
             {/* 머리 */}
-            <div className="flex shrink-0 items-center gap-4 px-4">
+            <div className={`flex shrink-0 items-center ${wide ? "gap-6 px-8 pb-2" : "gap-4 px-4"}`}>
               {demo ? (
                 <a href={demo} target="_blank" rel="noreferrer" onClick={openDemo} aria-label={`${card.title} ${demoAction(demo)}`} className="shrink-0">
-                  <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={64} className="rounded-[18px]" />
+                  <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={wide ? 96 : 64} className={wide ? "rounded-[24px]" : "rounded-[18px]"} />
                 </a>
               ) : (
-                <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={64} className="shrink-0 rounded-[18px]" />
+                <ProjectTile kind={card.look?.kind ?? "icon"} src={lookSrc(card.id, card.look)} title={card.title} size={wide ? 96 : 64} className={`shrink-0 ${wide ? "rounded-[24px]" : "rounded-[18px]"}`} />
               )}
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="truncate text-[19px] font-semibold leading-snug">{card.title}</p>
+                <p className={`truncate font-semibold leading-snug ${wide ? "text-[28px]" : "text-[19px]"}`}>{card.title}</p>
+                {wide && card.look?.line && <p className="truncate text-[15px] text-muted">{card.look.line}</p>}
                 <p className="flex flex-wrap items-center gap-x-3 text-[13px]">
                   {view.meeting && (
                     <button className="flex items-center gap-1.5 text-marigold" onClick={() => setTab("chat")}>
@@ -142,23 +150,26 @@ export function PublicScreen({ id, onClose, onJoined }: { id: string; onClose: (
             </div>
 
             {/* 칸 */}
-            <div className="shrink-0 pt-4">
-              <GroupTabs items={tabs} value={current} onPick={setTab} />
+            <div className={`shrink-0 pt-4 ${wide ? "px-4" : ""}`}>
+              {/* 넓은 화면은 업데이트·구조도만(채팅은 오른쪽 칸) — 칸이 하나면 머리줄 선만. */}
+              {tabs.length > 1 ? <GroupTabs items={tabs} value={current} onPick={setTab} /> : <div className="border-b border-line" />}
             </div>
             {current === "updates" && <Updates cardId={id} view={view} round={Boolean(view.round)} />}
             {current === "map" && (
               <PublicMap
-                screens={view.screens}
+                screens={screens}
+                wide={wide}
                 onFix={(ref) => {
                   setFixing(ref);
-                  setTab("chat");
+                  if (!wide) setTab("chat");
                 }}
               />
             )}
-            {current === "chat" && <PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onFix={setFixing} onMeeting={() => setMeeting(true)} screens={view.screens} />}
+            {current === "chat" && <PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onFix={setFixing} onMeeting={() => setMeeting(true)} screens={view.screens} chat={!wide} />}
           </>
         )}
       </div>
+      {wide && card && view && <aside className="flex h-dvh w-[400px] shrink-0 flex-col border-l border-line pt-6"><PublicChat cardId={id} fixing={fixing} onFixed={() => setFixing(null)} onMeeting={() => setMeeting(true)} /></aside>}
       {meeting && <MeetingScreen cardId={id} onClose={() => setMeeting(false)} />}
       {joining && (
         <Sheet open onClose={() => setJoining(false)}>
@@ -203,11 +214,11 @@ export function Updates({ cardId, view, round }: { cardId: string; view: Pick<Pu
 }
 
 /** 구조도(보기 전용): 화면 캡처 2열 → 화면을 고르면 큰 캡처 + 구역, 구역마다 "고치자". */
-function PublicMap({ screens, onFix }: { screens: PublicScreenView[]; onFix: (ref: RoomRef) => void }) {
+function PublicMap({ screens, wide = false, onFix }: { screens: PublicScreenView[]; wide?: boolean; onFix: (ref: RoomRef) => void }) {
   const [open, setOpen] = useState<PublicScreenView | null>(null);
   if (open) {
     return (
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-10 pt-4">
+      <div className={`min-h-0 flex-1 space-y-4 overflow-y-auto pb-10 ${wide ? "px-8 pt-6" : "px-4 pt-4"}`}>
         <div className="flex items-center gap-2">
           <button aria-label="화면 목록" onClick={() => setOpen(null)}>
             <Icon.back className="h-5 w-5" />
@@ -217,11 +228,13 @@ function PublicMap({ screens, onFix }: { screens: PublicScreenView[]; onFix: (re
             고치자
           </button>
         </div>
+        {/* 넓은 화면: 큰 캡처 옆에 구역 목록. */}
+        <div className={wide ? "flex items-start gap-8" : "space-y-4"}>
         {open.image && (
           // eslint-disable-next-line @next/next/no-img-element -- 정적 내보내기·외부 원본이라 next/image를 쓰지 않는다
-          <img src={open.image} alt="" className="mx-auto w-full max-w-[300px] rounded-2xl border border-line" />
+          <img src={open.image} alt="" className={`w-full rounded-2xl border border-line ${wide ? "max-w-[340px] shrink-0" : "mx-auto max-w-[300px]"}`} />
         )}
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <ul className={`divide-y divide-line rounded-2xl border border-line ${wide ? "min-w-0 max-w-xl flex-1" : ""}`}>
           {open.parts.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-[15px]">
               <span className="min-w-0 flex-1 truncate">{p.label}</span>
@@ -231,12 +244,13 @@ function PublicMap({ screens, onFix }: { screens: PublicScreenView[]; onFix: (re
             </li>
           ))}
         </ul>
+        </div>
       </div>
     );
   }
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 pt-4">
-      <ul className="grid grid-cols-2 gap-3">
+    <div className={`min-h-0 flex-1 overflow-y-auto pb-10 ${wide ? "px-8 pt-6" : "px-4 pt-4"}`}>
+      <ul className={wide ? "grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5" : "grid grid-cols-2 gap-3"}>
         {screens.map((s) => (
           <li key={s.id}>
             <button className="w-full space-y-1.5 text-left" onClick={() => setOpen(s)}>
